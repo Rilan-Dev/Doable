@@ -36,6 +36,7 @@ import type { RuntimeAdapter, RuntimeContext } from "../runtime/types.js";
 import { getProjectPath } from "../ai/project-files.js";
 import { detectTanStackStart } from "../projects/detect-tanstack-start.js";
 import { ensurePublishKey, injectDataToken } from "./auto-api-key.js";
+import { ensurePublishIngress } from "./cloudflare-publish-ingress.js";
 import { linkDoableSdk } from "../projects/link-sdk.js";
 
 const deployments = deploymentQueries(sql);
@@ -414,6 +415,9 @@ export async function runPipeline(
       });
     }
 
+    if (topology === "subdomain") {
+      await ensurePublishIngress(new URL(deployResult.url).hostname);
+    }
     if (topology === "subdomain" && isProcessKindForTopology && servedDir) {
       await writeFile(path.join(servedDir, ".doable-process"), "process\n", "utf8");
     }

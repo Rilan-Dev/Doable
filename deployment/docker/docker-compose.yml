@@ -177,6 +177,9 @@ services:
       CF_ZONE_ID: ${CF_ZONE_ID:-}
       CF_API_TOKEN: ${CF_API_TOKEN:-}
       CLOUDFLARED_TUNNEL_ID: ${CLOUDFLARED_TUNNEL_ID:-}
+      # Set when the host cloudflared can reach Caddy, e.g. http://127.0.0.1:80.
+      # Enables per-publish ingress registration on remotely managed tunnels.
+      CLOUDFLARED_PUBLISH_ORIGIN: ${CLOUDFLARED_PUBLISH_ORIGIN:-}
       DOABLE_DOMAIN: ${DOABLE_DOMAIN:-}
       PUBLISH_SUBDOMAIN_PREFIX: ${PUBLISH_SUBDOMAIN_PREFIX:-}
 
