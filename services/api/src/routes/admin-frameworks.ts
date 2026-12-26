@@ -11,13 +11,10 @@ import { sql } from "../db/index.js";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
-import { setCachedEnabledFrameworks } from "../frameworks/init.js";
+import { getEnabledFrameworkIds, setCachedEnabledFrameworks } from "../frameworks/init.js";
+import { FRAMEWORK_CATALOG, filterFrameworkIds } from "../frameworks/catalog.js";
 
-// All available frameworks (superset — can never be expanded without code changes)
-const ALL_FRAMEWORKS = [
-  { id: "vite-react", name: "React (Vite)", description: "Client-side SPA", category: "Frontend" },
-  { id: "nextjs-app", name: "Next.js", description: "Full-stack React", category: "Full-Stack" },
-] as const;
+const ALL_FRAMEWORKS = FRAMEWORK_CATALOG;
 
 // ─── Helpers ────────────────────────────────────────────
 
@@ -32,7 +29,7 @@ async function getEnabledFrameworksFromDb(): Promise<string[]> {
       try { parsed = JSON.parse(parsed); } catch { /* ignore */ }
     }
     if (Array.isArray(parsed)) {
-      return (parsed as string[]).filter((id) => ALL_FRAMEWORKS.some((f) => f.id === id));
+      return filterFrameworkIds(parsed);
     }
   }
   // Fallback to env var. Default ships with only vite-react enabled so
@@ -40,8 +37,7 @@ async function getEnabledFrameworksFromDb(): Promise<string[]> {
   // explicitly opts in via /admin → DNS / Frameworks. (Next.js standalone
   // mode requires per-project process supervision + the SSR runtime
   // adapters; better to start minimal and let admins flip it on.)
-  const env = process.env.DOABLE_ENABLED_FRAMEWORKS ?? "vite-react";
-  return env.split(",").map((s) => s.trim()).filter(Boolean);
+  return filterFrameworkIds([...getEnabledFrameworkIds()]);
 }
 
 async function getDefaultFrameworkFromDb(): Promise<string> {
@@ -54,9 +50,9 @@ async function getDefaultFrameworkFromDb(): Promise<string> {
     if (typeof parsed === "string") {
       try { parsed = JSON.parse(parsed); } catch { /* use as-is */ }
     }
-    if (typeof parsed === "string") return parsed;
+    if (typeof parsed === "string" && (await getEnabledFrameworksFromDb()).includes(parsed)) return parsed;
   }
-  return "vite-react";
+  return (await getEnabledFrameworksFromDb())[0] ?? "vite-react";
 }
 
 // ─── Admin Routes ───────────────────────────────────────

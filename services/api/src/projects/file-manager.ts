@@ -258,7 +258,7 @@ async function doCreateProject(
   // through; without this guard, the dev server later crashes with
   // MODULE_NOT_FOUND for vite/bin/vite.js and the preview iframe never
   // mounts. Throw instead of warning so callers see the failure.
-  if (!existsSync(projectPath + "/node_modules")) {
+  if (adapter.family === "node" && !existsSync(projectPath + "/node_modules")) {
     throw new FrameworkAdapterError(
       "install-failed",
       `npm install completed but node_modules was not created for project ${projectId}`,
@@ -276,7 +276,7 @@ async function doCreateProject(
   }
 
   // Pre-link @doable/sdk so generated apps can import it without npm publish
-  try {
+  if (adapter.family === "node") try {
     await linkDoableSdk(projectPath);
   } catch (err) {
     console.warn(`[FileManager] Failed to link @doable/sdk for project ${projectId}:`, err);

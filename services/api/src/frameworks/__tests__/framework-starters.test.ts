@@ -1,0 +1,104 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { spawn, execFileSync } from "node:child_process";
+import { createServer } from "node:net";
+import { FRAMEWORK_CATALOG, filterFrameworkIds } from "../catalog.js";
+import { initFrameworks } from "../init.js";
+import { defaultRegistry } from "../registry.js";
+import { getTemplate } from "../../templates/registry.js";
+import { detectRuntime } from "../../projects/detect-runtime.js";
+import { ensureCanonicalHmrConfig, ensureSourceAnnotationsPlugin } from "../../projects/vite-plugin-source-annotations.js";
+
+const cases = [
+  ["vite-js", "vite-js-blank", "JavaScript starter"],
+  ["tanstack-start", "tanstack-start-blank", "TanStack Start starter"],
+  ["static-html", "static-html-blank", "Static HTML starter"],
+] as const;
+
+test("every configurable framework has a registered adapter and usable fallback", () => {
+  initFrameworks();
+  for (const { id } of FRAMEWORK_CATALOG) {
+    const adapter = defaultRegistry.getAdapter(id);
+    assert.equal(adapter.id, id);
+    if (adapter.defaults.fallbackTemplateId) {
+      assert.equal(getTemplate(adapter.defaults.fallbackTemplateId)?.framework_id, id);
+    }
+  }
+  assert.deepEqual(filterFrameworkIds(["vite-js", "unknown", "vite-js", null]), ["vite-js"]);
+});
+
+function writeStarter(root: string, id: string) {
+  const template = getTemplate(id);
+  assert.ok(template);
+  for (const [name, content] of Object.entries(template.codeFiles)) {
+    const file = join(root, name);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  }
+}
+
+test("new starters detect their own framework", () => {
+  for (const [framework, template] of cases) {
+    const root = mkdtempSync(join(tmpdir(), "doable-starter-"));
+    try {
+      writeStarter(root, template);
+      assert.equal(detectRuntime(root)?.frameworkId, framework);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }
+});
+
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return address.port;
+}
+
+// Opt in to real npm installs and builds with DOABLE_TEST_STARTERS=1.
+test("starters install, serve under preview paths and build", {
+  skip: process.env.DOABLE_TEST_STARTERS !== "1", timeout: 600_000,
+}, async () => {
+  initFrameworks();
+  for (const [framework, template, expected] of cases) {
+    const root = mkdtempSync(join(tmpdir(), "doable-live-starter-"));
+    let child: ReturnType<typeof spawn> | undefined;
+    let log = "";
+    try {
+      writeStarter(root, template);
+      const adapter = defaultRegistry.getAdapter(framework);
+      const ctx = { projectId: "test", projectPath: root, basePath: "/preview/test/", env: {} };
+      await adapter.install(ctx);
+      if (framework !== "static-html") {
+        await ensureSourceAnnotationsPlugin(root);
+        await ensureCanonicalHmrConfig(root, "test");
+      }
+      const port = await freePort();
+      const spec = adapter.dev({ ...ctx, host: "127.0.0.1", port });
+      child = spawn(spec.command, spec.args, { cwd: spec.cwd, env: { ...process.env, ...spec.env, DOABLE_BASE_PATH: ctx.basePath } });
+      child.stdout?.on("data", (d: Buffer) => { log += d.toString(); });
+      child.stderr?.on("data", (d: Buffer) => { log += d.toString(); });
+      let html = "";
+      for (let i = 0; i < 120; i++) {
+        try {
+          const response = await fetch(spec.healthUrl!);
+          if (response.ok) { html = await response.text(); break; }
+        } catch { /* wait for server */ }
+        if (child.exitCode !== null) break;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      assert.ok(html.includes(expected), framework + " preview failed: " + log + "\n" + html.slice(0, 500));
+      child.kill();
+      const build = adapter.build({ ...ctx, target: "production", basePath: "/" });
+      execFileSync(build.command, build.args, { cwd: build.cwd, env: { ...process.env, ...build.env }, timeout: 240_000, stdio: "pipe", shell: process.platform === "win32" && build.command === "npx" });
+      assert.ok(existsSync(join(root, build.outputDir)), framework + " build output missing");
+    } finally {
+      child?.kill();
+      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+    }
+  }
+});

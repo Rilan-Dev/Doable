@@ -8,6 +8,7 @@ import { todoAppTemplate } from "./definitions/todo-app.js";
 import { pwaAppTemplate } from "./definitions/pwa-app.js";
 import { nextjsBlankTemplate } from "./definitions/nextjs-blank.js";
 import { nextjsTodoAppTemplate } from "./definitions/nextjs-todo-app.js";
+import { viteJsBlankTemplate, staticHtmlBlankTemplate, tanstackStartBlankTemplate } from "./definitions/framework-starters.js";
 import { getEnabledFrameworkIds } from "../frameworks/init.js";
 // Templates for the 6 disabled frameworks (nuxt, sveltekit, astro, django,
 // fastapi, hono) were removed alongside their adapters and AI prompt files.
@@ -60,6 +61,9 @@ const BUILT_IN_TEMPLATES = new Map<string, TemplateDefinition>([
   [pwaAppTemplate.id, pwaAppTemplate],
   [nextjsBlankTemplate.id, nextjsBlankTemplate],
   [nextjsTodoAppTemplate.id, nextjsTodoAppTemplate],
+  [viteJsBlankTemplate.id, viteJsBlankTemplate],
+  [staticHtmlBlankTemplate.id, staticHtmlBlankTemplate],
+  [tanstackStartBlankTemplate.id, tanstackStartBlankTemplate],
 ]);
 
 /**

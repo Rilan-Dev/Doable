@@ -30,7 +30,7 @@ export const staticHtmlAdapter: FrameworkAdapter = {
   requiredBuildTool: undefined,
   capabilities: new Set(["static-spa", "build-emits-static-only"]),
   defaults: { requiredFiles: ["index.html"], criticalFiles: ["index.html"], listIgnore: [".git","node_modules"],
-    lockedConfigFiles: [], devReadinessTimeoutMs: 15000, buildTimeoutMs: 15000 },
+    lockedConfigFiles: [], fallbackTemplateId: "static-html-blank", devReadinessTimeoutMs: 15000, buildTimeoutMs: 15000 },
   async scaffold(ctx) {
     for (const [rel, content] of Object.entries(ctx.templateFiles)) {
       const target = join(ctx.projectPath, rel);
@@ -44,5 +44,15 @@ export const staticHtmlAdapter: FrameworkAdapter = {
       cwd: ctx.projectPath, env: ctx.env, readinessSignal: { kind: "log-substring", patterns: ["Static server ready"] },
       healthUrl: `http://${ctx.host}:${ctx.port}${ctx.basePath}` };
   },
-  build() { throw new Error("Static HTML projects can be served directly without a build step."); },
+  build(ctx) {
+    // Copy the public files without recursively copying the output or private metadata.
+    const copy = `const fs = require("node:fs"), path = require("node:path");
+fs.mkdirSync("dist", {recursive:true});
+for (const name of fs.readdirSync(".")) {
+  if (name === "dist" || name === "node_modules" || name.startsWith(".")) continue;
+  fs.cpSync(name, path.join("dist", name), {recursive:true, dereference:false});
+}`;
+    return { command: process.execPath, args: ["-e", copy], cwd: ctx.projectPath,
+      env: ctx.env, outputDir: "dist" };
+  },
 };

@@ -29,6 +29,10 @@ import {
   nextjsAppPack,
   viteReactAdapter,
   viteReactPack,
+  viteJsAdapter,
+  viteJsPack,
+  tanstackStartAdapter,
+  tanstackStartPack,
 } from "./adapters/index.js";
 import type { FrameworkAdapter, FrameworkPack } from "./types.js";
 import { defaultRegistry } from "./registry.js";
@@ -67,6 +71,8 @@ export function initFrameworks(): void {
     [staticHtmlPack, staticHtmlAdapter],
     [viteReactPack, viteReactAdapter],
     [nextjsAppPack, nextjsAppAdapter],
+    [viteJsPack, viteJsAdapter],
+    [tanstackStartPack, tanstackStartAdapter],
   ];
 
   const registered: string[] = [];

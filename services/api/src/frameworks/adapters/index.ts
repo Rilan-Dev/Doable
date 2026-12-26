@@ -2,6 +2,8 @@ import { staticHtmlAdapter } from "./static-html.js";
 import type { FrameworkPack } from "../types.js";
 import { viteReactAdapter } from "./vite-react.js";
 import { nextjsAppAdapter } from "./nextjs-app.js";
+import { viteJsAdapter } from "./vite-js.js";
+import { tanstackStartAdapter } from "./tanstack-start.js";
 
 /**
  * Per-adapter framework pack — pure derivation from the adapter's static
@@ -30,9 +32,13 @@ function packFromAdapter(adapter: { id: string; family: FrameworkPack["family"];
 export const staticHtmlPack: FrameworkPack = packFromAdapter(staticHtmlAdapter);
 export const viteReactPack: FrameworkPack = packFromAdapter(viteReactAdapter);
 export const nextjsAppPack: FrameworkPack = packFromAdapter(nextjsAppAdapter);
+export const viteJsPack: FrameworkPack = packFromAdapter(viteJsAdapter);
+export const tanstackStartPack: FrameworkPack = packFromAdapter(tanstackStartAdapter);
 
 export {
   staticHtmlAdapter,
   viteReactAdapter,
   nextjsAppAdapter,
+  viteJsAdapter,
+  tanstackStartAdapter,
 };

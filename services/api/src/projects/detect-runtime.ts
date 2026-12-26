@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type DetectedRuntime = {
-  frameworkId: "nextjs-app" | "vite-react" | "static-html";
+  frameworkId: "nextjs-app" | "vite-react" | "vite-js" | "tanstack-start" | "static-html";
   kind: "next-app" | "next-pages" | "next" | "tanstack-start" | "vite" | "static";
   packageManager: "npm" | "pnpm" | "yarn" | "bun";
 };
@@ -31,10 +31,11 @@ export function detectRuntime(root: string): DetectedRuntime | null {
   }
   if ("@tanstack/react-start" in deps || "@lovable.dev/vite-tanstack-config" in deps ||
       (["src/start.ts","src/start.tsx"].some(has) && ["src/routeTree.gen.ts","routeTree.gen.ts"].some(has))) {
-    return result("vite-react", "tanstack-start");
+    return result("tanstack-start", "tanstack-start");
   }
   if ("vite" in deps || ["vite.config.ts","vite.config.js","vite.config.mjs","vite.config.mts"].some(has)) {
-    return result("vite-react", "vite");
+    return result("react" in deps || "react-dom" in deps || "@vitejs/plugin-react" in deps
+      ? "vite-react" : "vite-js", "vite");
   }
   if (has("index.html") && Object.keys(pkg.scripts ?? {}).length === 0) return result("static-html", "static");
   return null;

@@ -25,16 +25,17 @@ test("Next wins over Vite and distinguishes routers", () => {
     assert.equal(detectRuntime(root)?.kind,"next-pages");
   });
 });
-test("TanStack Start retains Vite runtime, router alone does not imply Start", () => {
+test("TanStack Start uses its own framework, router alone does not imply Start", () => {
   fixture({"package.json":'{"dependencies":{"@tanstack/react-start":"1","vite":"7"},"packageManager":"pnpm@10"}'}, root => {
-    assert.deepEqual(detectRuntime(root),{frameworkId:"vite-react",kind:"tanstack-start",packageManager:"pnpm"});
+    assert.deepEqual(detectRuntime(root),{frameworkId:"tanstack-start",kind:"tanstack-start",packageManager:"pnpm"});
   });
   fixture({"package.json":'{"dependencies":{"@tanstack/react-router":"1","vite":"7"}}'}, root => {
     assert.equal(detectRuntime(root)?.kind,"vite");
   });
 });
 test("plain JS and static HTML do not require React", () => {
-  fixture({"package.json":'{"devDependencies":{"vite":"7"}}',"index.html":""}, root => assert.equal(detectRuntime(root)?.kind,"vite"));
+  fixture({"package.json":'{"devDependencies":{"vite":"7"}}',"index.html":""}, root => assert.equal(detectRuntime(root)?.frameworkId,"vite-js"));
+  fixture({"package.json":'{"dependencies":{"react":"19"},"devDependencies":{"vite":"7"}}',"index.html":""}, root => assert.equal(detectRuntime(root)?.frameworkId,"vite-react"));
   fixture({"index.html":""}, root => assert.equal(detectRuntime(root)?.frameworkId,"static-html"));
   fixture({"package.json":'{"dependencies":{"express":"4"}}'}, root => assert.equal(detectRuntime(root),null));
 });

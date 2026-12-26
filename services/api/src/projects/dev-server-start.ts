@@ -670,7 +670,7 @@ async function doStartDevServer(
 
   // Write the platform-owned HMR config wrapper on every start so DOABLE_DOMAIN
   // changes and any AI edits to the file are overwritten before the next Vite boot.
-  if (adapter.id === "vite-react") {
+  if (["vite-react", "vite-js", "tanstack-start"].includes(adapter.id)) {
     try {
       await ensureCanonicalHmrConfig(projectPath, projectId);
     } catch (err) {
@@ -898,6 +898,7 @@ async function doStartDevServer(
     port,
     env: {
       ...userEnvVars,
+      DOABLE_BASE_PATH: base,
       // Inject SDK env vars so @doable/sdk/server can reach the connector-proxy
       // during preview (Next.js Server Actions / API routes need this).
       DOABLE_PROJECT_ID: projectId,
@@ -913,7 +914,7 @@ async function doStartDevServer(
   // into a single overlay + a single vite start. The reactive stderr path
   // below remains as a safety net for imports added dynamically during dev.
   try {
-    const upfrontMissing = adapter.id === "vite-react" && detected?.kind !== "tanstack-start" ? await detectMissingPeerDeps(projectPath) : [];
+    const upfrontMissing = ["vite-react", "vite-js"].includes(adapter.id) && detected?.kind !== "tanstack-start" ? await detectMissingPeerDeps(projectPath) : [];
     if (upfrontMissing.length > 0) {
       const label = upfrontMissing.join(", ");
       console.log(
@@ -1124,7 +1125,7 @@ async function doStartDevServer(
     // Vite logs the import-analysis "Failed to resolve import" diagnostic to
     // stdout in some versions — scan here too so the auto-install fires
     // regardless of which stream it lands on.
-    if (adapter.id === "vite-react") noteUnresolvedImports(projectId, chunk);
+    if (["vite-react", "vite-js", "tanstack-start"].includes(adapter.id)) noteUnresolvedImports(projectId, chunk);
   });
 
   child.stderr?.on("data", (data: Buffer) => {
@@ -1134,7 +1135,7 @@ async function doStartDevServer(
     // `Could not resolve "<pkg>"` + vite resolver `Failed to resolve import`).
     // The npm-name validator inside queueMissingDepInstall filters out
     // relative-path captures like "./MissingComponent".
-    if (adapter.id === "vite-react") noteUnresolvedImports(projectId, chunk);
+    if (["vite-react", "vite-js", "tanstack-start"].includes(adapter.id)) noteUnresolvedImports(projectId, chunk);
   });
 
   child.on("error", (err) => {
