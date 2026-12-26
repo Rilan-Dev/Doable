@@ -8,14 +8,13 @@ import { sql } from "../../db/index.js";
 import { getCopilotEngine } from "../../ai/providers/copilot.js";
 import { getCopilotManager } from "../../ai/providers/copilot-manager.js";
 import { getActiveTrace } from "../../ai/trace-collector.js";
-import { aiSettingsQueries, selectMessageContent } from "@doable/db";
+import { selectMessageContent } from "@doable/db";
+import { PLATFORM_CHAT_MODEL } from "../../ai/engine-resolver.js";
 import { authMiddleware, type AuthEnv } from "../../middleware/auth.js";
 import { projectSessions, activeRequests } from "./session-state.js";
-import { ENCRYPTION_KEY } from "../../lib/secrets.js";
 import { readStreamBuffer } from "./stream-buffer.js";
 import { resolveUserInput } from "./user-input-registry.js";
 
-const aiSettingsDb = aiSettingsQueries(sql, ENCRYPTION_KEY);
 
 export function registerMiscRoutes(app: Hono<AuthEnv>) {
   // ─── POST /projects/:id/chat/user-input ──
@@ -316,48 +315,10 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
     return c.json({ data: { aborted: true } });
   });
 
-  // ─── GET /ai/models ──
-  // Cache + in-flight dedup so multiple AI Settings hooks (4 instances of
-  // useCopilotModels per page) collapse to a single upstream Copilot API
-  // call. Each upstream call is ~1.8s; without this, every AI Settings
-  // visit fires 4-8 parallel calls that all wait on a slow Copilot probe.
-  const MODELS_TTL_MS = 5 * 60_000;
-  const modelsCache = new Map<string, { data: unknown; expires: number }>();
-  const modelsInflight = new Map<string, Promise<unknown>>();
-  app.get("/ai/models", async (c) => {
-    const copilotAccountId = c.req.query("copilotAccountId");
-    const cacheKey = `models:${copilotAccountId ?? "default"}`;
-
-    const cached = modelsCache.get(cacheKey);
-    if (cached && cached.expires > Date.now()) {
-      return c.json({ data: cached.data });
-    }
-
-    let pending = modelsInflight.get(cacheKey);
-    if (!pending) {
-      pending = (async () => {
-        let githubToken: string | undefined;
-        if (copilotAccountId) {
-          githubToken = (await aiSettingsDb.getCopilotAccountToken(copilotAccountId)) ?? undefined;
-        }
-        const manager = getCopilotManager();
-        const engine = await manager.getEngine(cacheKey, githubToken);
-        const models = await engine.listModels();
-        modelsCache.set(cacheKey, { data: models, expires: Date.now() + MODELS_TTL_MS });
-        return models;
-      })().finally(() => {
-        modelsInflight.delete(cacheKey);
-      });
-      modelsInflight.set(cacheKey, pending);
-    }
-
-    try {
-      const models = await pending;
-      return c.json({ data: models });
-    } catch (err) {
-      return c.json({ data: [], error: err instanceof Error ? err.message : "Failed to list models" });
-    }
-  });
+  // The platform exposes only the configured chat model.
+  app.get("/ai/models", (c) => c.json({
+    data: [{ id: PLATFORM_CHAT_MODEL, name: "GPT-6 Luna", supportedReasoningEfforts: ["low", "medium", "high", "xhigh"] }],
+  }));
 
   // ─── GET /chat/modes ──
   // BUG-AI-018: expose the canonical list of chat modes so the UI doesn't

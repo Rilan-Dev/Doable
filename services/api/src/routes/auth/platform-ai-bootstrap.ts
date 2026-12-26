@@ -199,6 +199,7 @@ export async function applyPlatformAiDefault(
               suggestionSource: "custom",
               suggestionProviderId: provisionedId,
               suggestionProviderModel: defaults.provider_model,
+              ...(defaults.provider_model === "gpt-6-luna" ? { enforceAi: true, enforcedProviderId: provisionedId, enforcedModel: defaults.provider_model, showModelSelector: false } : {}),
               updatedBy: ownerId,
             });
             console.log(`[PlatformAI] Provisioned/linked BYOK provider for plan=${plan} to workspace ${workspaceId.slice(0, 8)} from platform_config`);
@@ -246,6 +247,7 @@ export async function applyPlatformAiDefault(
     suggestionCopilotModel: defaults.copilot_model,
     suggestionProviderId: localProviderId,
     suggestionProviderModel: providerModel,
+    ...(providerModel === "gpt-6-luna" && localProviderId ? { enforceAi: true, enforcedProviderId: localProviderId, enforcedModel: providerModel, showModelSelector: false } : {}),
     updatedBy: ownerId,
   });
 

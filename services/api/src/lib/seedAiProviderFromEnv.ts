@@ -42,9 +42,9 @@ interface SeedSource {
 }
 
 const SOURCES: readonly SeedSource[] = [
+  { envVar: "OPENAI_API_KEY", provider: "openai", model: "gpt-6-luna", label: "OpenAI GPT-6 Luna" },
   // ─── Major cloud providers ──────────────────────────────────
   { envVar: "ANTHROPIC_API_KEY",   provider: "anthropic",                                                                model: "claude-sonnet-4-6",  label: "Anthropic Claude" },
-  { envVar: "OPENAI_API_KEY",      provider: "openai",                                                                   model: "gpt-4o",             label: "OpenAI GPT-4o" },
   { envVar: "GEMINI_API_KEY",      provider: "custom",    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", model: "gemini-2.5-pro", label: "Google Gemini" },
 
   // ─── Aggregators (one key → many models) ────────────────────
