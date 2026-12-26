@@ -24,6 +24,7 @@ import { shouldJail, getHardeningLevel } from "../runtime/hardening-level.js";
 import { jailedSpawn } from "../sandbox/orchestrator.js";
 import { pinLovableTanstackConfigSync } from "./tanstack-pin.js";
 import { detectTanStackStart } from "../projects/detect-tanstack-start.js";
+import { resolveBuildOutput, snapshotTanstackOutputs } from "./build-output.js";
 
 const projects = projectQueries(sql);
 
@@ -332,6 +333,19 @@ export async function runBuild(
   const spec = adapter.build(buildCtx);
 
   const outputDir = path.join(projectDir, spec.outputDir);
+  const isTanStack = frameworkId === "tanstack-start" || detectTanStackStart(projectDir);
+  const previousTanstackOutput = isTanStack ? snapshotTanstackOutputs(projectDir) : undefined;
+  const finishBuild = (log: string, durationMs: number): BuildResult => {
+    try {
+      const resolved = resolveBuildOutput(projectDir, spec.outputDir, isTanStack, previousTanstackOutput);
+      onLog?.(`\nBuild completed successfully in ${(durationMs / 1000).toFixed(1)}s\n`);
+      return { success: true, outputDir: resolved, log, durationMs };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      onLog?.(`\nERROR: ${error}\n`);
+      return { success: false, outputDir, log, durationMs, error, errorCode: "build_failed_compile" };
+    }
+  };
 
   // For TanStack Start projects, force Nitro's `node-server` preset. Modern
   // @lovable.dev/vite-tanstack-config defaults Nitro to `cloudflare-module`
@@ -504,17 +518,7 @@ export async function runBuild(
       const log = (jr.stdout ?? "") + (jr.stderr ?? "");
       if (log) onLog?.(log);
       const durationMs = Date.now() - start;
-      if (jr.exitCode === 0) {
-        onLog?.(`\nBuild completed successfully in ${(durationMs / 1000).toFixed(1)}s\n`);
-        let resolvedOutputDir = outputDir;
-        const outDir = path.join(projectDir, "out");
-        if (existsSync(outDir)) {
-          resolvedOutputDir = outDir;
-        } else if (!existsSync(outputDir)) {
-          onLog?.(`WARN: Expected output at ${outputDir} not found\n`);
-        }
-        return { success: true, outputDir: resolvedOutputDir, log, durationMs };
-      }
+      if (jr.exitCode === 0) return finishBuild(log, durationMs);
       const error = jr.timedOut
         ? `Build timed out after ${BUILD_TIMEOUT_MS / 1000}s`
         : `Build exited with code ${jr.exitCode}`;
@@ -642,19 +646,7 @@ export async function runBuild(
       const durationMs = Date.now() - start;
 
       if (code === 0) {
-        onLog?.(`\nBuild completed successfully in ${(durationMs / 1000).toFixed(1)}s\n`);
-        // Next.js `output: "export"` writes deployable HTML to `out/` while
-        // `.next` always exists as intermediate build artifacts. Prefer `out/`
-        // when it exists since it contains the actual static site.
-        let resolvedOutputDir = outputDir;
-        const outDir = path.join(projectDir, "out");
-        if (existsSync(outDir)) {
-          resolvedOutputDir = outDir;
-        } else if (!existsSync(outputDir)) {
-          // Neither exists — shouldn't happen but guard against it
-          onLog?.(`WARN: Expected output at ${outputDir} not found\n`);
-        }
-        resolve({ success: true, outputDir: resolvedOutputDir, log, durationMs });
+        resolve(finishBuild(log, durationMs));
       } else {
         const error = `Build exited with code ${code}`;
         onLog?.(`\nERROR: ${error}\n`);

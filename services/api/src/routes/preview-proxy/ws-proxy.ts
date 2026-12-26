@@ -4,11 +4,6 @@ import { getDevServerInternalUrl } from "../../projects/dev-server.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREFIX_RE = /^\/preview\/([0-9a-f-]+)(\/.*)?$/i;
-// The platform HMR config tells Vite's client to connect at `/preview/<id>/__hmr`,
-// but Vite's WS handler is at server root (not under `--base`), so we rewrite
-// the upgrade URL to `/` before forwarding — otherwise Vite returns 426/404.
-const HMR_SUFFIX_RE = /^\/preview\/[0-9a-f-]+\/__hmr(\/.*)?$/i;
-
 // Keep-alive heuristics — Vite's HMR server pings every ~30s by default, but
 // only AFTER the first hot-update; the initial 30s window is silent. Without
 // OS-level TCP keepalive the cloudflared edge can reap an idle WS in ~5s
@@ -74,9 +69,9 @@ export function handleWebSocketUpgrade(
   let pingTimer: NodeJS.Timeout | null = null;
   let lastUpstreamFrameAt = Date.now();
 
-  // Platform HMR path is `/preview/<id>/__hmr` but Vite's WS handler sits at
-  // server root — rewrite to `/` so the handshake succeeds.
-  const upstreamUrl = HMR_SUFFIX_RE.test(url) ? "/" : url;
+  // Vite registers its HMR handler at base + hmr.path. Preserve the
+  // request path and query token for the upstream handshake.
+  const upstreamUrl = url;
 
   const upstreamSocket = createConnection({ host, port }, () => {
     // Apply the same keep-alive treatment to the upstream socket so cloudflared

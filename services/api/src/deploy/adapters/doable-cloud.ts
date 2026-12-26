@@ -8,6 +8,7 @@ import type { DeployAdapter, DeployInput, DeployResult } from "../adapter.js";
 import { getEffectiveCfApiToken } from "../../lib/cloudflare-token.js";
 import { detectTanStackStart } from "../../projects/detect-tanstack-start.js";
 import { TANSTACK_NODE_SERVER_ENTRY } from "../tanstack-node-server-entry.js";
+import { stageTanstackNitroOutput } from "../tanstack-nitro-output.js";
 
 /**
  * Sentinel error thrown when SITES_DIR is unreachable/unwritable from the
@@ -259,6 +260,7 @@ export class DoableCloudAdapter implements DeployAdapter {
       const tsDist = path.join(PROJECTS_ROOT, projectId, "dist");
       const tsServerEntry = path.join(tsDist, "server", "server.js");
       if (
+        path.resolve(buildOutputDir) === path.resolve(tsDist) &&
         existsSync(tsServerEntry) &&
         detectTanStackStart(path.join(PROJECTS_ROOT, projectId))
       ) {
@@ -304,6 +306,18 @@ export class DoableCloudAdapter implements DeployAdapter {
           `[doable-cloud] Staged TanStack Start node-server layout at ${distServer} ` +
             `for project ${projectId}`,
         );
+      }
+
+      // TanStack/Nitro can emit a self-contained Node server under .output.
+      // Preserve its relative server/public layout when staging the process.
+      const tanstackOutput = path.join(PROJECTS_ROOT, projectId, ".output");
+      if (
+        path.resolve(buildOutputDir) === path.resolve(tanstackOutput) &&
+        detectTanStackStart(path.join(PROJECTS_ROOT, projectId)) &&
+        existsSync(path.join(tanstackOutput, "server", "index.mjs"))
+      ) {
+        const distServer = await stageTanstackNitroOutput(path.join(PROJECTS_ROOT, projectId));
+        setupProjectUser(distServer, input.projectSlug);
       }
 
       // Nuxt nitro output (.output/server/index.mjs + .output/public/).

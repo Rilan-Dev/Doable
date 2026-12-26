@@ -353,7 +353,8 @@ export function generatePlatformViteConfig(
     !rawDomain.includes("localhost") &&
     !rawDomain.startsWith("127.") &&
     !rawDomain.startsWith("0.");
-  const safePath = JSON.stringify(`/preview/${projectId}/__hmr`);
+  // Vite joins hmr.path to the preview base. Keep it relative.
+  const safePath = JSON.stringify("__hmr");
 
   if (!isPublic) {
     // Dev host — let Vite use its default `hmr: true` so the same-port WS

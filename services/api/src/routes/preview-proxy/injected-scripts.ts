@@ -42,9 +42,36 @@ export const RETRY_HTML = `<!doctype html>
   <div class="box">
     <div class="spinner"></div>
     <h2>Starting preview...</h2>
-    <p>The dev server is warming up. This page will refresh automatically.</p>
+    <p id="status">The dev server is warming up.</p>
+    <button id="retry" type="button" hidden>Retry preview</button>
   </div>
-  <script>setTimeout(function(){ window.location.reload(); }, 3000);</script>
+  <script>
+  (function() {
+    var attempts = 0;
+    var status = document.getElementById('status');
+    var retry = document.getElementById('retry');
+    function stopped() {
+      status.textContent = 'The preview is taking longer than expected. Retry when ready.';
+      retry.hidden = false;
+    }
+    retry.addEventListener('click', function() { window.location.reload(); });
+    function schedule() {
+      if (attempts >= 12) { stopped(); return; }
+      setTimeout(probe, Math.min(3000 * Math.pow(1.5, attempts), 15000));
+    }
+    function probe() {
+      attempts++;
+      fetch(window.location.href, { cache: 'no-store', headers: { Accept: 'text/html' } })
+        .then(function(response) {
+          if (response.body) response.body.cancel().catch(function() {});
+          if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
+            window.location.replace(window.location.href);
+          } else { schedule(); }
+        }).catch(schedule);
+    }
+    schedule();
+  })();
+  </script>
 </body>
 </html>`;
 
@@ -556,124 +583,10 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
     }
   });
 
-  // ─── Self-heal: reload once the dev server recovers ───────────
-  // After a build, the per-project Vite dev server is restarted ("Deploy
-  // preview"). The iframe can be left showing stale content (the scaffold
-  // splash or an older build) because Vite's own client cannot resync its
-  // module graph across a full server restart — so the user sees a frozen
-  // loading/scaffold preview and thinks NOTHING was built. When the HMR
-  // socket closes we poll this same URL; as soon as the proxy serves a real
-  // 200 (server back + final app), we force ONE reload so the iframe always
-  // lands on the finished app. A short per-window guard prevents reload loops.
-  var __doableReloadArmed = false;
-  function __doableArmReloadOnRecover() {
-    if (__doableReloadArmed) return;
-    __doableReloadArmed = true;
-    var tries = 0;
-    var iv = setInterval(function() {
-      tries++;
-      if (tries > 45) { clearInterval(iv); return; } // ~90s safety cap
-      try {
-        fetch(window.location.href, { method: 'GET', cache: 'no-store' })
-          .then(function(r) {
-            if (!r || !r.ok) return; // 503 retry page / server still warming
-            clearInterval(iv);
-            var now = Date.now();
-            var last = 0;
-            try { last = +(sessionStorage.getItem('__doable_reload_at') || 0); } catch (e) {}
-            if (now - last > 8000) {
-              try { sessionStorage.setItem('__doable_reload_at', String(now)); } catch (e) {}
-              window.location.reload();
-            } else {
-              __doableReloadArmed = false;
-            }
-          })
-          .catch(function() {});
-      } catch (e) {}
-    }, 2000);
-  }
-
-  // ─── HMR detection ─────────────────────────────────────────
-  if (window.__vite_plugin_react_preamble_installed__ !== undefined || true) {
-    var hmrSocket = null;
-    var origWS = window.WebSocket;
-    window.WebSocket = function(url, protocols) {
-      var ws = protocols ? new origWS(url, protocols) : new origWS(url);
-      if (url && (url.includes('/__vite') || url.includes('/_next/webpack-hmr') || url.includes('ws') || url.includes(':' + location.port))) {
-        hmrSocket = ws;
-        ws.addEventListener('message', function(e) {
-          try {
-            var data = JSON.parse(e.data);
-            if (data.type === 'update' || data.type === 'full-reload') {
-              window.parent.postMessage({
-                type: 'doable-hmr-update',
-                updateType: data.type,
-                timestamp: Date.now()
-              }, '*');
-            }
-            if (data.type === 'connected') {
-              window.parent.postMessage({
-                type: 'doable-hmr-connected',
-                timestamp: Date.now()
-              }, '*');
-            }
-          } catch(ex) {}
-        });
-        ws.addEventListener('open', function() {
-          window.parent.postMessage({
-            type: 'doable-hmr-connected',
-            timestamp: Date.now()
-          }, '*');
-        });
-        ws.addEventListener('close', function() {
-          // Dev server went away (restart after a build, or idle recycle).
-          // Recover by reloading once it answers again, so a stale/scaffold
-          // preview never gets stuck.
-          __doableArmReloadOnRecover();
-        });
-      }
-      return ws;
-    };
-    window.WebSocket.prototype = origWS.prototype;
-    window.WebSocket.CONNECTING = origWS.CONNECTING;
-    window.WebSocket.OPEN = origWS.OPEN;
-    window.WebSocket.CLOSING = origWS.CLOSING;
-    window.WebSocket.CLOSED = origWS.CLOSED;
-  }
-
+  // Vite and Next own their HMR reconnection lifecycle. Avoid automatic
+  // navigation on socket close, including unrelated application sockets.
   window.addEventListener('load', function() {
     window.parent.postMessage({ type: 'doable-preview-loaded' }, '*');
-    // ─── Blank-mount self-heal (first-compile recovery) ──────────
-    // A freshly-generated app can paint a blank #root on its very first
-    // compile — Vite's optimizeDeps cache isn't warm yet, or the
-    // react-refresh preamble loses a startup race — even though the dev
-    // server is UP and never drops its HMR socket. The HMR-close recovery
-    // above only fires on a server restart, so this case leaves the user
-    // staring at a white preview until they manually reload. Give the app
-    // a grace window to mount; if #root is still empty AND the body has no
-    // text, force ONE reload. A sessionStorage stamp caps it to a single
-    // self-heal per 30s so a genuinely-empty/erroring app never loops.
-    setTimeout(function() {
-      try {
-        if (appMounted()) {
-          // Mounted — clear the counter so a LATER blank (e.g. after a deploy)
-          // gets a fresh set of recovery reloads.
-          try { sessionStorage.removeItem('__doable_blank_reloads'); } catch (e) {}
-          return;
-        }
-        // Bounded auto-recovery. A freshly-generated app can stay blank for the
-        // first few seconds while Vite finishes optimizing heavy deps (e.g.
-        // recharts) and serves transient 504s on the dep request — the import
-        // throws, nothing mounts. Reload a few times to ride that window out;
-        // cap at 3 so a genuinely-erroring app never loops forever.
-        var n = 0;
-        try { n = +(sessionStorage.getItem('__doable_blank_reloads') || 0); } catch (e) {}
-        if (n < 3) {
-          try { sessionStorage.setItem('__doable_blank_reloads', String(n + 1)); } catch (e) {}
-          setTimeout(function() { window.location.reload(); }, 1500);
-        }
-      } catch (e) {}
-    }, 4000);
   });
 })();
 </script>`;

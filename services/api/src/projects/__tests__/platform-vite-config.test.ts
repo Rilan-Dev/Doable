@@ -34,7 +34,7 @@ test("public-domain branch still pins the relay HMR transport + base plugins sur
   // Platform HMR override is applied on top of the awaited base.
   assert.match(code, /protocol: "wss"/);
   assert.match(code, /clientPort: 443/);
-  assert.match(code, /path: "\/preview\/proj-xyz\/__hmr"/);
+  assert.match(code, /path: "__hmr"/);
   assert.match(code, /allowedHosts: true/);
   // base is spread FIRST so user plugins are preserved, then server/optimizeDeps overridden.
   assert.match(code, /\.\.\.base,/);
