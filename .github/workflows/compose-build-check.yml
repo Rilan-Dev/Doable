@@ -1,0 +1,36 @@
+name: Compose build check
+
+on:
+  push:
+    branches:
+      - preview-runtime-fix
+    paths:
+      - "services/api/**"
+      - "services/ws/**"
+      - "apps/web/**"
+      - "packages/**"
+      - "deployment/docker/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/compose-build-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare temporary Compose environment
+        shell: bash
+        run: |
+          umask 077
+          for name in POSTGRES_PASSWORD DOABLE_APP_PASSWORD JWT_SECRET ENCRYPTION_KEY DOABLE_KEK INTERNAL_SECRET; do
+            printf '%s=%s\n' "$name" "$(openssl rand -hex 32)"
+          done > "$RUNNER_TEMP/doable-compose.env"
+          echo 'CORS_ORIGINS=http://localhost:3000' >> "$RUNNER_TEMP/doable-compose.env"
+      - name: Build all Compose services
+        working-directory: deployment/docker
+        run: docker compose --env-file "$RUNNER_TEMP/doable-compose.env" --parallel 1 --progress plain build
