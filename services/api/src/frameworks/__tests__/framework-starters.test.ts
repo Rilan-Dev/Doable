@@ -5,12 +5,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:net";
+import { runInNewContext } from "node:vm";
 import { FRAMEWORK_CATALOG, filterFrameworkIds } from "../catalog.js";
 import { initFrameworks } from "../init.js";
 import { defaultRegistry } from "../registry.js";
 import { getTemplate } from "../../templates/registry.js";
 import { detectRuntime } from "../../projects/detect-runtime.js";
 import { ensureCanonicalHmrConfig, ensureSourceAnnotationsPlugin } from "../../projects/vite-plugin-source-annotations.js";
+import { getTanstackPreviewLocationSnippet } from "../../routes/preview-proxy/injected-scripts.js";
 
 const cases = [
   ["vite-js", "vite-js-blank", "JavaScript starter"],
@@ -48,6 +50,21 @@ test("new starters detect their own framework", () => {
       assert.equal(detectRuntime(root)?.frameworkId, framework);
     } finally { rmSync(root, { recursive: true, force: true }); }
   }
+});
+
+test("TanStack preview hydration uses the canonical path", () => {
+  const script = getTanstackPreviewLocationSnippet("test").replace(/^<script[^>]*>|<\/script>$/g, "");
+  let replaced = "";
+  const window = {
+    location: { pathname: "/api/preview/test/about", search: "?x=1", hash: "#section" },
+    history: { state: null, replaceState: (_state: unknown, _title: string, url: string) => { replaced = url; } },
+  };
+  runInNewContext(script, { window });
+  assert.equal(replaced, "/preview/test/about?x=1#section");
+  window.location.pathname = "/preview/test/about";
+  replaced = "";
+  runInNewContext(script, { window });
+  assert.equal(replaced, "");
 });
 
 async function freePort(): Promise<number> {

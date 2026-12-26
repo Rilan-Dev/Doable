@@ -3,6 +3,22 @@
  * Extracted to keep the proxy handler file under 400 lines.
  */
 
+/**
+ * Start reads the browser pathname during hydration. The editor may load the
+ * document through /api/preview while Vite and the server router use /preview.
+ * Align the iframe URL before the client entry initializes its router.
+ */
+export function getTanstackPreviewLocationSnippet(projectId: string): string {
+  const prefix = JSON.stringify("/api/preview/" + projectId);
+  const canonical = JSON.stringify("/preview/" + projectId);
+  return `<script data-cfasync="false">(function(){
+    var prefix=${prefix}, canonical=${canonical}, path=window.location.pathname;
+    if(path===prefix || path.indexOf(prefix+"/")===0) {
+      window.history.replaceState(window.history.state,"",canonical+path.slice(prefix.length)+window.location.search+window.location.hash);
+    }
+  })();</script>`;
+}
+
 /** Retry page shown when the dev server is not ready yet */
 export const RETRY_HTML = `<!doctype html>
 <html lang="en">
