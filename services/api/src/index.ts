@@ -58,6 +58,7 @@ import { backfillBuiltinConnectors } from "./mcp/builtin-connectors.js";
 import { seedAiProviderFromEnv } from "./lib/seedAiProviderFromEnv.js";
 import { startMarketplaceFeaturedRefresher } from "./jobs/marketplace-featured-refresher.js";
 import { Hono } from "hono";
+import { publishedProcessProxy } from "./runtime/published-process-proxy.js";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
@@ -129,6 +130,7 @@ process.on("unhandledRejection", (reason) => {
 // SDKs) to drop the Authorization header on the followed request and 401.
 // See tracer evidence in testcases/evidence/dev/r12-trailing-slash-trace.md.
 const app = new Hono({ strict: false });
+app.use("*", publishedProcessProxy);
 
 async function ensureProjectFilesTableExists(): Promise<void> {
   // Probe first so we don't issue CREATE under the runtime role

@@ -49,6 +49,7 @@ jobs:
       - name: Preview and deployment regression tests
         run: >-
           pnpm --filter @doable/api exec tsx --test
+          src/deploy/__tests__/published-process-proxy.test.ts
           src/deploy/__tests__/build-output.test.ts
           src/deploy/__tests__/tanstack-nitro-output.test.ts
           src/projects/__tests__/platform-vite-config.test.ts

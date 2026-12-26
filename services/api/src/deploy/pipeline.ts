@@ -1,4 +1,5 @@
 import path from "node:path";
+import { writeFile } from "node:fs/promises";
 import { sql } from "../db/index.js";
 import { deploymentQueries } from "@doable/db/queries/deployments";
 import { projectQueries } from "@doable/db/queries/projects";
@@ -411,6 +412,10 @@ export async function runPipeline(
         userId,
         publicHostname: new URL(deployResult.url).hostname,
       });
+    }
+
+    if (topology === "subdomain" && isProcessKindForTopology && servedDir) {
+      await writeFile(path.join(servedDir, ".doable-process"), "process\n", "utf8");
     }
 
     // ── 5. Track artifacts ───────────────────────────────

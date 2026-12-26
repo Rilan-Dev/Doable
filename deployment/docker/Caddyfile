@@ -185,9 +185,22 @@ http://{$DOABLE_SITE:localhost} {
 # specific DOABLE_SITE block above wins for the app's own hostname because
 # Caddy prefers the more specific site match.
 http://*.{$DOABLE_PUBLISH_DOMAIN:invalid.localhost} {
-        root * /srv/sites/{labels.2}/live
-        try_files {path} /index.html
-        file_server
+        @process {
+                file {
+                        root /srv/sites/{labels.2}/live
+                        try_files /.doable-process
+                }
+        }
+        handle @process {
+                reverse_proxy api:4000 {
+                        header_up X-Doable-Published-Proxy 1
+                }
+        }
+        handle {
+                root * /srv/sites/{labels.2}/live
+                try_files {path} /index.html
+                file_server
+        }
         header X-Content-Type-Options nosniff
 }
 
