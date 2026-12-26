@@ -9,7 +9,7 @@ export type DetectedRuntime = {
 
 const managers = [
   ["pnpm-lock.yaml", "pnpm"], ["yarn.lock", "yarn"],
-  ["bun.lock", "bun"], ["bun.lockb", "bun"], ["package-lock.json", "npm"],
+  ["package-lock.json", "npm"], ["bun.lock", "bun"], ["bun.lockb", "bun"],
 ] as const;
 
 /** Inspect only project-owned files. Framework dependencies take precedence over tooling. */

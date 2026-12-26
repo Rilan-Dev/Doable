@@ -44,6 +44,7 @@ import {
 } from "./dev-server-core.js";
 import { emitPreviewStartFailed } from "./preview-failure-trace.js";
 import { ensureDependencies, forceReinstallDependencies } from "./file-manager.js";
+import { missingNativePackage, repairNativeDependency } from "./native-dependency-recovery.js";
 
 /**
  * Sentinel raised when the dev server crashed because its OWN dependency tree
@@ -55,6 +56,21 @@ class CorruptDepsError extends Error {
     super(message);
     this.name = "CorruptDepsError";
   }
+}
+
+class NativeDepsError extends Error {
+  constructor(readonly output: string, message: string) {
+    super(message);
+    this.name = "NativeDepsError";
+  }
+}
+
+function dependencyFailure(output: string, message: string): Error {
+  if (missingNativePackage(output)) return new NativeDepsError(output, message);
+  if (isCorruptNodeModulesCrash(output)) {
+    return new CorruptDepsError("Dev server crashed on a corrupt dependency (incomplete node_modules).\nOutput: " + summarizeOutput(output));
+  }
+  return new Error(message);
 }
 
 /**
@@ -408,26 +424,30 @@ async function startWithCorruptRecovery(
   projectId: string,
   opts?: StartDevServerOptions,
 ): Promise<{ url: string; port: number }> {
-  try {
-    return await doStartDevServer(projectId, opts);
-  } catch (err) {
-    if (!(err instanceof CorruptDepsError) || corruptReinstallAttempts.has(projectId)) {
-      throw err;
-    }
-    corruptReinstallAttempts.add(projectId);
-    console.warn(
-      `[DevServer] corrupt node_modules for project ${projectId} — clean reinstall + one retry`,
-    );
+  const repaired = new Set<string>();
+  for (;;) {
     try {
-      await forceReinstallDependencies(projectId);
-    } catch (reinstallErr) {
-      console.error(
-        `[DevServer] clean reinstall failed for project ${projectId}:`,
-        reinstallErr instanceof Error ? reinstallErr.message : reinstallErr,
-      );
-      throw err; // surface the original crash
+      return await doStartDevServer(projectId, opts);
+    } catch (err) {
+      if (err instanceof NativeDepsError) {
+        const name = missingNativePackage(err.output)?.name;
+        if (!name || repaired.has(name) || repaired.size >= 3) throw err;
+        repaired.add(name);
+        const directory = resolveRuntimeProject(getProjectPath(projectId)).directory;
+        console.warn(`[DevServer] repairing declared native dependency ${name} for ${projectId}`);
+        if (!(await repairNativeDependency(directory, err.output))) throw err;
+        continue;
+      }
+      if (!(err instanceof CorruptDepsError) || corruptReinstallAttempts.has(projectId)) throw err;
+      corruptReinstallAttempts.add(projectId);
+      console.warn(`[DevServer] corrupt node_modules for project ${projectId} — clean reinstall + one retry`);
+      try {
+        await forceReinstallDependencies(projectId);
+      } catch (reinstallErr) {
+        console.error(`[DevServer] clean reinstall failed for project ${projectId}:`, reinstallErr);
+        throw err;
+      }
     }
-    return await doStartDevServer(projectId, opts);
   }
 }
 
@@ -1177,15 +1197,8 @@ async function doStartDevServer(
       // can do a one-shot clean reinstall + retry instead of crash-looping.
       recordPreviewFailure(projectId, { message: "Dev server exited with code " + code + " before becoming ready.", logs: outputBuffer, framework: adapter.id, exitCode: code, root: projectPath, secrets: Object.values(userEnvVars) });
       const summary = summarizeOutput(outputBuffer);
-      markFailed(
-        isCorruptNodeModulesCrash(outputBuffer)
-          ? new CorruptDepsError(
-              `Dev server crashed on a corrupt dependency (incomplete node_modules).\nOutput: ${summary}`,
-            )
-          : new Error(
-              `Dev server exited with code ${code} before becoming ready.\nOutput: ${summary}`,
-            ),
-      );
+      markFailed(dependencyFailure(outputBuffer,
+        `Dev server exited with code ${code} before becoming ready.\nOutput: ${summary}`));
     } else {
       if (code !== 0 && code !== null) recordPreviewFailure(projectId, { message: "Development server crashed with code " + code + ".", logs: outputBuffer, framework: adapter.id, exitCode: code, root: projectPath, secrets: Object.values(userEnvVars) });
       // Process died after becoming ready — clean up the registry
@@ -1220,15 +1233,8 @@ async function doStartDevServer(
           errorMessage: `process exited (code ${child.exitCode}) without signaling ready`,
         });
         const readySummary = summarizeOutput(outputBuffer);
-        markFailed(
-          isCorruptNodeModulesCrash(outputBuffer)
-            ? new CorruptDepsError(
-                `Dev server crashed on a corrupt dependency (incomplete node_modules).\nOutput: ${readySummary}`,
-              )
-            : new Error(
-                `Dev server process exited (code ${child.exitCode}) without signaling ready.\nOutput: ${readySummary}`,
-              ),
-        );
+        markFailed(dependencyFailure(outputBuffer,
+          `Dev server process exited (code ${child.exitCode}) without signaling ready.\nOutput: ${readySummary}`));
       } else {
         console.log(
           `[DevServer] Project ${projectId} startup timeout — process is alive, assuming ready at ${url}`,
