@@ -30,6 +30,7 @@ import {
   ERROR_CAPTURE_SNIPPET,
   CONNECTOR_BRIDGE_SNIPPET,
   deAsyncTanstackClientEntry,
+  getTanstackPreviewLocationSnippet,
 } from "./injected-scripts.js";
 
 const publicApiUrl =
@@ -889,12 +890,14 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
     // switch to pass-through. Preserves Next.js streaming SSR (RSC chunks).
     const contentType = resp.headers.get("content-type") ?? "";
     if (contentType.includes("text/html") && resp.body) {
+      const previewAdapter = await getAdapterForProject(projectId);
       // React Fast Refresh preamble + storage namespacing both run at the very
       // start of <head>, before any app module. The preamble must precede the
       // app entry so @vitejs/plugin-react's per-component guard passes (missing
       // preamble = "can't detect preamble" throw = blank preview).
       const headStartSnippet =
-        getReactRefreshPreambleSnippet(projectId) +
+        (previewAdapter.id === "tanstack-start" ? getTanstackPreviewLocationSnippet(projectId) : "") +
+        (["vite-js", "static-html"].includes(previewAdapter.id) ? "" : getReactRefreshPreambleSnippet(projectId)) +
         getStorageNamespaceSnippet(projectId);
       const headSnippet =
         `<meta name="doable-project-id" content="${projectId}">` +
