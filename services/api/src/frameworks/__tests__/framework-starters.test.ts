@@ -15,6 +15,8 @@ import { ensureCanonicalHmrConfig, ensureSourceAnnotationsPlugin } from "../../p
 import { getTanstackPreviewLocationSnippet } from "../../routes/preview-proxy/injected-scripts.js";
 
 const cases = [
+  ["vite-react", "blank", "Doable Project"],
+  ["nextjs-app", "nextjs-blank", "Doable App"],
   ["vite-js", "vite-js-blank", "JavaScript starter"],
   ["tanstack-start", "tanstack-start-blank", "TanStack Start starter"],
   ["static-html", "static-html-blank", "Static HTML starter"],
@@ -78,7 +80,7 @@ async function freePort(): Promise<number> {
 
 // Opt in to real npm installs and builds with DOABLE_TEST_STARTERS=1.
 test("starters install, serve under preview paths and build", {
-  skip: process.env.DOABLE_TEST_STARTERS !== "1", timeout: 600_000,
+  skip: process.env.DOABLE_TEST_STARTERS !== "1", timeout: 1_200_000,
 }, async () => {
   initFrameworks();
   for (const [framework, template, expected] of cases) {
@@ -90,7 +92,7 @@ test("starters install, serve under preview paths and build", {
       const adapter = defaultRegistry.getAdapter(framework);
       const ctx = { projectId: "test", projectPath: root, basePath: "/preview/test/", env: {} };
       await adapter.install(ctx);
-      if (framework !== "static-html") {
+      if (framework === "vite-react" || framework === "vite-js" || framework === "tanstack-start") {
         await ensureSourceAnnotationsPlugin(root);
         await ensureCanonicalHmrConfig(root, "test");
       }

@@ -49,6 +49,8 @@ jobs:
       - name: Preview and deployment regression tests
         run: >-
           pnpm --filter @doable/api exec tsx --test
+          src/frameworks/__tests__/framework-starters.test.ts
+          src/projects/__tests__/detect-runtime.test.ts
           src/deploy/__tests__/cloudflare-publish-ingress.test.ts
           src/deploy/__tests__/published-process-proxy.test.ts
           src/deploy/__tests__/build-output.test.ts
@@ -66,3 +68,27 @@ jobs:
       - name: tsc --noEmit (services/api)
         if: always()
         run: pnpm --filter @doable/api exec tsc --noEmit -p tsconfig.json
+
+  starter-integration:
+    name: Framework starter install, preview and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build workspace type dependencies
+        run: |
+          pnpm --filter=docore run build
+          pnpm --filter=dovault run build
+      - name: Exercise framework starters
+        env:
+          DOABLE_TEST_STARTERS: "1"
+        run: pnpm --filter @doable/api exec tsx --test src/frameworks/__tests__/framework-starters.test.ts
