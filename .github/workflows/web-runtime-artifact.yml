@@ -1,0 +1,38 @@
+name: Web runtime artifact
+
+on:
+  push:
+    branches: [preview-runtime-fix]
+    paths:
+      - apps/web/**
+      - deployment/docker/web-runtime-entrypoint.sh
+      - .github/workflows/web-runtime-artifact.yml
+
+jobs:
+  standalone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build portable web standalone
+        env:
+          NEXT_PUBLIC_API_URL: __DOABLE_API_URL__
+          NEXT_PUBLIC_WS_URL: __DOABLE_WS_URL__
+          NEXT_PUBLIC_APP_URL: __DOABLE_APP_URL__
+          NEXT_PUBLIC_PUBLISH_DOMAIN: __DOABLE_PUBLISH_DOMAIN__
+        run: |
+          pnpm --filter @doable/web run build
+          tar -czf /tmp/doable-web-standalone.tgz -C apps/web/.next/standalone .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doable-web-standalone
+          path: /tmp/doable-web-standalone.tgz
+          retention-days: 1
