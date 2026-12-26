@@ -1,3 +1,9 @@
+import { getProjectPath } from "../../ai/project-files.js";
+import { configureRuntimeProject } from "../../projects/resolve-runtime-project.js";
+import { syncImportedRuntime } from "../../projects/sync-imported-runtime.js";
+import { forceReinstallDependencies } from "../../projects/file-manager.js";
+import { servers } from "../../projects/dev-server-core.js";
+import { getPreviewFailure } from "../../projects/preview-diagnostics.js";
 import { Hono } from "hono";
 import type { AuthEnv } from "../../middleware/auth.js";
 import {
@@ -21,29 +27,9 @@ export const devServerFileRoutes = new Hono<AuthEnv>({ strict: false });
 devServerFileRoutes.get("/projects/:id/preview-url", async (c) => {
   const projectId = c.req.param("id");
 
-  // If server is running, return its URL
-  if (isRunning(projectId)) {
-    const url = getDevServerUrl(projectId);
-    return c.json({ data: { url, running: true } });
-  }
-
-  // If project is scaffolded, ensure deps installed and auto-start the dev server
-  if (isProjectScaffolded(projectId)) {
-    try {
-      const uid = c.get("userId");
-      await ensureDependencies(projectId);
-      const { url } = await startDevServer(projectId, uid ? { userId: uid } : undefined);
-      return c.json({ data: { url, running: true } });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return c.json(
-        { error: `Failed to start dev server: ${msg}`, data: { url: null, running: false } },
-        500,
-      );
-    }
-  }
-
-  return c.json({ data: { url: null, running: false } });
+  // Status reads never start a process.
+  const running = isRunning(projectId) && Boolean(servers.get(projectId)?.ready);
+  return c.json({ data: { url: running ? getDevServerUrl(projectId) : null, running, previewError: getPreviewFailure(projectId) } });
 });
 
 // ─── POST /projects/:id/dev-server/stop ─ Stop dev server ───
@@ -127,4 +113,25 @@ devServerFileRoutes.post("/projects/:id/download", async (c) => {
     const msg = err instanceof Error ? err.message : String(err);
     return c.json({ error: `Failed to create download: ${msg}` }, 500);
   }
+});
+
+// Explicit recovery operations. Project access is checked by projectFileRoutes.
+devServerFileRoutes.post("/projects/:id/dev-server/config", async c => {
+  const id = c.req.param("id");
+  try {
+    const body = await c.req.json<{appDirectory?: string}>();
+    if (typeof body.appDirectory !== "string") return c.json({error:"appDirectory is required"},400);
+    configureRuntimeProject(getProjectPath(id),body.appDirectory);
+    await stopDevServer(id);
+    const runtime = await syncImportedRuntime(id,getProjectPath(id));
+    return c.json({data:runtime});
+  } catch (err) { return c.json({error: err instanceof Error ? err.message : String(err)},400); }
+});
+devServerFileRoutes.post("/projects/:id/dev-server/reinstall", async c => {
+  const id = c.req.param("id");
+  try {
+    await stopDevServer(id);
+    await forceReinstallDependencies(id);
+    return c.json({data:{installed:true}});
+  } catch { return c.json({error:"Dependency installation failed. Retry the preview to inspect its diagnostic output."},500); }
 });

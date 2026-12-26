@@ -1,3 +1,5 @@
+import { rewritePreviewPaths } from "./asset-paths.js";
+import { getPreviewFailure } from "../../projects/preview-diagnostics.js";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import {
@@ -628,28 +630,10 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
     return c.text("Not found", 404);
   }
 
-  // Ensure the dev server is running (auto-start if scaffolded but not in
-  // registry — i.e. evicted/hibernated). Cap the spawn+ready wait at
-  // WAKE_TIMEOUT_MS so the proxy never hangs the request indefinitely.
+  // Wake an evicted preview once. A failed start remains terminal until an explicit retry.
   if (!alreadyRunning) {
-    try {
-      await ensureDependencies(projectId);
-      // Fire-and-forget: startDevServer registers an inflight promise that
-      // getDevServerInternalUrlWhenReady will await below. Catching here
-      // prevents an unhandledRejection if startup fails synchronously.
-      startDevServer(projectId).catch((err) => {
-        console.warn(
-          `[preview-proxy] startDevServer failed for ${projectId}:`,
-          err instanceof Error ? err.message : err,
-        );
-      });
-    } catch (err) {
-      console.warn(
-        `[preview-proxy] ensureDependencies failed for ${projectId}:`,
-        err instanceof Error ? err.message : err,
-      );
-      // Fall through — readiness wait below will time out and emit 503.
-    }
+    if (getPreviewFailure(projectId)) return c.text("Preview failed. Open the editor to view diagnostics and retry.", 503);
+    startDevServer(projectId).catch(() => {});
   }
 
   // Race readiness against the wake-up budget. On timeout we emit a
@@ -662,6 +646,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
     ),
   ]);
 
+  if (!readyOrTimeout && getPreviewFailure(projectId)) return c.text("Preview failed. Open the editor to view diagnostics and retry.", 503);
   if (readyOrTimeout === "__timeout__" || !readyOrTimeout) {
     // Structured 503: project files exist but dev-server hasn't bound its
     // port within WAKE_TIMEOUT_MS. Frontend should poll again after 5s.
@@ -943,7 +928,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
             { regex: /<body[^>]*>/i, insertBefore: true },
           ],
           snippet: headBundle,
-          rewriteBefore: deAsyncTanstackClientEntry,
+          rewriteBefore: html => rewritePreviewPaths(deAsyncTanstackClientEntry(html), projectId),
         },
         // 3. Visual-edit bridge — at the END of <body> (before </body>) so
         //    the DOM has rendered before the bridge wires up.
@@ -959,7 +944,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
         {
           patterns: [{ regex: /<\/body>/i, insertBefore: true }],
           snippet: bodySnippet,
-          rewriteBefore: deAsyncTanstackClientEntry,
+          rewriteBefore: html => rewritePreviewPaths(deAsyncTanstackClientEntry(html), projectId),
         },
       ]);
 

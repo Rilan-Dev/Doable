@@ -321,13 +321,17 @@ function toAbsolutePreviewUrl(url: string | null): string | null {
   return `${API_URL}${url}`;
 }
 
+type PreviewDiagnostic = { message: string; explanation: string; stage: string; framework: string | null; file: string | null; line: number | null; logs: string; resolution: string; timestamp: string; correlationId: string };
+class PreviewStartError extends Error { constructor(public diagnostic: PreviewDiagnostic) { super(diagnostic.message); } }
+
 async function scaffoldProject(projectId: string): Promise<string | null> {
   const maxRetries = 3;
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
-      const json = await apiFetch<{ data: { previewUrl?: string | null } }>(`/projects/${projectId}/scaffold`, {
+      const json = await apiFetch<{ data: { previewUrl?: string | null; previewError?: PreviewDiagnostic | null } }>(`/projects/${projectId}/scaffold`, {
         method: "POST",
       });
+      if (json.data.previewError) throw new PreviewStartError(json.data.previewError);
       return toAbsolutePreviewUrl(json.data.previewUrl ?? null);
     } catch (err) {
       // On network failures (Failed to fetch), retry with backoff
@@ -1766,6 +1770,7 @@ function EditorPageInner() {
   // ─── Scaffold / preview state ─────────────────────────────
   const [scaffoldStatus, setScaffoldStatus] = useState<ScaffoldStatus>("idle");
   const [scaffoldError, setScaffoldError] = useState<string | null>(null);
+  const [previewDiagnostic, setPreviewDiagnostic] = useState<PreviewDiagnostic | null>(null);
   const [scaffoldProgressMsg, setScaffoldProgressMsg] = useState<string>("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
@@ -2308,6 +2313,7 @@ function EditorPageInner() {
     const init = async () => {
       setScaffoldStatus("scaffolding");
       setScaffoldError(null);
+      setPreviewDiagnostic(null);
 
       // Single ticker runs continuously through scaffold + preview-boot.
       // `phase` flips to "preview-boot" after scaffoldProject() resolves so
@@ -2346,40 +2352,19 @@ function EditorPageInner() {
           setScaffoldStatus("ready");
         } else {
           setScaffoldStatus("starting");
-          let url: string | null = null;
-          let attempts = 0;
-          let lastError: string | null = null;
-          const maxAttempts = 90;
-          while (!url && attempts < maxAttempts && !cancelled) {
-            try {
-              url = await fetchPreviewUrl(resolvedProjectId);
-              if (!url) lastError = null;
-            } catch (pollErr) {
-              lastError = pollErr instanceof Error ? pollErr.message : String(pollErr);
-            }
-            if (!url) {
-              attempts++;
-              await new Promise((r) => setTimeout(r, 1000));
-            }
-          }
-
+          const url = await fetchPreviewUrl(resolvedProjectId);
           if (cancelled) { clearInterval(ticker); return; }
-
           clearInterval(ticker);
-          if (url) {
-            setPreviewUrl(url);
-            setScaffoldStatus("ready");
-          } else if (lastError) {
-            throw new Error(`Preview failed to start: ${lastError}`);
-          } else {
-            throw new Error("Dev server did not start in time. Please try refreshing.");
-          }
+          if (!url) throw new Error("Preview is stopped. Retry to start the development server.");
+          setPreviewUrl(url);
+          setScaffoldStatus("ready");
         }
       } catch (err: unknown) {
         clearInterval(ticker);
         if (cancelled) return;
         const msg = err instanceof Error ? err.message : "Failed to scaffold project";
         setScaffoldError(msg);
+      setPreviewDiagnostic(err instanceof PreviewStartError ? err.diagnostic : null);
         setScaffoldStatus("error");
       }
     };
@@ -4508,6 +4493,7 @@ function EditorPageInner() {
     scaffoldInitRef.current = false;
     setScaffoldStatus("idle");
     setScaffoldError(null);
+    setPreviewDiagnostic(null);
     setPreviewUrl(null);
     // Re-trigger by resetting the ref and forcing re-render
     scaffoldInitRef.current = false;
@@ -4541,31 +4527,17 @@ function EditorPageInner() {
           setScaffoldStatus("ready");
         } else {
           setScaffoldStatus("starting");
-          let url: string | null = null;
-          let attempts = 0;
-          while (!url && attempts < 90) {
-            try {
-              url = await fetchPreviewUrl(resolvedProjectId);
-            } catch {
-              // retry
-            }
-            if (!url) {
-              attempts++;
-              await new Promise((r) => setTimeout(r, 1000));
-            }
-          }
+          const url = await fetchPreviewUrl(resolvedProjectId);
           clearInterval(ticker);
-          if (url) {
-            setPreviewUrl(url);
-            setScaffoldStatus("ready");
-          } else {
-            throw new Error("Dev server did not start in time.");
-          }
+          if (!url) throw new Error("Preview is stopped. Retry to start the development server.");
+          setPreviewUrl(url);
+          setScaffoldStatus("ready");
         }
       } catch (err: unknown) {
         clearInterval(ticker);
         const msg = err instanceof Error ? err.message : "Failed to scaffold project";
         setScaffoldError(msg);
+      setPreviewDiagnostic(err instanceof PreviewStartError ? err.diagnostic : null);
         setScaffoldStatus("error");
       }
     };
@@ -4824,7 +4796,7 @@ function EditorPageInner() {
       const exitMatch = cleanErr.match(/exit(?:ed)?\s+(?:with\s+code\s+)?(-?\d+)/i);
       const summary = exitMatch
         ? `Preview failed to start (exit code ${exitMatch[1]}).`
-        : "Preview failed to start.";
+        : (previewDiagnostic?.explanation ?? "Preview failed to start.");
       const hasLogs = cleanErr.trim().length > 0;
       const copyLogs = () => {
         if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -4837,15 +4809,24 @@ function EditorPageInner() {
             <AlertCircle className="h-7 w-7 text-red-400" />
           </div>
           <h3 className="text-sm font-medium text-red-300 mb-2">
-            Failed to start project
+            {previewDiagnostic?.stage === "compilation" ? "Compilation failed" : "Preview failed to start"}
           </h3>
           <p className="text-[13px] text-muted-foreground max-w-sm mb-4">
             {summary}
           </p>
+          {previewDiagnostic && (
+            <div className="mb-4 w-full max-w-xl text-left text-sm">
+              <p>{previewDiagnostic.framework ?? "Unknown framework"} · {previewDiagnostic.stage}</p>
+              <p className="font-medium break-words">{previewDiagnostic.message}</p>
+              {previewDiagnostic.file && <p>{previewDiagnostic.file}:{previewDiagnostic.line}</p>}
+              <p className="text-muted-foreground">{previewDiagnostic.resolution}</p>
+              <p className="text-xs text-muted-foreground">{previewDiagnostic.timestamp} · {previewDiagnostic.correlationId}</p>
+            </div>
+          )}
           {hasLogs && (
             <details className="mb-4 w-full max-w-xl text-left">
               <summary className="cursor-pointer text-[12px] text-muted-foreground hover:text-foreground select-none">
-                View install logs
+                View diagnostic logs
               </summary>
               <div className="mt-2 rounded-lg border border-border bg-muted/40">
                 <div className="flex items-center justify-end border-b border-border px-2 py-1">
@@ -4859,11 +4840,26 @@ function EditorPageInner() {
                   </button>
                 </div>
                 <pre className="font-mono text-xs overflow-auto max-h-[40vh] p-3 whitespace-pre-wrap break-all">
-                  {cleanErr}
+                  {previewDiagnostic?.logs || cleanErr}
                 </pre>
               </div>
             </details>
           )}
+          {previewDiagnostic && <div className="mb-3 flex flex-wrap justify-center gap-3 text-sm">
+            {previewDiagnostic.file && <button className="underline" onClick={() => { openFileInTab(previewDiagnostic.file!); setActiveTab("code"); }}>Open source file</button>}
+            <button className="underline" onClick={() => setActiveTab("environment")}>Configure environment</button>
+            <button className="underline" onClick={async () => {
+              const directory = window.prompt("Application directory relative to the project root", ".");
+              if (directory === null) return;
+              try { await apiFetch("/projects/" + resolvedProjectId + "/dev-server/config", { method: "POST", body: JSON.stringify({appDirectory: directory}) }); retryScaffold(); }
+              catch (err) { setScaffoldError(err instanceof Error ? err.message : String(err)); }
+            }}>Configure runtime</button>
+            <button className="underline" onClick={async () => {
+              try { await apiFetch("/projects/" + resolvedProjectId + "/dev-server/reinstall", {method:"POST"}); retryScaffold(); }
+              catch (err) { setScaffoldError(err instanceof Error ? err.message : String(err)); }
+            }}>Reinstall dependencies</button>
+          </div>}
+          {previewDiagnostic && <button className="mb-3 text-sm underline" onClick={() => sendMessage("Please diagnose and fix this preview failure. Make a targeted correction, restart the development server, and verify the preview.\n" + JSON.stringify(previewDiagnostic))}>Fix with AI</button>}
           <button
             onClick={retryScaffold}
             className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-500 transition-colors"

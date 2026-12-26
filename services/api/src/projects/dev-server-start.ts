@@ -1,3 +1,7 @@
+import { watchNextPreview } from "./next-preview-workspace.js";
+import { resolveRuntimeProject } from "./resolve-runtime-project.js";
+import { syncImportedRuntime } from "./sync-imported-runtime.js";
+import { recordPreviewFailure, clearPreviewFailure, getPreviewFailure } from "./preview-diagnostics.js";
 
 import type { ChildProcess } from "node:child_process";
 import { spawn as nodeSpawn } from "node:child_process";
@@ -357,6 +361,8 @@ export async function startDevServer(
   opts?: StartDevServerOptions,
 ): Promise<{ url: string; port: number }> {
   // Return existing server if running and the process is still alive
+  const pendingStart = startingServers.get(projectId);
+  if (pendingStart) return pendingStart;
   const existing = servers.get(projectId);
   if (existing) {
     if (existing.process.exitCode === null) {
@@ -378,7 +384,11 @@ export async function startDevServer(
     return inflight;
   }
 
-  const startPromise = startWithCorruptRecovery(projectId, opts);
+  clearPreviewFailure(projectId);
+  const startPromise = startWithCorruptRecovery(projectId, opts).catch(err => {
+    if (!getPreviewFailure(projectId)) recordPreviewFailure(projectId, { message: err instanceof Error ? err.message : String(err), root: getProjectPath(projectId) });
+    throw err;
+  });
   startingServers.set(projectId, startPromise);
 
   try {
@@ -585,6 +595,13 @@ async function doStartDevServer(
   projectId: string,
   opts?: StartDevServerOptions,
 ): Promise<{ url: string; port: number }> {
+  // Recover legacy imports assigned the Vite default before selecting an installer.
+  const runtimeProject = resolveRuntimeProject(getProjectPath(projectId));
+  const detected = runtimeProject.detected;
+  if (detected && detected.frameworkId !== "vite-react") {
+    const [row] = await sql.unsafe<{ framework_id: string }[]>("SELECT framework_id FROM projects WHERE id = $1", [projectId]);
+    if (row?.framework_id === "vite-react") await syncImportedRuntime(projectId, getProjectPath(projectId));
+  }
   // Pre-spawn build-tool re-check. Every other caller that gets here
   // (chat auto-start, web POST /scaffold, dev-server-routes, restartDevServer,
   // preview-proxy fallback) has its own ensureDependencies call upstream, but
@@ -596,23 +613,17 @@ async function doStartDevServer(
   // bin/vite.js yet. Doing the check here makes startDevServer the single
   // chokepoint that every spawn must pass through, and ensureDependencies
   // is cheap (just stat()s) when vite is already resolvable.
-  try {
-    await ensureDependencies(projectId);
-  } catch (err) {
-    console.warn(
-      `[DevServer] pre-spawn ensureDependencies failed for ${projectId}:`,
-      err,
-    );
-  }
+  await ensureDependencies(projectId);
 
   const [project] = await sql<{ framework_id: string }[]>`
     SELECT framework_id FROM projects WHERE id = ${projectId}
   `;
   if (!project) throw new Error(`Project ${projectId} not found`);
+  if (!detected && project.framework_id === "vite-react") throw new Error("Unsupported project runtime. Add a supported framework dependency or configure .doable/runtime.json.");
   const adapter = defaultRegistry.getAdapter(project.framework_id);
 
   const port = await allocatePort();
-  const projectPath = getProjectPath(projectId);
+  const projectPath = runtimeProject.directory;
   // Internal URL for the reverse proxy to forward to (always 127.0.0.1 to
   // avoid IPv6 resolution issues on Windows where localhost may hit ::1)
   const url = `http://127.0.0.1:${port}`;
@@ -636,14 +647,6 @@ async function doStartDevServer(
     resolveReady = resolve;
     rejectReady = reject;
   });
-
-  // Ensure the source annotations Vite plugin is installed for visual editing.
-  // (Idempotent; adapter.scaffold also installs it on project create.)
-  try {
-    ensureSourceAnnotationsPlugin(projectPath);
-  } catch (err) {
-    console.warn("[DevServer] Failed to inject source annotations plugin:", err);
-  }
 
   // Write the platform-owned HMR config wrapper on every start so DOABLE_DOMAIN
   // changes and any AI edits to the file are overwritten before the next Vite boot.
@@ -890,7 +893,7 @@ async function doStartDevServer(
   // into a single overlay + a single vite start. The reactive stderr path
   // below remains as a safety net for imports added dynamically during dev.
   try {
-    const upfrontMissing = await detectMissingPeerDeps(projectPath);
+    const upfrontMissing = adapter.id === "vite-react" && detected?.kind !== "tanstack-start" ? await detectMissingPeerDeps(projectPath) : [];
     if (upfrontMissing.length > 0) {
       const label = upfrontMissing.join(", ");
       console.log(
@@ -1026,6 +1029,8 @@ async function doStartDevServer(
     uid: sandboxUid ?? undefined,
   });
   const child = jailed.process;
+  const stopPreviewWatch = adapter.id === "nextjs-app" ? watchNextPreview(projectPath) : () => {};
+  child.once("close", stopPreviewWatch);
 
   const instance: DevServerInstance = {
     projectId,
@@ -1078,7 +1083,6 @@ async function doStartDevServer(
   const markReady = (): void => {
     if (settled) return;
     settled = true;
-    instance.ready = true;
     // Clear any sticky "Restarting preview…" overlay set by the previous
     // npm-install success — vite is back, the proxy should pass through now.
     installingPeerDep.delete(projectId);
@@ -1096,21 +1100,21 @@ async function doStartDevServer(
 
   child.stdout?.on("data", (data: Buffer) => {
     const chunk = data.toString();
-    outputBuffer += chunk;
+    outputBuffer = (outputBuffer + chunk).slice(-65536);
     // Vite logs the import-analysis "Failed to resolve import" diagnostic to
     // stdout in some versions — scan here too so the auto-install fires
     // regardless of which stream it lands on.
-    noteUnresolvedImports(projectId, chunk);
+    if (adapter.id === "vite-react") noteUnresolvedImports(projectId, chunk);
   });
 
   child.stderr?.on("data", (data: Buffer) => {
     const chunk = data.toString();
-    outputBuffer += chunk;
+    outputBuffer = (outputBuffer + chunk).slice(-65536);
     // Auto-install missing deps from BOTH vite paths (esbuild optimizeDeps
     // `Could not resolve "<pkg>"` + vite resolver `Failed to resolve import`).
     // The npm-name validator inside queueMissingDepInstall filters out
     // relative-path captures like "./MissingComponent".
-    noteUnresolvedImports(projectId, chunk);
+    if (adapter.id === "vite-react") noteUnresolvedImports(projectId, chunk);
   });
 
   child.on("error", (err) => {
@@ -1171,6 +1175,7 @@ async function doStartDevServer(
       // Process died before becoming ready — this is a failure. If the crash
       // is the corrupt-dependency signature, raise the sentinel so the caller
       // can do a one-shot clean reinstall + retry instead of crash-looping.
+      recordPreviewFailure(projectId, { message: "Dev server exited with code " + code + " before becoming ready.", logs: outputBuffer, framework: adapter.id, exitCode: code, root: projectPath, secrets: Object.values(userEnvVars) });
       const summary = summarizeOutput(outputBuffer);
       markFailed(
         isCorruptNodeModulesCrash(outputBuffer)
@@ -1182,6 +1187,7 @@ async function doStartDevServer(
             ),
       );
     } else {
+      if (code !== 0 && code !== null) recordPreviewFailure(projectId, { message: "Development server crashed with code " + code + ".", logs: outputBuffer, framework: adapter.id, exitCode: code, root: projectPath, secrets: Object.values(userEnvVars) });
       // Process died after becoming ready — clean up the registry
       // so the next call to startDevServer will spawn a new one
       cleanup(projectId);
@@ -1243,7 +1249,7 @@ async function doStartDevServer(
     try {
       const res = await fetch(healthUrl, {
         headers: { Accept: "text/html" },
-        signal: AbortSignal.timeout(2000),
+        signal: AbortSignal.timeout(15000),
       });
       if (res.ok || res.status === 304) {
         healthy = true;
@@ -1263,13 +1269,12 @@ async function doStartDevServer(
         `Dev server process exited (code ${child.exitCode}) during health check.`,
       );
     }
-    // Server is alive but not responding — log a warning but continue,
-    // since it may start responding shortly after
-    console.warn(
-      `[DevServer] Health check failed for project ${projectId} on port ${port} — proceeding anyway`,
-    );
+    child.kill("SIGTERM");
+    cleanup(projectId);
+    throw new Error("Development server did not respond to the preview health check.");
   }
 
   // Return the proxy-based URL (relative path) — the frontend prepends the API base
+  instance.ready = true;
   return { url: `/preview/${projectId}/`, port };
 }

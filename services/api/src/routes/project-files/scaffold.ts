@@ -1,3 +1,4 @@
+import { getPreviewFailure } from "../../projects/preview-diagnostics.js";
 import { Hono } from "hono";
 import type { AuthEnv } from "../../middleware/auth.js";
 import {
@@ -160,6 +161,7 @@ scaffoldRoutes.post("/projects/:id/scaffold", async (c) => {
           files: result.files,
           previewUrl: devServer?.url ?? null,
           devServerPort: devServer?.port ?? null,
+          previewError: devServer ? null : getPreviewFailure(projectId),
         },
       },
       201,
@@ -170,7 +172,6 @@ scaffoldRoutes.post("/projects/:id/scaffold", async (c) => {
       const existingUserId = c.get("userId");
       let devServer: { url: string; port: number } | null = null;
       try {
-        await ensureDependencies(projectId);
         devServer = await startDevServer(projectId, existingUserId ? { userId: existingUserId } : undefined);
       } catch (devErr) {
         console.error(
@@ -220,6 +221,7 @@ scaffoldRoutes.post("/projects/:id/scaffold", async (c) => {
           previewUrl: devServer?.url ?? null,
           devServerPort: devServer?.port ?? null,
           alreadyExists: true,
+          previewError: devServer ? null : getPreviewFailure(projectId),
         },
       });
     }

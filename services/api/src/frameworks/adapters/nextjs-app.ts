@@ -1,3 +1,6 @@
+import { resolveNodeTool } from "../../projects/resolve-node-tool.js";
+import { prepareNextPreview, nextPreviewFlags } from "../../projects/next-preview-workspace.js";
+import { installNodeDependencies } from "../node-install.js";
 /**
  * Next.js (App Router) framework adapter.
  *
@@ -174,28 +177,11 @@ export const nextjsAppAdapter: FrameworkAdapter = {
   },
 
   install(ctx: FrameworkContext): Promise<InstallResult> {
-    return runNpmInstall(ctx);
+    return installNodeDependencies(ctx);
   },
 
   dev(ctx: DevContext): DevSpec {
-    // SAFETY NET: ensure next.config.{ts,js,mjs} exists before spawning
-    // dev. Without it, the preview iframe shows 404 because next doesn't
-    // know it lives under /preview/<id>/. The framework prompt asks the
-    // AI to create this file but compliance isn't 100%, so write the
-    // default if NONE of the config variants exist. Sync write so the
-    // next dev process sees it.
-    const configCandidates = ["next.config.ts", "next.config.js", "next.config.mjs", "next.config.cjs"];
-    const hasConfig = configCandidates.some((f) => existsSync(path.join(ctx.projectPath, f)));
-    if (!hasConfig) {
-      try {
-        // writeFileSync via fs (not fs/promises) to avoid making this method async.
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        require("node:fs").writeFileSync(path.join(ctx.projectPath, "next.config.ts"), DEFAULT_NEXT_CONFIG, "utf-8");
-        console.log(`[nextjs-adapter] auto-created missing next.config.ts for ${ctx.projectId}`);
-      } catch (err) {
-        console.warn(`[nextjs-adapter] failed to auto-create next.config.ts: ${err instanceof Error ? err.message : err}`);
-      }
-    }
+    const previewPath = prepareNextPreview(ctx.projectPath, ctx.basePath);
 
     // Spawn node + next's bin script directly instead of `npx next dev`.
     // On Windows, `npx next dev` = npx.cmd → next.cmd → node.exe. When the
@@ -207,12 +193,13 @@ export const nextjsAppAdapter: FrameworkAdapter = {
     return {
       command: process.execPath, // node binary running this api
       args: [
-        path.join(ctx.projectPath, "node_modules", "next", "dist", "bin", "next"),
+        resolveNodeTool(ctx.projectPath, "next"),
         "dev",
+        ...nextPreviewFlags(ctx.projectPath),
         "-H", ctx.host,
         "-p", String(ctx.port),
       ],
-      cwd: ctx.projectPath,
+      cwd: previewPath,
       env: {
         ...ctx.env,
         FORCE_COLOR: "0",

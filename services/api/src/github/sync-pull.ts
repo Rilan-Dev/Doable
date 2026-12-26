@@ -1,3 +1,4 @@
+import { syncImportedRuntime } from "../projects/sync-imported-runtime.js";
 /**
  * GitHub pull, import, status, conflict resolution, and history operations.
  */
@@ -191,6 +192,7 @@ export async function importFromGitHub(
   // re-import after a prior CSR-corrupted state). Drop any cached detection so
   // the bootstrap guard re-evaluates against the just-cloned files.
   invalidateTanStackStartCache(projectPath);
+  await syncImportedRuntime(projectId, projectPath);
 
   // Save the connection in DB
   await db.createConnection({

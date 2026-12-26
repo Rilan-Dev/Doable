@@ -23,6 +23,8 @@
  */
 
 import {
+  staticHtmlAdapter,
+  staticHtmlPack,
   nextjsAppAdapter,
   nextjsAppPack,
   viteReactAdapter,
@@ -33,7 +35,7 @@ import { defaultRegistry } from "./registry.js";
 
 let initialized = false;
 
-const DEFAULT_ENABLED = "vite-react";
+const DEFAULT_ENABLED = "vite-react,nextjs-app,static-html";
 
 // ─── In-memory cache (updated by admin-frameworks.ts) ────
 let _cachedEnabled: Set<string> | null = null;
@@ -62,13 +64,14 @@ export function initFrameworks(): void {
   const enabled = getEnabledFrameworkIds();
 
   const candidates: Array<[FrameworkPack, FrameworkAdapter]> = [
+    [staticHtmlPack, staticHtmlAdapter],
     [viteReactPack, viteReactAdapter],
     [nextjsAppPack, nextjsAppAdapter],
   ];
 
   const registered: string[] = [];
   for (const [pack, adapter] of candidates) {
-    if (!enabled.has(pack.id)) continue;
+    // Existing/imported projects must remain runnable even when hidden in the creation picker.
     defaultRegistry.register(pack, adapter);
     registered.push(pack.id);
   }

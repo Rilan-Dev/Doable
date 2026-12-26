@@ -1,3 +1,4 @@
+import { resolveRuntimeProject } from "./resolve-runtime-project.js";
 /**
  * Project File Manager
  *
@@ -302,7 +303,7 @@ async function doCreateProject(
  */
 export function isProjectScaffolded(projectId: string): boolean {
   const projectPath = getProjectPath(projectId);
-  return existsSync(projectPath + "/package.json");
+  return existsSync(projectPath + "/package.json") || existsSync(projectPath + "/index.html");
 }
 
 /**
@@ -321,7 +322,8 @@ export function hasNodeModules(projectId: string): boolean {
  * framework's required build tool (e.g. vite).
  */
 export async function ensureDependencies(projectId: string): Promise<void> {
-  const projectPath = getProjectPath(projectId);
+  const installRoot = getProjectPath(projectId);
+  const projectPath = resolveRuntimeProject(installRoot).directory;
 
   // Python projects: check for requirements.txt without package.json
   const hasPkgJson = existsSync(projectPath + "/package.json");
@@ -363,7 +365,7 @@ export async function ensureDependencies(projectId: string): Promise<void> {
     // early while extracting the tarball, before .bin/ is linked. The dev
     // server spawns `node .../<tool>/bin/<tool>.js` which fails until the
     // extract finishes; checking the .bin symlink avoids that window.
-    const nodeModulesPresent = hasNodeModules(projectId);
+    const nodeModulesPresent = existsSync(path.join(projectPath, "node_modules")) || existsSync(path.join(installRoot, "node_modules"));
     const requiredBuildTool = (adapter as { requiredBuildTool?: string }).requiredBuildTool;
     const manifestPath = requiredBuildTool
       ? path.join(projectPath, "node_modules", requiredBuildTool, "package.json")
@@ -371,8 +373,10 @@ export async function ensureDependencies(projectId: string): Promise<void> {
     const binPath = requiredBuildTool
       ? path.join(projectPath, "node_modules", ".bin", requiredBuildTool)
       : null;
-    const manifestMissing = manifestPath !== null && !existsSync(manifestPath);
-    const binMissing = binPath !== null && !existsSync(binPath);
+    const rootManifest = requiredBuildTool ? path.join(installRoot, "node_modules", requiredBuildTool, "package.json") : null;
+    const manifestMissing = manifestPath !== null && !existsSync(manifestPath) && !(rootManifest && existsSync(rootManifest));
+    const rootBin = requiredBuildTool ? path.join(installRoot, "node_modules", ".bin", requiredBuildTool) : null;
+    const binMissing = binPath !== null && !existsSync(binPath) && !(rootBin && existsSync(rootBin));
     const buildToolMissing = manifestMissing || binMissing;
     if (nodeModulesPresent && !buildToolMissing) return;
     if (nodeModulesPresent && buildToolMissing) {
@@ -396,7 +400,7 @@ export async function ensureDependencies(projectId: string): Promise<void> {
 
   const ctx: FrameworkContext = {
     projectId,
-    projectPath,
+    projectPath: installRoot,
     basePath: "/",
     env: {},
   };

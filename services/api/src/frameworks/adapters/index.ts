@@ -1,3 +1,4 @@
+import { staticHtmlAdapter } from "./static-html.js";
 import type { FrameworkPack } from "../types.js";
 import { viteReactAdapter } from "./vite-react.js";
 import { nextjsAppAdapter } from "./nextjs-app.js";
@@ -26,10 +27,12 @@ function packFromAdapter(adapter: { id: string; family: FrameworkPack["family"];
   };
 }
 
+export const staticHtmlPack: FrameworkPack = packFromAdapter(staticHtmlAdapter);
 export const viteReactPack: FrameworkPack = packFromAdapter(viteReactAdapter);
 export const nextjsAppPack: FrameworkPack = packFromAdapter(nextjsAppAdapter);
 
 export {
+  staticHtmlAdapter,
   viteReactAdapter,
   nextjsAppAdapter,
 };

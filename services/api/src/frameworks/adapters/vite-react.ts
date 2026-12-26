@@ -1,3 +1,5 @@
+import { resolveNodeTool } from "../../projects/resolve-node-tool.js";
+import { installNodeDependencies } from "../node-install.js";
 
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -207,18 +209,12 @@ export const viteReactAdapter: FrameworkAdapter = {
   // purity" rule — PRD §8.1 has it actually spawning. See the runNpmInstall
   // helper above for the spawn shape.
   async install(ctx: FrameworkContext): Promise<InstallResult> {
-    return runNpmInstall(ctx);
+    return installNodeDependencies(ctx);
   },
 
   // ── Lifecycle: dev (spec-builder, no spawn) ──────────
   dev(ctx: DevContext): DevSpec {
-    const viteEntry = path.join(
-      ctx.projectPath,
-      "node_modules",
-      "vite",
-      "bin",
-      "vite.js",
-    );
+    const viteEntry = resolveNodeTool(ctx.projectPath, "vite");
     return {
       command: process.execPath,
       args: [

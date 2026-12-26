@@ -501,7 +501,12 @@ export async function ensureCanonicalHmrConfig(
     prewarm = [];
   }
 
-  const nextContent = generatePlatformViteConfig(projectId, { prewarm });
+  const config = ["vite.config.ts","vite.config.mts","vite.config.js","vite.config.mjs","vite.config.cjs"]
+    .find(file => existsSync(join(projectPath, file)));
+  const nextContent = generatePlatformViteConfig(projectId, { prewarm }).replace(
+    'import userConfig from "./vite.config.ts";',
+    config ? `import userConfig from "./${config}";` : "const userConfig = {};",
+  );
 
   let prevContent: string | null = null;
   if (existsSync(targetPath)) {
