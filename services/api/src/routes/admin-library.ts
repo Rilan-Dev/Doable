@@ -80,10 +80,12 @@ adminLibraryRoutes.patch("/embeds/:id", async c => {
   const key = fields.apiKeyRequired === true ? randomBytes(32).toString("base64url") : null;
   const hash = key ? createHash("sha256").update(key).digest("hex") : null;
   const result = await sql.begin(async q => {
-    const [target] = await q`SELECT owner_id, api_key_hash FROM library_embeds WHERE id = ${id} FOR UPDATE`;
+    // postgres.js transaction objects are callable SQL tags at runtime.
+    const tx = q as unknown as typeof sql;
+    const [target] = await tx`SELECT owner_id, api_key_hash FROM library_embeds WHERE id = ${id} FOR UPDATE`;
     if (!target) throw new LibraryError("Embed not found", 404);
     const issuedKey = fields.apiKeyRequired === true && !target.api_key_hash ? key : null;
-    const [row] = await q`UPDATE library_embeds SET is_active = COALESCE(${fields.isActive ?? null}::boolean, is_active),
+    const [row] = await tx`UPDATE library_embeds SET is_active = COALESCE(${fields.isActive ?? null}::boolean, is_active),
       api_key_hash = CASE WHEN ${fields.apiKeyRequired === false} THEN NULL
         WHEN ${!!issuedKey} THEN ${hash} ELSE api_key_hash END WHERE id = ${id}
       RETURNING id, slug, name, is_active, (api_key_hash IS NOT NULL) AS api_key_required`;
