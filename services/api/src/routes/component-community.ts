@@ -143,9 +143,9 @@ for (const method of ["put", "delete"] as const) {
   });
 }
 
-componentCommunityRoutes.get("/components/:id/design-comments", authMiddleware, async c => {
+componentCommunityRoutes.get("/components/:id/design-comments", optionalAuthMiddleware, async c => {
   const componentId = id(c.req.param("id"));
-  await visible(sql, componentId, c.get("userId"));
+  await visible(sql, componentId, viewer(c.get("userId")));
   const rows = await sql`SELECT m.*, u.display_name AS author_name FROM library_design_comments m
     JOIN users u ON u.id = m.author_id WHERE m.component_id = ${componentId} ORDER BY m.created_at, m.id LIMIT 1000`;
   return c.json({ data: rows });

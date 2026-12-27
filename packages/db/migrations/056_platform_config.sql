@@ -15,11 +15,9 @@ EXCEPTION WHEN OTHERS THEN
   NULL;
 END $$;
 
--- Seed default: only vite-react enabled out of the box.
--- Next.js full-stack remains togglable in /admin → Frameworks but is OFF
--- by default so a fresh install doesn't expose a feature most operators
--- don't need until an admin explicitly opts in.
+-- Fresh installations expose the shipped framework adapters. Existing
+-- administrator choices are preserved by ON CONFLICT below.
 INSERT INTO platform_config (key, value) VALUES
-  ('enabled_frameworks', '["vite-react"]'::jsonb),
+  ('enabled_frameworks', '["vite-react","nextjs-app","vite-js","tanstack-start","static-html"]'::jsonb),
   ('default_framework', '"vite-react"'::jsonb)
 ON CONFLICT (key) DO NOTHING;

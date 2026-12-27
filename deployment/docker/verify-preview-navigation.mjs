@@ -26,7 +26,7 @@ try {
   created = true;
   token = await signAccessToken(user, email);
   const response = await request('/projects', 'POST', { name: 'Navigation regression fixture', workspaceId: workspace, frameworkId: 'vite-js' });
-  assert.equal(response.status, 201);
+  assert.equal(response.status, 201, await response.clone().text());
   project = (await response.json()).data.id;
   assert.match(project, /^[0-9a-f-]{36}$/i);
   const files = {

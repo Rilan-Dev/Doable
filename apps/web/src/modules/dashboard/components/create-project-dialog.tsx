@@ -53,6 +53,9 @@ type CreationMode = "blank" | "prompt" | "template";
 const FRAMEWORK_META: Record<string, { icon: typeof Globe; color: string }> = {
   "vite-react": { icon: Atom, color: "text-cyan-400" },
   "nextjs-app": { icon: Globe, color: "text-white" },
+  "vite-js": { icon: Code2, color: "text-yellow-400" },
+  "tanstack-start": { icon: Layers, color: "text-orange-400" },
+  "static-html": { icon: Globe, color: "text-orange-300" },
   "sveltekit": { icon: Hexagon, color: "text-orange-400" },
   "nuxt": { icon: Layers, color: "text-green-400" },
   "astro": { icon: Wind, color: "text-brand-400" },

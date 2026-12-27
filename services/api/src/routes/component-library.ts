@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { cors } from "hono/cors";
 import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import type postgres from "postgres";
 import { sql } from "../db/index.js";
-import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
+import { authMiddleware, optionalAuthMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { componentCommunityRoutes } from "./component-community.js";
 import { bundleComponent, componentDocument, type LibraryLanguage } from "../library/component-bundle.js";
 
@@ -77,9 +78,9 @@ async function visibleDependencies(q: Query, componentId: string, userId: string
     ORDER BY d.dependency_id`;
   return rows.map(r => r.dependency_id);
 }
-async function readable(q: Query, componentId: string, userId: string): Promise<ComponentRow> {
+async function readable(q: Query, componentId: string, userId: string | null): Promise<ComponentRow> {
   const [row] = await q<ComponentRow[]>`SELECT * FROM library_components
-    WHERE id = ${componentId} AND (owner_id = ${userId} OR is_public)`;
+    WHERE id = ${componentId} AND (owner_id = ${userId}::uuid OR is_public)`;
   if (!row) throw new LibraryError("Component not found", 404);
   return row;
 }
@@ -141,6 +142,26 @@ async function updateComponent(componentId: string, userId: string, input: Parti
 }
 
 componentLibraryRoutes.route("/", componentCommunityRoutes);
+
+componentLibraryRoutes.use("/components/:id/render", cors({
+  origin: "*", allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type"],
+}));
+async function renderable(userId: string, componentId: string) {
+  const user = uuid.safeParse(userId).success ? userId : null;
+  return readable(sql, id(componentId), user);
+}
+componentLibraryRoutes.get("/components/:id/render", optionalAuthMiddleware, async c => {
+  const row = await renderable(c.get("userId"), c.req.param("id"));
+  if (c.req.header("Accept")?.includes("application/json")) {
+    return c.json({ schema: row.schema_json, source: row.source, language: row.language });
+  }
+  const bundle = await compile(row.source, row.language);
+  return secureHtml(componentDocument(row.source, row.language, bundle, row.props_json));
+});
+componentLibraryRoutes.post("/components/:id/render", optionalAuthMiddleware, async c => {
+  const row = await renderable(c.get("userId"), c.req.param("id"));
+  return c.json({ schema: row.schema_json, source: row.source, language: row.language });
+});
 
 componentLibraryRoutes.get("/gallery", async c => {
   const limit = Math.min(100, Math.max(1, Math.floor(Number(c.req.query("limit")) || 20)));
@@ -250,15 +271,10 @@ authed.delete("/components/:id", async c => {
 authed.get("/components/:id/versions", async c => {
   const componentId = id(c.req.param("id"));
   const row = await readable(sql, componentId, c.get("userId"));
-  if (row.owner_id !== c.get("userId")) throw new LibraryError("Component not found", 404);
   const versions = await sql`SELECT version, created_at FROM library_component_versions
-    WHERE component_id = ${componentId} ORDER BY version DESC`;
+    WHERE component_id = ${componentId} AND (${row.owner_id === c.get("userId")} OR snapshot->>'isPublic' = 'true')
+    ORDER BY version DESC`;
   return c.json({ data: versions });
-});
-authed.get("/components/:id/render", async c => {
-  const row = await readable(sql, id(c.req.param("id")), c.get("userId"));
-  const bundle = await compile(row.source, row.language);
-  return secureHtml(componentDocument(row.source, row.language, bundle, row.props_json));
 });
 authed.get("/components/:id/export", async c => {
   const row = await readable(sql, id(c.req.param("id")), c.get("userId"));
@@ -278,7 +294,7 @@ authed.get("/components/:id/versions/:version", async c => {
   if (!Number.isSafeInteger(version) || version < 1) throw new LibraryError("Invalid version", 400);
   const [row] = await sql`SELECT v.snapshot, v.version, v.created_at FROM library_component_versions v
     JOIN library_components c ON c.id = v.component_id WHERE c.id = ${componentId}
-    AND c.owner_id = ${c.get("userId")} AND v.version = ${version}`;
+    AND (c.owner_id = ${c.get("userId")} OR (c.is_public AND v.snapshot->>'isPublic' = 'true')) AND v.version = ${version}`;
   if (!row) throw new LibraryError("Version not found", 404);
   return c.json({ data: row });
 });
@@ -309,9 +325,12 @@ const collectionInput = z.object({
   isPublic: z.boolean().default(false),
 });
 authed.get("/collections", async c => {
+  const filter = c.req.query("componentId");
+  const componentId = filter === undefined ? null : id(filter);
   const rows = await sql`SELECT c.*, (SELECT count(*)::int FROM library_collection_items i
-    WHERE i.collection_id = c.id) AS item_count FROM library_collections c
-    WHERE c.owner_id = ${c.get("userId")} ORDER BY c.updated_at DESC`;
+    WHERE i.collection_id = c.id) AS item_count, CASE WHEN ${componentId}::uuid IS NULL THEN NULL ELSE EXISTS (
+      SELECT 1 FROM library_collection_items i WHERE i.collection_id = c.id AND i.component_id = ${componentId}::uuid)
+    END AS has_component FROM library_collections c WHERE c.owner_id = ${c.get("userId")} ORDER BY c.updated_at DESC`;
   return c.json({ data: rows });
 });
 authed.post("/collections", async c => {

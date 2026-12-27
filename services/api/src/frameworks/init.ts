@@ -39,7 +39,7 @@ import { defaultRegistry } from "./registry.js";
 
 let initialized = false;
 
-const DEFAULT_ENABLED = "vite-react,nextjs-app,static-html";
+const DEFAULT_ENABLED = "vite-react,nextjs-app,vite-js,tanstack-start,static-html";
 
 // ─── In-memory cache (updated by admin-frameworks.ts) ────
 let _cachedEnabled: Set<string> | null = null;

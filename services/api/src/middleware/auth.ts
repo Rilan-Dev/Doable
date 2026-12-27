@@ -41,13 +41,13 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
     c.set("userEmail", payload.email);
     c.set("jwtPayload", payload as unknown as JwtPayload);
 
-    await next();
   } catch (err) {
     if (err instanceof jose.errors.JWTExpired) {
       return c.json({ error: "Token expired" }, 401);
     }
     return c.json({ error: "Invalid token" }, 401);
   }
+  await next();
 });
 
 /**
@@ -57,24 +57,30 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
  */
 export const optionalAuthMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
   const authHeader = c.req.header("Authorization");
+  let authenticated = false;
 
   if (authHeader?.startsWith("Bearer ")) {
     const token = authHeader.slice(7);
     try {
       const payload = await verifyAccessToken(token);
 
-      if (payload.sub && payload.email) {
+      if (payload.sub && payload.email && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.sub)) {
         c.set("userId", payload.sub);
         c.set("userEmail", payload.email);
         c.set("jwtPayload", payload as unknown as JwtPayload);
-        await next();
-        return;
+        authenticated = true;
+      } else {
+        throw new Error("Invalid token payload");
       }
     } catch {
       // Token invalid or expired — fall through to anonymous
     }
   }
 
+  if (authenticated) {
+    await next();
+    return;
+  }
   // No auth or invalid auth — proceed as anonymous
   c.set("userId", "anonymous");
   c.set("userEmail", "");

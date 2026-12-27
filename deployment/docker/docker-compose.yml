@@ -168,7 +168,7 @@ services:
       # "vite-react" ALONE, so a project whose framework_id is anything else
       # fails at dev-server start with `No framework registered with id ...`.
       # nextjs-app ships a full adapter, prompt and templates, so enable it.
-      ORBIN_ENABLED_FRAMEWORKS: ${ORBIN_ENABLED_FRAMEWORKS:-vite-react,nextjs-app}
+      ORBIN_ENABLED_FRAMEWORKS: ${ORBIN_ENABLED_FRAMEWORKS:-vite-react,nextjs-app,vite-js,tanstack-start,static-html}
 
       # ─── Cloudflare DNS / publishing ────────────────────────────────
       # Required by deploy/adapters/orbin-cloud.ts for per-publish CNAMEs
