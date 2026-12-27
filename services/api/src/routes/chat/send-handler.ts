@@ -38,7 +38,7 @@ import { popArtifacts } from "./artifact-stash.js";
 import { scaffoldAndStartDev, emitConfigTraces, logToolManifest, handleToolEndEvent } from "./send-helpers.js";
 import { checkAndEvictOnModeChange, checkAndEvictOnProviderChange, resolveSession, persistSessionToDb, filterToolsForMode, recreateSession } from "./session-manager.js";
 import { resolveUserDisplay, saveUserMessage, preInsertAssistantMessage } from "./message-persistence.js";
-import { handleAutoContinue, handleEmptyResponseRetry } from "./stream-recovery.js";
+import { handleAutoContinue, handleEmptyResponseRetry, userWantsBuild } from "./stream-recovery.js";
 import { handleAutoFixPreview, handleVersionAndMemory, handleFinalCleanup, handleStreamError } from "./post-processing.js";
 import { writeStreamBuffer, shouldBufferType, type BufferedEvent, type StreamBuffer } from "./stream-buffer.js";
 import { getRateLimitState } from "../../ai/rate-limit-state.js";
@@ -860,9 +860,11 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           // the stream is in an error state and there's no real assistant
           // content to fix/version/save.
           if (!thinkingLoopAborted) {
-            await tracePhase(state, "auto_fix_preview", () =>
-              handleAutoFixPreview(stream, state, projectId, resolvedGithubToken, sessionId!),
-            );
+            if (mode !== "chat" && mode !== "plan" && userWantsBuild(content)) {
+              await tracePhase(state, "auto_fix_preview", () =>
+                handleAutoFixPreview(stream, state, projectId, resolvedGithubToken, sessionId!),
+              );
+            }
             await tracePhase(state, "version_and_memory", () =>
               handleVersionAndMemory(stream, state, projectId, userId, content, messageId),
             );

@@ -71,13 +71,15 @@ function isProductiveToolName(name: string | undefined): boolean {
  * only asked a read-only / informational question ("read X", "what does Y do?",
  * "show me Z"), because then the model is correctly done after one read.
  */
-function userWantsBuild(userMessage: string | undefined): boolean {
+export function userWantsBuild(userMessage: string | undefined): boolean {
   if (!userMessage) return true; // unknown intent → preserve old behaviour
   // BUG-VISUAL-EDIT-001: Visual Edit prompts ALWAYS want a build — the
   // selector + element tag are implicit "mutate this" context regardless
   // of which verb the user used ("animate this", "make it red", etc.).
   if (isVisualEditPrompt(userMessage)) return true;
   const m = userMessage.toLowerCase().trim();
+  // Explicit read-only instructions take precedence over verbs in the prompt.
+  if (/\bread[ -]only\b|\b(?:do not|don.t|never)\s+(?:modify|edit|write|change|delete|create)\b/.test(m)) return false;
   if (m.length === 0) return true;
   // Strong informational/read-only signals — short messages dominated by these
   // verbs are almost never build requests.

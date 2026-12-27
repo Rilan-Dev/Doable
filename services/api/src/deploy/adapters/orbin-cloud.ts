@@ -8,6 +8,7 @@ import type { DeployAdapter, DeployInput, DeployResult } from "../adapter.js";
 import { getEffectiveCfApiToken } from "../../lib/cloudflare-token.js";
 import { detectTanStackStart } from "../../projects/detect-tanstack-start.js";
 import { TANSTACK_NODE_SERVER_ENTRY } from "../tanstack-node-server-entry.js";
+import { stageTanstackNitroOutput } from "../tanstack-nitro-output.js";
 
 /**
  * Sentinel error thrown when SITES_DIR is unreachable/unwritable from the

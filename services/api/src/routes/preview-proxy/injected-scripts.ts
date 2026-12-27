@@ -42,9 +42,36 @@ export const RETRY_HTML = `<!doctype html>
   <div class="box">
     <div class="spinner"></div>
     <h2>Starting preview...</h2>
-    <p>The dev server is warming up. This page will refresh automatically.</p>
+    <p id="status">The dev server is warming up.</p>
+    <button id="retry" type="button" hidden>Retry preview</button>
   </div>
-  <script>setTimeout(function(){ window.location.reload(); }, 3000);</script>
+  <script>
+  (function() {
+    var attempts = 0;
+    var status = document.getElementById('status');
+    var retry = document.getElementById('retry');
+    function stopped() {
+      status.textContent = 'The preview is taking longer than expected. Retry when ready.';
+      retry.hidden = false;
+    }
+    retry.addEventListener('click', function() { window.location.reload(); });
+    function schedule() {
+      if (attempts >= 12) { stopped(); return; }
+      setTimeout(probe, Math.min(3000 * Math.pow(1.5, attempts), 15000));
+    }
+    function probe() {
+      attempts++;
+      fetch(window.location.href, { cache: 'no-store', headers: { Accept: 'text/html' } })
+        .then(function(response) {
+          if (response.body) response.body.cancel().catch(function() {});
+          if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
+            window.location.replace(window.location.href);
+          } else { schedule(); }
+        }).catch(schedule);
+    }
+    schedule();
+  })();
+  </script>
 </body>
 </html>`;
 

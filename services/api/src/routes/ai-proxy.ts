@@ -470,7 +470,7 @@ function flagAbuseAsync(projectId: string, totalTokens: number): void {
  * lightweight and avoid build-tier coupling. Streaming is parsed from the
  * standard SSE `data: {json}\n\n` envelope.
  */
-async function* defaultChatExecutor(ctx: {
+export async function* defaultChatExecutor(ctx: {
   provider: ByokProviderConfig | undefined;
   githubToken: string | undefined;
   model: string;
@@ -493,7 +493,8 @@ async function* defaultChatExecutor(ctx: {
   // `https://api.anthropic.com` (no /v1) so we keep the explicit /v1 prefix
   // for that branch.
   const baseUrl = (ctx.provider?.baseUrl ?? "https://api.openai.com/v1").replace(/\/$/, "");
-  const url = ctx.provider?.type === "anthropic"
+  const useResponses = ctx.model === "gpt-6-luna" && ctx.provider?.wireApi === "responses";
+  const url = useResponses ? `${baseUrl}/responses` : ctx.provider?.type === "anthropic"
     ? `${baseUrl}/v1/messages`
     : `${baseUrl}/chat/completions`;
 
@@ -505,7 +506,10 @@ async function* defaultChatExecutor(ctx: {
     headers["anthropic-version"] = "2023-06-01";
   }
 
-  const body = ctx.provider?.type === "anthropic"
+  const body = useResponses ? {
+    model: ctx.model, input: ctx.messages, max_output_tokens: ctx.max_tokens,
+    reasoning: { effort: "medium" }, stream: ctx.stream, store: false,
+  } : ctx.provider?.type === "anthropic"
     ? {
         model: ctx.model,
         max_tokens: ctx.max_tokens,
@@ -540,7 +544,7 @@ async function* defaultChatExecutor(ctx: {
 
   if (!ctx.stream) {
     const json = await res.json().catch(() => ({})) as Record<string, unknown>;
-    const content = extractFullContent(ctx.provider?.type, json);
+    const content = useResponses ? extractResponseText(json) : extractFullContent(ctx.provider?.type, json);
     const usage = extractUsage(json);
     yield { type: "text_delta", data: content };
     yield { type: "done", data: { finish_reason: "stop", usage } };
@@ -566,11 +570,17 @@ async function* defaultChatExecutor(ctx: {
       if (raw === "[DONE]") continue;
       let json: Record<string, unknown>;
       try { json = JSON.parse(raw) as Record<string, unknown>; } catch { continue; }
-      const delta = extractDelta(ctx.provider?.type, json);
+      if (useResponses && (json.type === "response.failed" || json.type === "response.incomplete" || json.type === "error")) {
+        yield { type: "error", data: "The provider could not complete the response." };
+        return;
+      }
+      const delta = useResponses
+        ? (json.type === "response.output_text.delta" && typeof json.delta === "string" ? json.delta : null)
+        : extractDelta(ctx.provider?.type, json);
       if (delta) {
         yield { type: "text_delta", data: delta };
       }
-      const usage = extractUsage(json);
+      const usage = extractUsage(useResponses && json.type === "response.completed" ? (json.response as Record<string, unknown> ?? {}) : json);
       if (usage) {
         promptTokens = usage.prompt_tokens;
         completionTokens = usage.completion_tokens;
@@ -584,6 +594,13 @@ async function* defaultChatExecutor(ctx: {
       usage: { prompt_tokens: promptTokens, completion_tokens: completionTokens },
     },
   };
+}
+
+function extractResponseText(json: Record<string, unknown>): string {
+  const output = json.output as Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }> | undefined;
+  return (output ?? []).filter(item => item.type === "message")
+    .flatMap(item => item.content ?? []).filter(part => part.type === "output_text")
+    .map(part => part.text ?? "").join("");
 }
 
 function extractDelta(type: string | undefined, json: Record<string, unknown>): string | null {
@@ -752,7 +769,13 @@ aiProxyRoutes.post("/__orbin/ai/chat", async (c) => {
   const aiConfig = engineResolver
     ? await engineResolver(auth.projectId, auth.userId).catch(() => null)
     : await resolveAiEngine(auth.projectId, auth.userId, {}).catch(() => null);
-  const allow = enforceModelAllowList(aiConfig?.model, settings);
+  // Project settings may retain older model overrides. Chat uses the platform
+  // model, while the project's allow-list still applies to that model.
+  const allow = enforceModelAllowList(aiConfig?.model, {
+    ...settings,
+    chatModelOverride: null,
+    defaultModel: null,
+  });
   if (!allow.ok) {
     return jsonError(c, allow.code === "PROVIDER_ERROR" ? 503 : 403, allow.code, allow.message);
   }

@@ -15,6 +15,8 @@ import { ensureCanonicalHmrConfig, ensureSourceAnnotationsPlugin } from "../../p
 import { getTanstackPreviewLocationSnippet } from "../../routes/preview-proxy/injected-scripts.js";
 
 const cases = [
+  ["vite-react", "blank", "Orbin Project"],
+  ["nextjs-app", "nextjs-blank", "Orbin App"],
   ["vite-js", "vite-js-blank", "JavaScript starter"],
   ["tanstack-start", "tanstack-start-blank", "TanStack Start starter"],
   ["static-html", "static-html-blank", "Static HTML starter"],
@@ -90,7 +92,7 @@ test("starters install, serve under preview paths and build", {
       const adapter = defaultRegistry.getAdapter(framework);
       const ctx = { projectId: "test", projectPath: root, basePath: "/preview/test/", env: {} };
       await adapter.install(ctx);
-      if (framework !== "static-html") {
+      if (framework === "vite-react" || framework === "vite-js" || framework === "tanstack-start") {
         await ensureSourceAnnotationsPlugin(root);
         await ensureCanonicalHmrConfig(root, "test");
       }

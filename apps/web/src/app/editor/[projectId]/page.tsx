@@ -2580,7 +2580,7 @@ function EditorPageInner() {
   // We track the last 5 attempts by error signature; hard-kill at 3 same-
   // signature retries inside 5min, and soft-pause 2min if any attempt
   // streams without producing a tool call (no file actually edited).
-  type AutoFixAttempt = { signature: string; ts: number; madeToolCall: boolean };
+  type AutoFixAttempt = { signature: string; ts: number; madeToolCall: boolean; changedFiles: boolean };
   const autoFixHistoryRef = useRef<AutoFixAttempt[]>([]);
   const autoFixPausedUntilRef = useRef<number>(0);
   const [autoFixPausedReason, setAutoFixPausedReason] = useState<
@@ -2704,7 +2704,7 @@ function EditorPageInner() {
         lastAutoFixTimeRef.current = now;
         autoFixInFlightRef.current = true;
         // Record attempt up front; we'll flip madeToolCall=true on first tool_call frame.
-        const attempt: AutoFixAttempt = { signature: sig, ts: now, madeToolCall: false };
+        const attempt: AutoFixAttempt = { signature: sig, ts: now, madeToolCall: false, changedFiles: false };
         autoFixHistoryRef.current.push(attempt);
 
         console.log("[Orbin] Preview error detected, auto-fixing:", errorSummary);
@@ -2801,6 +2801,11 @@ function EditorPageInner() {
                       // this turn. If the stream finishes with this still false,
                       // we trigger the soft kill-switch (2min pause).
                       attempt.madeToolCall = true;
+                      const name = String(d?.name ?? "");
+                      if (parsed.type === "tool_result" && d?.success !== false &&
+                          /^(create_file|edit_file|write_file|delete_file|apply_patch|install_package)$/.test(name)) {
+                        attempt.changedFiles = true;
+                      }
                     }
                   } catch {
                     // Skip malformed JSON
@@ -2842,7 +2847,9 @@ function EditorPageInner() {
               delete fileContentsCache.current[selectedFile];
               loadFileContent(selectedFile);
             }
-            setTimeout(() => {
+            // Text-only fixes do not change the preview. Avoid reloading it
+            // and triggering another identical fix cycle.
+            if (attempt.changedFiles) setTimeout(() => {
               if (iframeRef.current) {
                 try {
                   iframeRef.current.contentWindow?.postMessage({ type: "orbin-refresh" }, "*");

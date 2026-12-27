@@ -264,6 +264,8 @@ export class CopilotEngine {
           })
         : undefined,
       sessionConfig: {
+        ...(config.model === "gpt-6-luna" && config.provider?.wireApi === "responses"
+          ? { reasoningEffort: "medium" as const } : {}),
         ...(config.provider ? { provider: config.provider } : {}),
         ...(config.tools ? { tools: config.tools } : {}),
         ...(config.skillDirectories && config.skillDirectories.length > 0
@@ -356,6 +358,8 @@ export class CopilotEngine {
       workingDirectory: config?.workingDirectory,
       onPermissionRequest: config?.onPermissionRequest,
       sessionConfig: {
+        ...(config?.model === "gpt-6-luna" && config.provider?.wireApi === "responses"
+          ? { reasoningEffort: "medium" as const } : {}),
         ...(config?.provider ? { provider: config.provider } : {}),
         ...(config?.tools ? { tools: config.tools } : {}),
         ...(config?.skillDirectories && config.skillDirectories.length > 0
@@ -413,6 +417,8 @@ export class CopilotEngine {
       // these into the CLI resumeSession config). See BUG-RESUME-PROVIDER above.
       ...(config?.provider ? { provider: config.provider } : {}),
       ...(config?.model ? { model: config.model } : {}),
+      ...(config?.model === "gpt-6-luna" && config.provider?.wireApi === "responses"
+        ? { reasoningEffort: "medium" as const } : {}),
       ...(config?.tools ? { tools: config.tools } : {}),
       ...(config?.skillDirectories && config.skillDirectories.length > 0
         ? { skillDirectories: config.skillDirectories }

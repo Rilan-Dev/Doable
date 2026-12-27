@@ -8,14 +8,14 @@ name: Typecheck
 
 on:
   push:
-    branches: [develop, main]
+    branches: [develop, main, preview-runtime-fix]
   pull_request:
   workflow_dispatch:
 
 jobs:
   typecheck:
     name: apps/web + services/api
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +45,18 @@ jobs:
         run: |
           pnpm --filter=docore run build
           pnpm --filter=dovault run build
+
+      - name: Preview and deployment regression tests
+        run: >-
+          pnpm --filter @orbin/api exec tsx --test
+          src/frameworks/__tests__/framework-starters.test.ts
+          src/projects/__tests__/detect-runtime.test.ts
+          src/deploy/__tests__/cloudflare-publish-ingress.test.ts
+          src/deploy/__tests__/published-process-proxy.test.ts
+          src/deploy/__tests__/build-output.test.ts
+          src/deploy/__tests__/tanstack-nitro-output.test.ts
+          src/projects/__tests__/platform-vite-config.test.ts
+          src/routes/preview-proxy/__tests__/retry-page.test.ts
 
       - name: tsc --noEmit (apps/web)
         run: pnpm --filter @orbin/web exec tsc --noEmit -p tsconfig.json
