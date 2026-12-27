@@ -1,5 +1,5 @@
 import { mkdir, cp, rm, readdir, stat, access, writeFile } from "node:fs/promises";
-import { stageNextRuntime } from "../stage-next-runtime.js";
+import { isPublicAsset, stageNextRuntime } from "../stage-next-runtime.js";
 import { constants as fsConstants } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -209,7 +209,7 @@ export class OrbinCloudAdapter implements DeployAdapter {
           await cp(staticDir, path.join(targetDir, "_next", "static"), { recursive: true });
         }
         const publicDir = path.join(path.dirname(buildOutputDir), "public");
-        if (existsSync(publicDir)) await cp(publicDir, targetDir, { recursive: true });
+        if (existsSync(publicDir)) await cp(publicDir, targetDir, { recursive: true, filter: isPublicAsset });
       } else {
         await cp(buildOutputDir, targetDir, { recursive: true });
       }

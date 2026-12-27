@@ -2,6 +2,12 @@ import { cp, mkdir, readdir, readlink, rm, symlink, unlink, writeFile } from "no
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+/** Never publish common credential files accidentally placed in public/. */
+export function isPublicAsset(source: string): boolean {
+  const name = path.basename(source).toLowerCase();
+  return !name.startsWith(".env") && !/\.(?:ppk|pem|key|p12|pfx)$/.test(name);
+}
+
 /** Snapshot a regular Next build for the managed Node runtime. */
 export async function stageNextRuntime(project: string, build: string, target: string): Promise<void> {
   await rm(target, { recursive: true, force: true });
@@ -34,7 +40,7 @@ export async function stageNextRuntime(project: string, build: string, target: s
     if (existsSync(path.join(project, name))) await cp(path.join(project, name), path.join(target, name));
   }
   if (existsSync(path.join(project, "public"))) {
-    await cp(path.join(project, "public"), path.join(target, "public"), { recursive: true });
+    await cp(path.join(project, "public"), path.join(target, "public"), { recursive: true, filter: isPublicAsset });
   }
   await symlink(path.join(project, "node_modules"), path.join(target, "node_modules"), "dir");
   await writeFile(path.join(target, "index.mjs"), `import { createRequire } from "node:module";
