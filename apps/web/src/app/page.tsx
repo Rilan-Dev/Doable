@@ -99,7 +99,7 @@ export default function HomePage() {
             </Link>
             <Button
               asChild
-              className="rounded-full bg-white px-5 text-sm font-medium text-black hover:bg-gray-200"
+              className="rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
             >
               <Link href="/signup">Get started</Link>
             </Button>
@@ -110,7 +110,7 @@ export default function HomePage() {
       {/* ─── Hero Section ────────────────────────────────────── */}
       <section className="relative flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center overflow-hidden px-4">
         {/* Gradient background */}
-        <div className="pointer-events-none absolute inset-0">
+        <div className="orbin-landing-glow pointer-events-none absolute inset-0">
           {/* Top: deep brand glow */}
           <div className="absolute inset-0 bg-gradient-to-b from-brand-950 via-[#0a0a0a] to-transparent opacity-80" />
           {/* Center: brand glow */}

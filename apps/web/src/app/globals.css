@@ -47,17 +47,17 @@
 
   :root:not([data-brand]),
   [data-brand="emerald"] {
-    --brand-50: 160.8 96.2% 68.7%;
-    --brand-100: 161.2 91.5% 50.9%;
-    --brand-200: 162.1 82.7% 51.1%;
-    --brand-300: 163.5 70.4% 49.4%;
-    --brand-400: 165.6 56.5% 50.4%;
-    --brand-500: 169.2 39.1% 84.7%;
-    --brand-600: 167.8 26.9% 100.0%;
-    --brand-700: 167.5 23.6% 100.0%;
-    --brand-800: 167.2 18.4% 100.0%;
-    --brand-900: 166.7 13.5% 100.0%;
-    --brand-950: 164.8 6.6% 100.0%;
+    --brand-50: 161.15 73.70% 94.08%;
+    --brand-100: 162.01 66.19% 86.59%;
+    --brand-200: 163.07 60.52% 77.41%;
+    --brand-300: 164.50 56.58% 66.18%;
+    --brand-400: 166.38 54.57% 54.02%;
+    --brand-500: 169.21 84.69% 39.10%;
+    --brand-600: 169.01 100.00% 31.12%;
+    --brand-700: 167.81 100.00% 26.86%;
+    --brand-800: 167.62 100.00% 21.55%;
+    --brand-900: 167.01 100.00% 15.91%;
+    --brand-950: 166.85 100.00% 9.82%;
   }
 
   [data-brand="rose"] {
@@ -74,51 +74,108 @@
     --brand-950: 343 88% 16%;
   }
 
-  /* ─── Light theme ──────────────────────────────────── */
   :root {
-    --background: 150.0 98.4% 48.4%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
+    --background: 149.99 48.35% 98.37%;
+    --foreground: 183.11 53.59% 5.37%;
+    --card: 0.00 0.00% 100.00%;
+    --card-foreground: 183.11 53.59% 5.37%;
+    --popover: 0.00 0.00% 100.00%;
+    --popover-foreground: 183.11 53.59% 5.37%;
     --primary: var(--brand-700);
-    --primary-foreground: 0 0% 100%;
-    --secondary: 150.3 93.8% 38.1%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 40 20% 94%;
-    --muted-foreground: 240 5% 32%;
-    --accent: 161.7 87.6% 56.4%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
+    --primary-foreground: 150.14 80.88% 98.04%;
+    --secondary: 150.32 38.07% 93.78%;
+    --secondary-foreground: 166.42 68.54% 9.26%;
+    --muted: 150.09 24.66% 94.90%;
+    --muted-foreground: 166.40 10.40% 28.71%;
+    --accent: 161.67 56.41% 87.55%;
+    --accent-foreground: 165.12 100.00% 8.32%;
+    --destructive: 352.87 87.15% 47.50%;
+    --border: 160.72 12.29% 86.24%;
+    --input: 160.71 15.20% 88.81%;
+    --ring: 167.81 100.00% 26.86%;
     --destructive-foreground: 0 0% 98%;
-    --border: 40 10% 90%;
-    --input: 40 10% 88%;
-    --ring: var(--brand-600);
     --radius: 0.75rem;
   }
 
-  /* ─── Dark theme ───────────────────────────────────── */
   .dark {
-    --background: 183.2 4.2% 46.1%;
-    --foreground: 0 0% 95%;
-    --card: 179.5 7.4% 38.3%;
-    --card-foreground: 0 0% 95%;
-    --popover: 179.5 7.4% 38.3%;
-    --popover-foreground: 0 0% 95%;
+    --background: 183.18 46.06% 4.23%;
+    --foreground: 150.15 34.43% 95.42%;
+    --card: 179.48 38.31% 7.39%;
+    --card-foreground: 150.15 34.43% 95.42%;
+    --popover: 179.48 38.31% 7.39%;
+    --popover-foreground: 150.15 34.43% 95.42%;
     --primary: var(--brand-500);
-    --primary-foreground: 180 30% 8%;
-    --secondary: 240 4% 16%;
-    --secondary-foreground: 0 0% 95%;
-    --muted: 240 4% 16%;
-    --muted-foreground: 240 5% 65%;
-    --accent: 240 4% 16%;
-    --accent-foreground: 0 0% 95%;
-    --destructive: 0 62.8% 30.6%;
+    --primary-foreground: 168.84 87.28% 4.57%;
+    --secondary: 179.43 29.20% 12.85%;
+    --secondary-foreground: 150.15 34.43% 95.42%;
+    --muted: 179.21 21.67% 13.41%;
+    --muted-foreground: 165.94 7.20% 54.52%;
+    --accent: 168.86 39.24% 16.21%;
+    --accent-foreground: 156.32 57.28% 91.22%;
+    --destructive: 357.92 100.00% 68.39%;
+    --border: 178.92 13.59% 15.80%;
+    --input: 178.86 11.68% 18.73%;
+    --ring: 169.21 84.69% 39.10%;
     --destructive-foreground: 0 0% 98%;
-    --border: 200 12% 20%;
-    --input: 240 4% 16%;
-    --ring: var(--brand-500);
+  }
+
+  /* Dynamic UI Render dark surfaces for utility colors. */
+  .dark {
+    --color-gray-50: oklch(0.97 0.01 165);
+    --color-gray-100: oklch(0.94 0.012 165);
+    --color-gray-200: oklch(0.87 0.015 175);
+    --color-gray-300: oklch(0.78 0.018 180);
+    --color-gray-400: oklch(0.65 0.02 180);
+    --color-gray-500: oklch(0.52 0.02 185);
+    --color-gray-600: oklch(0.42 0.025 190);
+    --color-gray-700: oklch(0.32 0.04 180);
+    --color-gray-800: oklch(0.27 0.025 195);
+    --color-gray-900: oklch(0.205 0.02 195);
+    --color-gray-950: oklch(0.16 0.015 200);
+    --color-zinc-50: oklch(0.97 0.01 165);
+    --color-zinc-100: oklch(0.94 0.012 165);
+    --color-zinc-200: oklch(0.87 0.015 175);
+    --color-zinc-300: oklch(0.78 0.018 180);
+    --color-zinc-400: oklch(0.65 0.02 180);
+    --color-zinc-500: oklch(0.52 0.02 185);
+    --color-zinc-600: oklch(0.42 0.025 190);
+    --color-zinc-700: oklch(0.32 0.04 180);
+    --color-zinc-800: oklch(0.27 0.025 195);
+    --color-zinc-900: oklch(0.205 0.02 195);
+    --color-zinc-950: oklch(0.16 0.015 200);
+    --color-neutral-50: oklch(0.97 0.01 165);
+    --color-neutral-100: oklch(0.94 0.012 165);
+    --color-neutral-200: oklch(0.87 0.015 175);
+    --color-neutral-300: oklch(0.78 0.018 180);
+    --color-neutral-400: oklch(0.65 0.02 180);
+    --color-neutral-500: oklch(0.52 0.02 185);
+    --color-neutral-600: oklch(0.42 0.025 190);
+    --color-neutral-700: oklch(0.32 0.04 180);
+    --color-neutral-800: oklch(0.27 0.025 195);
+    --color-neutral-900: oklch(0.205 0.02 195);
+    --color-neutral-950: oklch(0.16 0.015 200);
+    --color-slate-50: oklch(0.97 0.01 165);
+    --color-slate-100: oklch(0.94 0.012 165);
+    --color-slate-200: oklch(0.87 0.015 175);
+    --color-slate-300: oklch(0.78 0.018 180);
+    --color-slate-400: oklch(0.65 0.02 180);
+    --color-slate-500: oklch(0.52 0.02 185);
+    --color-slate-600: oklch(0.42 0.025 190);
+    --color-slate-700: oklch(0.32 0.04 180);
+    --color-slate-800: oklch(0.27 0.025 195);
+    --color-slate-900: oklch(0.205 0.02 195);
+    --color-slate-950: oklch(0.16 0.015 200);
+    --color-stone-50: oklch(0.97 0.01 165);
+    --color-stone-100: oklch(0.94 0.012 165);
+    --color-stone-200: oklch(0.87 0.015 175);
+    --color-stone-300: oklch(0.78 0.018 180);
+    --color-stone-400: oklch(0.65 0.02 180);
+    --color-stone-500: oklch(0.52 0.02 185);
+    --color-stone-600: oklch(0.42 0.025 190);
+    --color-stone-700: oklch(0.32 0.04 180);
+    --color-stone-800: oklch(0.27 0.025 195);
+    --color-stone-900: oklch(0.205 0.02 195);
+    --color-stone-950: oklch(0.16 0.015 200);
   }
 
   /* ─── Light-mode neutral palette remap ──────────────────
@@ -847,3 +904,11 @@
   font-size: 0.85em;
   color: rgb(229, 231, 235);
 }
+@layer utilities {
+  .dark [class~="bg-[#0a0a0a]"] { background-color: hsl(var(--background)); }
+  .dark [class~="bg-[#1a1a1a]"], .dark [class~="bg-[#111]"] { background-color: hsl(var(--card)); }
+  .dark [class~="via-[#0a0a0a]"] { --tw-gradient-via: hsl(var(--background)); }
+}
+
+/* DUR uses a quiet, solid dark surface on its landing page. */
+.dark .orbin-landing-glow { display: none; }
