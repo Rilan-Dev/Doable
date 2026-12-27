@@ -21,8 +21,11 @@ import { toolResultSucceeded } from "../../ai/providers/tool-failure-guard.js";
 
 /** Persist the user-visible outcome with the corresponding call for history. */
 export function attachToolOutcome(state: ChatStreamState, name: string, data: Record<string, unknown>): void {
-  const calls = state.assistantToolCalls as Array<{ name?: string; result?: unknown }>;
-  const call = [...calls].reverse().find(item => item.name === name && !item.result);
+  const calls = state.assistantToolCalls as Array<{ name?: string; result?: unknown; toolCallId?: string }>;
+  const id = typeof data.toolCallId === "string" ? data.toolCallId : undefined;
+  const call = id
+    ? calls.find(item => item.toolCallId === id && !item.result)
+    : [...calls].reverse().find(item => item.name === name && !item.result);
   if (!call) return;
   const success = toolResultSucceeded(data.result ?? data.output, data.success);
   call.result = { success, message: friendlyToolResult(name, undefined, success) };
@@ -53,7 +56,7 @@ const TOOL_END_EVENT_TYPES = new Set([
 export function recordToolEventForTrace(
   state: ChatStreamState,
   event: Record<string, unknown>,
-  recordAssistantToolCall: (name?: string, args?: unknown) => void,
+  recordAssistantToolCall: (name?: string, args?: unknown, toolCallId?: string) => void,
 ): { handled: boolean; phase: "start" | "end" | null; toolName?: string; toolArgs?: Record<string, unknown> } {
   const evtType = event.type as string | undefined;
   if (!evtType) return { handled: false, phase: null };
@@ -73,7 +76,7 @@ export function recordToolEventForTrace(
     const tcId = evtData.toolCallId as string | undefined;
     if (tcId && tcName) state.toolCallIdMap.set(tcId, tcName);
 
-    recordAssistantToolCall(tcName, toolArgs);
+    recordAssistantToolCall(tcName, toolArgs, tcId);
     state.traceCollector?.onToolStart(tcName, toolArgs);
     state.hadToolCalls = true;
     return { handled: true, phase: "start", toolName: tcName, toolArgs };

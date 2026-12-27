@@ -280,7 +280,7 @@ import { extractSseHintPayload } from "../../ai/plan-parser.js";
 
 /** Deduplicating recorder for assistant tool calls. */
 export function createRecordAssistantToolCall(state: ChatStreamState) {
-  return (name?: string, args?: unknown) => {
+  return (name?: string, args?: unknown, toolCallId?: string) => {
     if (!name) return;
     const normalizedArgs = args && typeof args === "object"
       ? (args as Record<string, unknown>)
@@ -288,18 +288,23 @@ export function createRecordAssistantToolCall(state: ChatStreamState) {
     const argsKey = JSON.stringify(normalizedArgs ?? null);
 
     for (let i = 0; i < state.assistantToolCalls.length; i++) {
-      const e = state.assistantToolCalls[i] as { name?: string; arguments?: unknown; result?: unknown };
+      const e = state.assistantToolCalls[i] as { name?: string; arguments?: unknown; result?: unknown; toolCallId?: string };
+      if (toolCallId && e.toolCallId === toolCallId) return;
       if (e.name !== name) continue;
       if (e.result) continue;
+      if (toolCallId && e.toolCallId && e.toolCallId !== toolCallId) continue;
       const existingKey = JSON.stringify(e.arguments ?? null);
-      if (existingKey === argsKey) return;
+      if (existingKey === argsKey) {
+        if (toolCallId) e.toolCallId = toolCallId;
+        return;
+      }
       if (normalizedArgs && !e.arguments) {
-        state.assistantToolCalls[i] = { name, arguments: normalizedArgs };
+        state.assistantToolCalls[i] = { ...e, name, arguments: normalizedArgs, ...(toolCallId ? { toolCallId } : {}) };
         return;
       }
       if (!normalizedArgs && e.arguments) return;
     }
-    state.assistantToolCalls.push({ name, arguments: normalizedArgs });
+    state.assistantToolCalls.push({ name, arguments: normalizedArgs, ...(toolCallId ? { toolCallId } : {}) });
     state.hadToolCalls = true;
   };
 }
@@ -309,7 +314,7 @@ export function createToolProgressCallbacks(
   stream: SSEStreamingApi,
   state: ChatStreamState,
   traceCollector: TraceCollector | null,
-  recordAssistantToolCall: (name?: string, args?: unknown) => void,
+  recordAssistantToolCall: (name?: string, args?: unknown, toolCallId?: string) => void,
   projectId?: string,
 ) {
   return {
@@ -319,7 +324,7 @@ export function createToolProgressCallbacks(
       // path/command extraction below finds the user-facing fields.
       const argsObj = (rawArgs && typeof rawArgs === "object" ? rawArgs : {}) as Record<string, unknown>;
       const args = (argsObj as { arguments?: Record<string, unknown> }).arguments ?? argsObj;
-      recordAssistantToolCall(toolName, args);
+      recordAssistantToolCall(toolName, args, typeof argsObj.toolCallId === "string" ? argsObj.toolCallId : undefined);
       traceCollector?.onToolStart(toolName, args);
       const friendly = friendlyToolMessage(toolName, args);
       const a = args;
