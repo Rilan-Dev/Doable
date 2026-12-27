@@ -81,6 +81,37 @@ jobs:
           "${compose[@]}" exec -T -e ORBIN_AGENT_RESTART_TEST=1 api node --import tsx "$check" create
           "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 300 api
           "${compose[@]}" exec -T -e ORBIN_AGENT_RESTART_TEST=1 api node --import tsx "$check" resume
+      - name: Export the verified release images
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/orbin-deployment' && contains(github.event.head_commit.message, '[release-images]') }}
+        working-directory: deployment/docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose --env-file "$RUNNER_TEMP/orbin-compose.env")
+          tags=()
+          for service in api web ws migrate; do
+            container=$("${compose[@]}" ps -a -q "$service" | head -n 1)
+            test -n "$container"
+            image=$(docker inspect --format '{{.Image}}' "$container")
+            tag="orbin-release-${GITHUB_SHA:0:7}-$service"
+            docker image tag "$image" "$tag"
+            tags+=("$tag")
+          done
+          docker builder prune -af >/dev/null
+          docker save "${tags[@]}" | gzip -1 > "$RUNNER_TEMP/orbin-release-images.tar.gz"
+          cd "$RUNNER_TEMP"
+          sha256sum orbin-release-images.tar.gz > orbin-release-images.sha256
+      - name: Upload verified release images
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/orbin-deployment' && contains(github.event.head_commit.message, '[release-images]') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbin-release-images-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/orbin-release-images.tar.gz
+            ${{ runner.temp }}/orbin-release-images.sha256
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
       - name: Remove the isolated Compose release
         if: always()
         working-directory: deployment/docker
