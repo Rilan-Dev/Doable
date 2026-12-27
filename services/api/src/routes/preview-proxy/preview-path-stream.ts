@@ -12,6 +12,11 @@ export function makePreviewPathRewriteStream(projectId: string): TransformStream
     // never mistaken for a URL. Preserve the original spelling and spacing.
     return tag.replace(/(\s+)([^\s=/>]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+)/g,
       (all, space: string, name: string, equals: string, value: string) => {
+        if (/^style$/i.test(name)) {
+          const style = value.replace(/url\((\s*(?:&quot;|&#x27;|&#39;|["'])?)(\/(?!\/|preview\/))/gi,
+            (_match, quote: string) => "url(" + quote + prefix + "/");
+          return space + name + equals + style;
+        }
         if (!/^(src|href|poster)$/i.test(name) || !/^["']\/(?!\/|preview\/)/i.test(value)) return all;
         return space + name + equals + value[0] + prefix + value.slice(1);
       });

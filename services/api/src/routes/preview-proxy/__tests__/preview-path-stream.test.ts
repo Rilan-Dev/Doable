@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makePreviewPathRewriteStream } from "../preview-path-stream.js";
+import { getPreviewAssetBridge } from "../preview-asset-bridge.js";
+import { runInNewContext } from "node:vm";
 
 async function rewrite(html: string, chunkSize: number) {
   const bytes = new TextEncoder().encode(html);
@@ -31,4 +33,36 @@ test("handles split tags, comments, raw text and existing prefixes", async () =>
   assert.ok(output.includes('src="/preview/test/logo.png"'));
   assert.ok(output.includes('href="/preview/test/already"'));
   assert.ok(output.includes('href="//cdn.example/x"'));
+});
+
+test("rewrites inline CSS image URLs in HTML attributes", async () => {
+  const html = '<div style="background-image:url(&quot;/hero.png&quot;),url(https://example.com/x)"></div>';
+  const output = await rewrite(html, 3);
+  assert.ok(output.includes('url(&quot;/preview/test/hero.png&quot;)'));
+  assert.ok(output.includes('url(https://example.com/x)'));
+});
+
+test("normalizes dynamically added image and style URLs idempotently", () => {
+  let callback: (records: unknown[]) => void = () => {};
+  const attrs: Record<string, string> = { src: "/logo.png", style: "background:url('/hero.png')" };
+  const element = {
+    nodeType: 1,
+    matches: (s: string) => s === "img[src]",
+    getAttribute: (s: string) => attrs[s] ?? null,
+    hasAttribute: (s: string) => s in attrs,
+    setAttribute: (s: string, v: string) => { attrs[s] = v; },
+    querySelectorAll: () => [],
+  };
+  const script = getPreviewAssetBridge("test").replace(/^<script[^>]*>|<\/script>$/g, "");
+  runInNewContext(script, {
+    document: { documentElement: {} },
+    MutationObserver: class {
+      constructor(cb: typeof callback) { callback = cb; }
+      observe() {}
+    },
+  });
+  callback([{ type: "childList", addedNodes: [element] }]);
+  callback([{ type: "attributes", target: element }]);
+  assert.equal(attrs.src, "/preview/test/logo.png");
+  assert.equal(attrs.style, "background:url('/preview/test/hero.png')");
 });
