@@ -64,6 +64,16 @@ jobs:
           "${compose[@]}" exec -T -e ORBIN_SESSION_TEST_ID="$id" api node --input-type=module - create < verify-copilot-session.mjs
           "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 300 api
           "${compose[@]}" exec -T -e ORBIN_SESSION_TEST_ID="$id" api node --input-type=module - resume < verify-copilot-session.mjs
+      - name: Verify approvals after API recreation
+        working-directory: deployment/docker
+        shell: bash
+        run: |
+          compose=(docker compose --env-file "$RUNNER_TEMP/orbin-compose.env")
+          "${compose[@]}" exec -T postgres psql -U doable -d doable -v ON_ERROR_STOP=1 -c 'CREATE DATABASE orbin_agent_test_restart OWNER doable_app'
+          check=services/api/src/routes/chat/__tests__/agent-restart-check.ts
+          "${compose[@]}" exec -T -e ORBIN_AGENT_RESTART_TEST=1 api node --import tsx "$check" create
+          "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 300 api
+          "${compose[@]}" exec -T -e ORBIN_AGENT_RESTART_TEST=1 api node --import tsx "$check" resume
       - name: Remove the isolated Compose release
         if: always()
         working-directory: deployment/docker

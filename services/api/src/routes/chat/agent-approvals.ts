@@ -152,14 +152,17 @@ export function withAgentApprovals(tools: Tool[], projectId: string, userId: str
 }
 
 /** Record a decision once. Repeated approval can resume an unclaimed action. */
-export async function decideApproval(id: string, projectId: string, userId: string, approve: boolean) {
+export async function decideApproval(
+  id: string, projectId: string, userId: string, approve: boolean,
+  startExecution: typeof executeApproval = executeApproval,
+) {
   await expireApprovals(projectId, userId);
   await sql`UPDATE ai_agent_approvals SET status = ${approve ? "approved" : "denied"}, decided_at = now()
     WHERE id = ${id} AND project_id = ${projectId} AND user_id = ${userId} AND status = 'pending'`;
   const row = await findApproval(id, projectId, userId);
   if (!row) return null;
   if (approve && row.status === "approved") {
-    void executeApproval(id, projectId, userId).catch(() => {
+    void startExecution(id, projectId, userId).catch(() => {
       console.warn("[Chat] Approved action could not be started", id);
     });
   }
