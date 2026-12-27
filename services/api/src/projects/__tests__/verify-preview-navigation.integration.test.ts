@@ -19,7 +19,7 @@ test("verifies visible desktop and mobile links and rejects missing routes", {
       .mobile {display:none} @media(max-width:600px) {.desktop{display:none}.mobile{display:block}}
       </style></head><body><h1>Home</h1>
       <nav class="desktop"><a href="${base}/about">About</a></nav>
-      <button class="mobile" aria-label="Open menu" onclick="document.querySelector('#mobile-nav').hidden=false">Menu</button>
+      <button class="mobile" onclick="document.querySelector('#mobile-nav').hidden=false"><span>Open main menu</span></button>
       <nav id="mobile-nav" hidden><a href="${base}/about">About</a></nav></body></html>`);
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));

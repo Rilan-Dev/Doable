@@ -53,8 +53,11 @@ export async function verifyPreviewNavigation(projectId: string, route: string) 
           let found = await page.evaluate(findLink) as boolean;
           if (!found && viewport === "mobile") {
             const menu = await page.evaluate(`(() => {
-              const b=[...document.querySelectorAll("button[aria-label],button[aria-expanded]")].find(e =>
-                /menu|navigation/i.test(e.getAttribute("aria-label") || "") && e.getBoundingClientRect().width>0);
+              const b=[...document.querySelectorAll("button")].find(e => {
+                const label=(e.getAttribute("aria-label") || e.getAttribute("title") || e.textContent || "").trim();
+                return /^(open |show |toggle |main |primary )*(menu|navigation)( toggle)?$/i.test(label) &&
+                  !e.disabled && e.getBoundingClientRect().width>0 && getComputedStyle(e).visibility!=="hidden";
+              });
               if (!b) return false; b.setAttribute("data-orbin-verify-menu","true"); return true;
             })()`) as boolean;
             if (menu) {
