@@ -13,19 +13,31 @@ test("component library enforces ownership, versions, collections and embed acce
     await sql.unsafe(`
       CREATE EXTENSION IF NOT EXISTS pgcrypto;
       CREATE OR REPLACE FUNCTION doable_current_user_id() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';
-      CREATE TABLE IF NOT EXISTS users (id uuid PRIMARY KEY, display_name text, avatar_url text, is_platform_admin boolean DEFAULT false);
+      CREATE TABLE IF NOT EXISTS users (id uuid PRIMARY KEY, email text, display_name text, avatar_url text, is_platform_admin boolean DEFAULT false);
       CREATE TABLE IF NOT EXISTS projects (id uuid PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS admin_audit_log (actor_id uuid NOT NULL, actor_email text, actor_role text,
+        action text, resource_type text, resource_id text, target_user_id uuid, target_workspace_id uuid,
+        target_project_id uuid, details jsonb, client_ip inet, user_agent text);
     `);
     await sql.unsafe(await readFile(new URL("../../db/migrations/106_component_library.sql", import.meta.url), "utf8"));
     await sql.unsafe(await readFile(new URL("../../db/migrations/107_library_community.sql", import.meta.url), "utf8"));
     // Migrations must also be safe when an operator reruns them.
     await sql.unsafe(await readFile(new URL("../../db/migrations/107_library_community.sql", import.meta.url), "utf8"));
     const { componentLibraryRoutes: app } = await import("../component-library.js");
+    const { adminLibraryRoutes } = await import("../admin-library.js");
     const { signAccessToken } = await import("../../lib/jwt.js");
     const owner = randomUUID(), stranger = randomUUID();
     await sql`INSERT INTO users(id) VALUES (${owner}), (${stranger})`;
     const ownerToken = await signAccessToken(owner, "owner@example.invalid");
     const strangerToken = await signAccessToken(stranger, "stranger@example.invalid");
+    function adminRequest(path: string, token?: string, method = "GET", body?: unknown) {
+      return adminLibraryRoutes.request(path, { method, headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    }
+    assert.equal((await adminRequest("/components")).status, 401);
+    assert.equal((await adminRequest("/components", strangerToken)).status, 403);
     async function request(path: string, token?: string, method = "GET", body?: unknown, headers: Record<string, string> = {}) {
       return app.request(path, { method, headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -143,6 +155,29 @@ test("component library enforces ownership, versions, collections and embed acce
     assert.equal((await request(`/library/components/${publicComponent.id}/featured`, strangerToken, "PUT", { featured: true })).status, 403);
     await sql`UPDATE users SET is_platform_admin = true WHERE id = ${owner}`;
     assert.equal((await request(`/library/components/${publicComponent.id}/featured`, ownerToken, "PUT", { featured: true })).status, 200);
+    const adminList = await adminRequest("/components?limit=1", ownerToken);
+    assert.equal(adminList.status, 200, await adminList.clone().text());
+    assert.equal((await (await adminList.json() as any).data).length, 1);
+    assert.equal((await adminRequest(`/components/${publicComponent.id}`, strangerToken, "PATCH", { featured: false })).status, 403);
+    const dependent = await create({ name: "Dependent", language: "html", isPublic: true, deps: [publicComponent.id] });
+    assert.equal((await adminRequest(`/components/${publicComponent.id}`, ownerToken, "PATCH", { isPublic: false })).status, 409);
+    assert.equal((await request(`/components/${publicComponent.id}`, ownerToken, "PATCH", { isPublic: false })).status, 409);
+    assert.equal((await adminRequest(`/components/${dependent.id}`, ownerToken, "DELETE")).status, 200);
+    assert.equal((await adminRequest(`/components/${publicComponent.id}`, ownerToken, "PATCH", { featured: false, category: "Reviewed" })).status, 200);
+    const moderatedEmbed = await request("/embeds", ownerToken, "POST", { componentId: publicComponent.id });
+    const { id: moderatedId, slug: moderatedSlug } = (await moderatedEmbed.json() as any).data;
+    const paused = await adminRequest(`/embeds/${moderatedId}`, ownerToken, "PATCH", { isActive: false, apiKeyRequired: true });
+    assert.equal(paused.status, 200, await paused.clone().text());
+    const moderatedKey = (await paused.json() as any).data.apiKey;
+    assert.ok(moderatedKey); assert.equal((await request(`/embed/${moderatedSlug}`)).status, 404);
+    assert.equal((await adminRequest(`/embeds/${moderatedId}`, ownerToken, "PATCH", { isActive: true })).status, 200);
+    assert.equal((await request(`/embed/${moderatedSlug}`)).status, 401);
+    assert.equal((await request(`/embed/${moderatedSlug}`, undefined, "GET", undefined, { "X-Embed-Key": moderatedKey })).status, 200);
+    assert.equal((await adminRequest(`/embeds/${moderatedId}`, strangerToken, "DELETE")).status, 403);
+    assert.equal((await adminRequest(`/embeds/${moderatedId}`, ownerToken, "DELETE")).status, 200);
+    const audit = await sql`SELECT action FROM admin_audit_log WHERE actor_id = ${owner}`;
+    assert.ok(audit.some(row => row.action === "library.component.delete"));
+    assert.ok(audit.some(row => row.action === "library.embed.update"));
     const facets = (await (await request("/gallery/facets")).json() as any).data;
     assert.ok(facets.types.some((t: any) => t.type === "custom"));
     const changedEmbed = await request(`/embeds/${embedId}`, ownerToken, "PATCH", { rotateKey: true, isActive: false });

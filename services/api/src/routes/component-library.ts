@@ -11,7 +11,7 @@ import { bundleComponent, componentDocument, type LibraryLanguage } from "../lib
 
 export const componentLibraryRoutes = new Hono<AuthEnv>({ strict: false });
 
-class LibraryError extends Error {
+export class LibraryError extends Error {
   constructor(message: string, readonly status: 400 | 403 | 404 | 409) { super(message); }
 }
 componentLibraryRoutes.onError((error, c) => {
@@ -43,7 +43,7 @@ type ComponentRow = {
   id: string; owner_id: string; project_id: string | null; forked_from_id: string | null;
   name: string; description: string; type: string; language: ComponentInput["language"];
   source: string; schema_json: Record<string, unknown>; props_json: Record<string, unknown>;
-  tags: string[]; category: string; is_public: boolean; version: number; created_at: Date; updated_at: Date;
+  tags: string[]; category: string; is_public: boolean; featured: boolean; version: number; created_at: Date; updated_at: Date;
 };
 
 function parse<S extends z.ZodTypeAny>(schema: S, value: unknown): z.output<S> {
@@ -110,13 +110,20 @@ async function compile(source: string, language: LibraryLanguage) {
     throw new LibraryError(detail ? `Component compilation failed${detail.location ? ` at line ${detail.location.line}` : ""}: ${detail.text}` : "Component compilation failed", 400);
   }
 }
-async function updateComponent(componentId: string, userId: string, input: Partial<ComponentInput>) {
+export async function updateComponent(componentId: string, userId: string, input: Partial<ComponentInput>, moderation?: { featured?: boolean }) {
   return transact(async q => {
     const [row] = await q<ComponentRow[]>`SELECT * FROM library_components
       WHERE id = ${componentId} AND owner_id = ${userId} FOR UPDATE`;
     if (!row) throw new LibraryError("Component not found", 404);
     const deps = input.deps ?? await dependencies(q, componentId);
     const isPublic = input.isPublic ?? row.is_public;
+    if (!isPublic && row.is_public) {
+      const [dependent] = await q`SELECT 1 FROM library_component_dependencies d
+        JOIN library_components c ON c.id = d.component_id
+        WHERE d.dependency_id = ${componentId} AND c.is_public LIMIT 1`;
+      if (dependent) throw new LibraryError("Public components depend on this component", 409);
+    }
+    if (moderation?.featured && !isPublic) throw new LibraryError("Only public components can be featured", 400);
     await validateDeps(q, deps, userId, isPublic, componentId);
     let bundle: string | null = null;
     let updateEmbeds = false;
@@ -131,7 +138,8 @@ async function updateComponent(componentId: string, userId: string, input: Parti
       source = ${input.source ?? row.source}, schema_json = ${JSON.stringify(input.schema ?? row.schema_json)}::text::jsonb,
       props_json = ${JSON.stringify(input.props ?? row.props_json)}::text::jsonb,
       tags = ${input.tags ?? row.tags}, category = ${input.category ?? row.category},
-      is_public = ${isPublic}, version = version + 1, updated_at = now()
+      is_public = ${isPublic}, featured = CASE WHEN NOT ${isPublic} THEN false ELSE COALESCE(${moderation?.featured ?? null}::boolean, featured) END,
+      version = version + 1, updated_at = now()
       WHERE id = ${componentId} RETURNING *`;
     await replaceDeps(q, componentId, deps);
     if (updateEmbeds) await q`UPDATE library_embeds SET bundle_js = ${bundle}, bundle_version = ${updated!.version}

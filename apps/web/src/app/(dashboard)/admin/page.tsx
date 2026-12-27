@@ -306,6 +306,10 @@ export default function AdminPage() {
             <ShieldCheck className="h-3.5 w-3.5 text-brand-400" />
             Moderation
           </Link>
+          <Link href="/admin/library"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent transition-colors">
+            <ShieldCheck className="h-3.5 w-3.5 text-brand-400" /> Library moderation
+          </Link>
         </div>
       </div>
 

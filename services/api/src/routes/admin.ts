@@ -10,6 +10,7 @@ import { adminEmailRoutes } from "./admin-email.js";
 import { adminToolsRoutes } from "./admin-tools.js";
 import { adminPlanLimitsRoutes } from "./admin-plan-limits.js";
 import { adminFrameworkRoutes } from "./admin-frameworks.js";
+import { adminLibraryRoutes } from "./admin-library.js";
 
 const featureFlags = featureFlagQueries(sql);
 
@@ -51,4 +52,5 @@ adminRoutes.route("/", adminOpsRoutes);
 adminRoutes.route("/", adminToolsRoutes);
 adminRoutes.route("/", adminPlanLimitsRoutes);
 adminRoutes.route("/", adminFrameworkRoutes);
+adminRoutes.route("/library", adminLibraryRoutes);
 adminRoutes.route("/email", adminEmailRoutes);
