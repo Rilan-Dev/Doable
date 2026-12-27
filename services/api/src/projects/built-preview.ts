@@ -130,6 +130,14 @@ export function watchBuiltPreviewRecovery(id: string, root: string, retry: () =>
   }));
 }
 export function getBuiltPreviewStatus(id: string) { return buildStatuses.get(id); }
+export function builtPreviewUpstreamPath(id: string, path: string): string {
+  const prefix = `/preview/${id}`;
+  const relative = path.startsWith(prefix + "/") ? path.slice(prefix.length) : "";
+  const publicFile = relative.startsWith("/assets/") ||
+    (relative.length > 0 && !relative.startsWith("/_serverFn/") &&
+      !relative.startsWith("/api/") && /\.[a-z0-9]{2,8}$/i.test(relative));
+  return publicFile ? relative : path;
+}
 export function setBuiltPreviewStatus(id: string, phase: PreviewBuildStatus["phase"], tanstack?: boolean) {
   const previous = buildStatuses.get(id);
   buildStatuses.set(id, {

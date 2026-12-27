@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, chmod, readFile, rm } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
-import { createBuiltPreviewSpec, getBuiltPreviewStatus, setBuiltPreviewStatus, watchBuiltPreview } from "./built-preview.js";
+import { createBuiltPreviewSpec, getBuiltPreviewStatus, setBuiltPreviewStatus, watchBuiltPreview, builtPreviewUpstreamPath } from "./built-preview.js";
 import { createServer } from "node:net";
 
 async function freePort() {
@@ -79,6 +79,14 @@ test("build status advances only on successful builds", () => {
   assert.equal(getBuiltPreviewStatus("test-status")!.version, first);
   setBuiltPreviewStatus("test-status", "ready");
   assert.equal(getBuiltPreviewStatus("test-status")!.version, first + 1);
+});
+
+test("TanStack public assets use the server root while routes retain the base", () => {
+  assert.equal(builtPreviewUpstreamPath("test", "/preview/test/assets/app.js"), "/assets/app.js");
+  assert.equal(builtPreviewUpstreamPath("test", "/preview/test/media/logo.png"), "/media/logo.png");
+  assert.equal(builtPreviewUpstreamPath("test", "/preview/test/about"), "/preview/test/about");
+  assert.equal(builtPreviewUpstreamPath("test", "/preview/test/_serverFn/abc"), "/preview/test/_serverFn/abc");
+  assert.equal(builtPreviewUpstreamPath("test", "/preview/test/api/report.json"), "/preview/test/api/report.json");
 });
 
 test("source edits trigger a rebuild and generated output does not", { skip: process.platform !== "linux" }, async () => {

@@ -1,4 +1,4 @@
-import { getBuiltPreviewStatus, builtPreviewReloadScript } from "../../projects/built-preview.js";
+import { getBuiltPreviewStatus, builtPreviewReloadScript, builtPreviewUpstreamPath } from "../../projects/built-preview.js";
 import { rewritePreviewPaths } from "./asset-paths.js";
 import { getPreviewFailure } from "../../projects/preview-diagnostics.js";
 import { Hono } from "hono";
@@ -698,13 +698,10 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
   // a blank white pane with a single hyperlink. Read the pathname off the
   // raw URL so the slash survives the proxy hop intact.
   const originalPath = new URL(c.req.url).pathname;
-  // Nitro serves generated public files and routes at its root. The browser
-  // still uses the platform preview prefix in its built asset URLs.
-  const previewPrefix = `/preview/${projectId}`;
-  const upstreamPath = getBuiltPreviewStatus(projectId)?.tanstack &&
-    (originalPath === previewPrefix || originalPath.startsWith(previewPrefix + "/"))
-    ? originalPath.slice(previewPrefix.length) || "/"
-    : originalPath;
+  // Nitro serves public files at its root. Keep the prefix for application
+  // routes and server functions, which were compiled with the Vite base.
+  const upstreamPath = getBuiltPreviewStatus(projectId)?.tanstack
+    ? builtPreviewUpstreamPath(projectId, originalPath) : originalPath;
   const targetUrl = `${devUrl}${upstreamPath}`;
 
   // Preserve query string

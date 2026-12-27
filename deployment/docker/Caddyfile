@@ -95,6 +95,17 @@
         }
 
         # ─── Preview iframes for AI-built apps ──────────────────────────────
+        # Imported apps may reference public media with root-relative URLs.
+        # Route those requests back to the referring preview's project.
+        @previewMedia {
+                path /media/*
+                header_regexp previewMedia Referer "/preview/([0-9a-fA-F-]{36})/"
+        }
+        handle @previewMedia {
+                rewrite * /preview/{re.previewMedia.1}{path}
+                reverse_proxy api:4000
+        }
+
         # api spawns per-project vite dev servers and proxies /preview/<id>/
         # to them, preserving paths so vite's relative URLs resolve.
         # Long timeouts for SSE / HMR.
