@@ -1,4 +1,4 @@
-import { createBuiltPreviewSpec, setBuiltPreviewStatus, watchBuiltPreview, watchBuiltPreviewRecovery } from "./built-preview.js";
+import { builtPreviewSourceFingerprint, createBuiltPreviewSpec, setBuiltPreviewStatus, watchBuiltPreview, watchBuiltPreviewRecovery } from "./built-preview.js";
 import { watchNextPreview } from "./next-preview-workspace.js";
 import { resolveRuntimeProject } from "./resolve-runtime-project.js";
 import { syncImportedRuntime } from "./sync-imported-runtime.js";
@@ -1049,6 +1049,7 @@ async function doStartDevServer(
     );
   }
 
+  const previewSourceFingerprint = builtPreview ? builtPreviewSourceFingerprint(projectPath) : undefined;
   const jailed = await spawnJailedVite({
     execPath: spec.command,
     args: spec.args,
@@ -1308,7 +1309,7 @@ async function doStartDevServer(
     const stopWatching = watchBuiltPreview(projectPath, () => {
       if (servers.get(projectId)?.process !== child) return;
       rebuild();
-    });
+    }, previewSourceFingerprint);
     child.once("close", stopWatching);
   }
   return { url: `/preview/${projectId}/`, port };

@@ -202,6 +202,7 @@ export const nextjsAppAdapter: FrameworkAdapter = {
       cwd: previewPath,
       env: {
         ...ctx.env,
+        NODE_ENV: "development",
         FORCE_COLOR: "0",
         // Next reads basePath from next.config; passing through env lets the
         // template's next.config.ts pick it up if the user wires it that way.

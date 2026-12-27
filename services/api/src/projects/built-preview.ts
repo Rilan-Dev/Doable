@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, readFileSync, readdirSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import type { DevContext, DevSpec } from "../frameworks/types.js";
 import { TANSTACK_NODE_SERVER_ENTRY } from "../deploy/tanstack-node-server-entry.js";
 import { nextPreviewFlags } from "./next-preview-workspace.js";
@@ -169,15 +170,65 @@ export function builtPreviewReloadScript(id: string, version: number): string {
   })();</script>`;
 }
 
+/** Content identity excludes generated output and ignores timestamp-only writes. */
+type SourceFingerprintCache = Map<string, { size: number; mtime: number; inode: number; digest: string }>;
+export function builtPreviewSourceFingerprint(root: string, cache: SourceFingerprintCache = new Map()): string {
+  const hash = createHash("sha256");
+  const seen = new Set<string>();
+  function visit(dir: string, prefix: string): void {
+    let names: string[];
+    try { names = readdirSync(dir).sort(); } catch { return; }
+    for (const name of names) {
+      if (ignored.has(name) || name.endsWith(".tsbuildinfo")) continue;
+      const path = join(dir, name), rel = join(prefix, name);
+      try {
+        const stat = lstatSync(path);
+        if (stat.isSymbolicLink()) continue;
+        if (stat.isDirectory()) visit(path, rel);
+        else if (stat.isFile()) {
+          seen.add(path);
+          let entry = cache.get(path);
+          if (!entry || entry.size !== stat.size || entry.mtime !== stat.mtimeMs || entry.inode !== stat.ino) {
+            const content = stat.size <= 2 * 1024 * 1024
+              ? readFileSync(path) : `${stat.size}:${stat.mtimeMs}`;
+            entry = { size: stat.size, mtime: stat.mtimeMs, inode: stat.ino,
+              digest: createHash("sha256").update(content).digest("hex") };
+            cache.set(path, entry);
+          }
+          hash.update(rel).update("\0").update(entry.digest).update("\0");
+        }
+      } catch { /* A concurrent rename will be picked up on the next scan. */ }
+    }
+  }
+  visit(root, "");
+  for (const path of cache.keys()) if (!seen.has(path)) cache.delete(path);
+  return hash.digest("hex");
+}
+
 /** Watch source changes only. Build output must never trigger another build. */
-export function watchBuiltPreview(root: string, onChange: () => void): () => void {
+export function watchBuiltPreview(root: string, onChange: () => void, initialFingerprint?: string): () => void {
   let debounce: ReturnType<typeof setTimeout> | undefined;
+  let fingerprint = initialFingerprint ?? builtPreviewSourceFingerprint(root);
+  const cache: SourceFingerprintCache = new Map();
+  let stopped = false;
   const watchers = new Map<string, FSWatcher>();
+  const scan = () => {
+    if (stopped) return;
+    const next = builtPreviewSourceFingerprint(root, cache);
+    if (next === fingerprint) return;
+    fingerprint = next;
+    stop();
+    onChange();
+  };
+  const schedule = () => {
+    if (stopped) return;
+    if (debounce) clearTimeout(debounce);
+    debounce = setTimeout(scan, 1200);
+  };
   const changed = (filename: string) => {
     const parts = filename.split(/[\\/]/);
     if (parts.some(part => ignored.has(part) || part.endsWith(".tsbuildinfo"))) return;
-    if (debounce) clearTimeout(debounce);
-    debounce = setTimeout(onChange, 1200);
+    schedule();
   };
   const watchDirectory = (name: string) => {
     if (ignored.has(name) || watchers.has(name)) return;
@@ -204,5 +255,15 @@ export function watchBuiltPreview(root: string, onChange: () => void): () => voi
   } catch (err) {
     console.warn("[Preview build] Source watcher unavailable:", err instanceof Error ? err.message : err);
   }
-  return () => { if (debounce) clearTimeout(debounce); watchers.forEach(w => w.close()); };
+  // Catch missed filesystem events and edits made while a build was running.
+  const poll = setInterval(scan, 10000);
+  poll.unref();
+  function stop() {
+    stopped = true;
+    if (debounce) clearTimeout(debounce);
+    clearInterval(poll);
+    watchers.forEach(w => w.close());
+  }
+  schedule();
+  return stop;
 }

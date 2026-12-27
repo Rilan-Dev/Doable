@@ -78,12 +78,30 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
+async function stopStarter(child: ReturnType<typeof spawn> | undefined): Promise<void> {
+  if (!child?.pid) return;
+  try {
+    if (process.platform !== "win32") process.kill(-child.pid, "SIGTERM");
+    else child.kill("SIGTERM");
+  } catch { /* already stopped */ }
+  if (child.exitCode === null && child.signalCode === null) {
+    await new Promise<void>(resolve => {
+      const timer = setTimeout(resolve, 3000);
+      child.once("close", () => { clearTimeout(timer); resolve(); });
+    });
+  }
+  if (process.platform !== "win32") {
+    try { process.kill(-child.pid, "SIGKILL"); } catch { /* group already stopped */ }
+  }
+}
+
 // Opt in to real npm installs and builds with ORBIN_TEST_STARTERS=1.
 test("starters install, serve under preview paths and build", {
   skip: process.env.ORBIN_TEST_STARTERS !== "1", timeout: 600_000,
 }, async () => {
   initFrameworks();
   for (const [framework, template, expected] of cases) {
+    if (process.env.ORBIN_TEST_FRAMEWORK && process.env.ORBIN_TEST_FRAMEWORK !== framework) continue;
     const root = mkdtempSync(join(tmpdir(), "orbin-live-starter-"));
     let child: ReturnType<typeof spawn> | undefined;
     let log = "";
@@ -98,25 +116,28 @@ test("starters install, serve under preview paths and build", {
       }
       const port = await freePort();
       const spec = adapter.dev({ ...ctx, host: "127.0.0.1", port });
-      child = spawn(spec.command, spec.args, { cwd: spec.cwd, env: { ...process.env, ...spec.env, ORBIN_BASE_PATH: ctx.basePath } });
+      child = spawn(spec.command, spec.args, { detached: process.platform !== "win32", cwd: spec.cwd, env: { ...process.env, ...spec.env, NODE_ENV: "development", ORBIN_BASE_PATH: ctx.basePath } });
       child.stdout?.on("data", (d: Buffer) => { log += d.toString(); });
       child.stderr?.on("data", (d: Buffer) => { log += d.toString(); });
       let html = "";
+      let errors = 0;
       for (let i = 0; i < 120; i++) {
         try {
           const response = await fetch(spec.healthUrl!);
           if (response.ok) { html = await response.text(); break; }
+          if (response.status >= 500 && ++errors >= 3) break;
         } catch { /* wait for server */ }
         if (child.exitCode !== null) break;
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
-      assert.ok(html.includes(expected), framework + " preview failed: " + log + "\n" + html.slice(0, 500));
-      child.kill();
+      assert.ok(html.includes(expected), framework + " preview failed: " + log.slice(-12000) + "\n" + html.slice(0, 500));
+      await stopStarter(child);
+      child = undefined;
       const build = adapter.build({ ...ctx, target: "production", basePath: "/" });
       execFileSync(build.command, build.args, { cwd: build.cwd, env: { ...process.env, ...build.env }, timeout: 240_000, stdio: "pipe", shell: process.platform === "win32" && build.command === "npx" });
       assert.ok(existsSync(join(root, build.outputDir)), framework + " build output missing");
     } finally {
-      child?.kill();
+      await stopStarter(child);
       rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
     }
   }

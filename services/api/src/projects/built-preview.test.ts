@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, chmod, readFile, rm } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
-import { createBuiltPreviewSpec, getBuiltPreviewStatus, setBuiltPreviewStatus, watchBuiltPreview, builtPreviewUpstreamPath } from "./built-preview.js";
+import { builtPreviewSourceFingerprint, createBuiltPreviewSpec, getBuiltPreviewStatus, setBuiltPreviewStatus, watchBuiltPreview, builtPreviewUpstreamPath } from "./built-preview.js";
 import { createServer } from "node:net";
 
 async function freePort() {
@@ -106,4 +106,24 @@ test("source edits trigger a rebuild and generated output does not", { skip: pro
     stop();
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("rebuilds once for edits during a build and ignores identical writes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "orbin-preview-fingerprint-"));
+  let stop = () => {};
+  try {
+    const file = join(root, "page.tsx");
+    await writeFile(file, "before");
+    const beforeBuild = builtPreviewSourceFingerprint(root);
+    await writeFile(file, "after");
+    let changes = 0;
+    stop = watchBuiltPreview(root, () => { changes++; }, beforeBuild);
+    await new Promise(r => setTimeout(r, 1700));
+    assert.equal(changes, 1);
+    stop();
+    stop = watchBuiltPreview(root, () => { changes++; });
+    await writeFile(file, "after");
+    await new Promise(r => setTimeout(r, 1700));
+    assert.equal(changes, 1);
+  } finally { stop(); await rm(root, { recursive: true, force: true }); }
 });

@@ -1,6 +1,7 @@
 import { readFile, writeFile, unlink, readdir, mkdir, stat } from "node:fs/promises";
-import { join, dirname, relative, resolve } from "node:path";
-import { existsSync } from "node:fs";
+import { syncNextPreviewFile } from "../projects/next-preview-workspace.js";
+import { join, dirname, relative, resolve, isAbsolute, sep } from "node:path";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { writeFileThroughYjs } from "./yjs-bridge.js";
 import { validatePathSafe } from "../projects/path-safety.js";
 import {
@@ -29,18 +30,46 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 // ─── Path Resolution ──────────────────────────────────────
 
 export function getProjectPath(projectId: string): string {
+  if (!projectId || projectId === "." || projectId === ".." || /[/\\\0]/.test(projectId)) {
+    throw new FileAccessError("Invalid project identifier");
+  }
   return join(PROJECTS_ROOT, projectId);
 }
 
 export function resolveFilePath(projectId: string, filePath: string): string {
-  const projectPath = getProjectPath(projectId);
+  const projectPath = resolve(getProjectPath(projectId));
   const resolved = resolve(projectPath, filePath);
-
-  // Prevent path traversal
-  if (!resolved.startsWith(projectPath)) {
+  const outside = (root: string, candidate: string) => {
+    const rel = relative(root, candidate);
+    return rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel);
+  };
+  if (outside(projectPath, resolved)) {
     throw new FileAccessError(`Path traversal detected: ${filePath}`);
   }
-
+  // Check the nearest existing ancestor as well as the lexical path. A
+  // project symlink must never redirect a read or write outside the project.
+  try {
+    lstatSync(projectPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return resolved;
+    throw error;
+  }
+  const realRoot = realpathSync(projectPath);
+  let ancestor = resolved;
+  while (true) {
+    try {
+      lstatSync(ancestor);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      ancestor = dirname(ancestor);
+      continue;
+    }
+    let realAncestor: string;
+    try { realAncestor = realpathSync(ancestor); }
+    catch { throw new FileAccessError(`Invalid project symlink: ${filePath}`); }
+    if (outside(realRoot, realAncestor)) throw new FileAccessError(`Path escapes project: ${filePath}`);
+    break;
+  }
   return resolved;
 }
 
@@ -156,6 +185,12 @@ export function repairShadcnTheme(css: string): string {
   );
 }
 
+export function normalizeProjectFileContent(filePath: string, content: string): string {
+  return /(^|\/)(index|globals|app|tailwind)\.css$/i.test(filePath)
+    ? repairShadcnTheme(content)
+    : content;
+}
+
 export async function writeProjectFile(
   projectId: string,
   filePath: string,
@@ -256,14 +291,13 @@ export async function writeProjectFile(
   // like `text-foreground` / `bg-background` to exist. AI agents routinely
   // rewrite index.css and drop those aliases, which silently invisibles every
   // shadcn utility. Auto-repair on write so users never see a half-broken theme.
-  if (/(^|\/)(index|globals|app|tailwind)\.css$/i.test(filePath)) {
-    content = repairShadcnTheme(content);
-  }
+  content = normalizeProjectFileContent(filePath, content);
 
   // Always write to the local filesystem so the Vite dev server sees changes immediately
   const fullPath = resolveFilePath(projectId, filePath);
   await mkdir(dirname(fullPath), { recursive: true });
   await writeFile(fullPath, content, "utf-8");
+  syncNextPreviewFile(getProjectPath(projectId), filePath);
 
   // Also write through Yjs CRDT if collaboration is active (syncs to other clients)
   try {
@@ -282,6 +316,7 @@ export async function deleteProjectFile(
 
   try {
     await unlink(fullPath);
+    syncNextPreviewFile(getProjectPath(projectId), filePath);
   } catch (err) {
     if (isNodeError(err) && err.code === "ENOENT") {
       throw new FileNotFoundError(filePath);
