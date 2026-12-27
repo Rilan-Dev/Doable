@@ -36,6 +36,7 @@ import type { RuntimeAdapter, RuntimeContext } from "../runtime/types.js";
 import { getProjectPath } from "../ai/project-files.js";
 import { detectTanStackStart } from "../projects/detect-tanstack-start.js";
 import { ensurePublishKey, injectDataToken } from "./auto-api-key.js";
+import { ensurePublishIngress } from "./cloudflare-publish-ingress.js";
 import { linkOrbinSdk } from "../projects/link-sdk.js";
 
 const deployments = deploymentQueries(sql);
@@ -242,7 +243,7 @@ export async function runPipeline(
     // their ISP will have already resolved the hostname.
     //
     // Skipped when the platform admin has configured DNS_MODE=wildcard:
-    // an admin-managed wildcard CNAME (e.g. *.orbin.example) is expected to
+    // an admin-managed wildcard CNAME (e.g. *.orbin.me) is expected to
     // already cover the published hostname, so no per-publish API call
     // is needed (and the CF API token may not even be set). Also skipped
     // entirely under the path topology — there are no per-publish hostnames.
