@@ -25,6 +25,8 @@ import {
 import { sql } from "../../db/index.js";
 import { createBashTool } from "../tools/bash.js";
 import { validateFileSyntax } from "../tools/validate-syntax.js";
+import { replaceExact } from "../tools/exact-replacement.js";
+import { normalizeProjectFileContent } from "../project-files.js";
 
 /**
  * Per-project ConfigGuard. The bare `new ConfigGuard()` only ships
@@ -188,6 +190,9 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
         }
         emitToolEvent(projectId, "create_file", "start", { path: filePath });
         await writeFile(projectId, filePath, content);
+        if (await readFile(projectId, filePath) !== normalizeProjectFileContent(filePath, content)) {
+          return { success: false, error: "Read-back verification failed for " + filePath + ". Re-read before retrying." };
+        }
         emitToolEvent(projectId, "create_file", "end", { path: filePath });
         return {
           success: true,
@@ -200,19 +205,32 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
     }),
 
     defineTool("edit_file", {
-      description: "Replace the entire content of an existing file. Required fields are `path` (RELATIVE, e.g. 'index.html') and `content` (the full new file body). Do NOT use `file_text` — this tool uses `content`. Do NOT pass `command`. Read the file first, then write the complete updated content.",
+      description: "Edit an existing file. Read it first. Prefer path, old_string and new_string for an exact targeted replacement. Use content only for a full replacement.",
       parameters: {
         type: "object" as const,
         properties: {
           path: { type: "string" as const, description: "Relative path from the project root. Do NOT use absolute paths and do NOT prefix with 'app/' — `/app` is the sandbox bind-mount path that bash sees, NOT a directory inside the project." },
+          old_string: { type: "string" as const, description: "Exact existing text to replace." },
+          new_string: { type: "string" as const, description: "Replacement text." },
+          replace_all: { type: "boolean" as const, description: "Replace every matching occurrence." },
           content: { type: "string" as const, description: "The complete new file content. Field name is `content` — NOT `file_text`." },
         },
-        required: ["path", "content"] as const,
+        required: ["path"] as const,
       },
-      handler: async (args: { path: string; content: string }) => {
+      handler: async (args: { path: string; content?: string; old_string?: string; new_string?: string; replace_all?: boolean }) => {
         const frameworkId = await getProjectFramework(projectId);
         const filePath = normalizePath(projectId, args.path, frameworkId);
-        const { content } = args;
+        let current: string;
+        try { current = await readFile(projectId, filePath); }
+        catch { return { success: false, error: "Cannot read " + filePath + ". Use create_file for a new file." }; }
+        let content: string;
+        if (typeof args.old_string === "string" && typeof args.new_string === "string") {
+          const edit = replaceExact(current, args.old_string, args.new_string, args.replace_all);
+          if (!edit.ok) return { success: false, error: filePath + ": " + edit.error };
+          content = edit.content;
+        } else if (typeof args.content === "string" && args.old_string === undefined && args.new_string === undefined) {
+          content = args.content;
+        } else return { success: false, error: "Provide old_string and new_string, or content for a full replacement." };
         const guard = await getConfigGuard(projectId);
         if (guard.isLocked(filePath)) {
           return { success: false, error: `Cannot edit ${filePath} — server-side config files are locked by dovault for security.` };
@@ -237,6 +255,9 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
         }
         emitToolEvent(projectId, "edit_file", "start", { path: filePath });
         await writeFile(projectId, filePath, content);
+        if (await readFile(projectId, filePath) !== normalizeProjectFileContent(filePath, content)) {
+          return { success: false, error: "Read-back verification failed for " + filePath + ". Re-read before retrying." };
+        }
         emitToolEvent(projectId, "edit_file", "end", { path: filePath });
         return { success: true, path: filePath, size: Buffer.byteLength(content, "utf-8"), message: `Updated ${filePath}` };
       },
@@ -335,6 +356,18 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
       },
     }),
 
+    defineTool("verify_preview_navigation", {
+      description: "Verify a requested route by clicking its visible navigation link in desktop and mobile browser viewports. Start the preview first. Report failures and repair before claiming completion.",
+      parameters: {
+        type: "object" as const,
+        properties: { route: { type: "string" as const, description: "Project-relative route, for example /about." } },
+        required: ["route"] as const,
+      },
+      handler: async (args: { route: string }) => {
+        const { verifyPreviewNavigation } = await import("../../projects/verify-preview-navigation.js");
+        return verifyPreviewNavigation(projectId, args.route);
+      },
+    }),
     defineTool("deploy_preview", {
       description:
         "Return the live preview URL for this project. The project's dev server is already running; " +

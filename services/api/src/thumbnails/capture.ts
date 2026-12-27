@@ -55,7 +55,7 @@ let browser: Browser | null = null;
 let launchInFlight: Promise<Browser> | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
-async function getBrowser(): Promise<Browser> {
+export async function getBrowser(): Promise<Browser> {
   if (browser && browser.connected) return browser;
   // A launch is already underway — join it rather than starting another.
   if (launchInFlight) return launchInFlight;
@@ -86,9 +86,11 @@ async function getBrowser(): Promise<Browser> {
       headless: true,
       args: launchArgs,
     });
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Browser launch timed out after 30s")), BROWSER_LAUNCH_TIMEOUT_MS)
-    );
+    let launchTimer: ReturnType<typeof setTimeout>;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      launchTimer = setTimeout(() => reject(new Error("Browser launch timed out after 30s")), BROWSER_LAUNCH_TIMEOUT_MS);
+      launchTimer.unref();
+    });
     try {
       const b = await Promise.race([launchPromise, timeoutPromise]);
       browser = b;
@@ -104,6 +106,7 @@ async function getBrowser(): Promise<Browser> {
       launchPromise.then((b) => b.close()).catch(() => {});
       throw err;
     } finally {
+      clearTimeout(launchTimer!);
       launchInFlight = null;
     }
   })();
@@ -111,7 +114,7 @@ async function getBrowser(): Promise<Browser> {
 }
 
 /** (Re)arm the idle timer that closes the shared browser after inactivity. */
-function touchIdleTimer(): void {
+export function touchIdleTimer(): void {
   if (idleTimer) clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     void closeBrowser();
@@ -455,7 +458,7 @@ export async function logThumbnailAttempt(opts: {
 
 // ─── Cleanup on shutdown ────────────────────────────────────
 
-async function closeBrowser(): Promise<void> {
+export async function closeBrowser(): Promise<void> {
   if (idleTimer) {
     clearTimeout(idleTimer);
     idleTimer = null;

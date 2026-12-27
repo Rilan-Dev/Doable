@@ -16,6 +16,17 @@
  * (toolCallId), so callers may invoke these unconditionally on every event.
  */
 import type { ChatStreamState } from "./types.js";
+import { friendlyToolResult } from "../../ai/tool-messages.js";
+import { toolResultSucceeded } from "../../ai/providers/tool-failure-guard.js";
+
+/** Persist the user-visible outcome with the corresponding call for history. */
+export function attachToolOutcome(state: ChatStreamState, name: string, data: Record<string, unknown>): void {
+  const calls = state.assistantToolCalls as Array<{ name?: string; result?: unknown }>;
+  const call = [...calls].reverse().find(item => item.name === name && !item.result);
+  if (!call) return;
+  const success = toolResultSucceeded(data.result ?? data.output, data.success);
+  call.result = { success, message: friendlyToolResult(name, undefined, success) };
+}
 
 /** SDK event types that signal a tool invocation has begun. */
 const TOOL_START_EVENT_TYPES = new Set([
@@ -69,8 +80,11 @@ export function recordToolEventForTrace(
   }
 
   if (TOOL_END_EVENT_TYPES.has(evtType)) {
-    const tcName = (evtData.toolName ?? evtData.name) as string | undefined;
+    const callId = evtData.toolCallId as string | undefined;
+    const tcName = (evtData.toolName ?? evtData.name ?? (callId ? state.toolCallIdMap.get(callId) : undefined)) as string | undefined;
     if (!tcName) return { handled: true, phase: "end" };
+    attachToolOutcome(state, tcName, evtData);
+    if (callId) state.toolCallIdMap.delete(callId);
 
     state.traceCollector?.onToolEnd(tcName, evtData, evtData.result ?? evtData.output ?? null);
     return { handled: true, phase: "end", toolName: tcName };

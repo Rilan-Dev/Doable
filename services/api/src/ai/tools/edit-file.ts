@@ -1,5 +1,5 @@
 import type { Tool } from "./index.js";
-import { readProjectFile, writeProjectFile } from "../project-files.js";
+import { normalizeProjectFileContent, readProjectFile, writeProjectFile } from "../project-files.js";
 import { editFileThroughYjs } from "../yjs-bridge.js";
 import { validateFileSyntax } from "./validate-syntax.js";
 
@@ -39,6 +39,10 @@ export const editFileTool: Tool = {
     const newString = String(params.new_string);
     const replaceAll = Boolean(params.replace_all ?? false);
 
+    if (!oldString) {
+      return { success: false, output: "", error: "old_string must contain exact, non-empty text from the file." };
+    }
+
     const content = await readProjectFile(ctx.projectId, path);
 
     if (!content.includes(oldString)) {
@@ -72,8 +76,8 @@ export const editFileTool: Tool = {
     // JS/TS/JSX/TSX/JSON in the same tool call so the model can retry
     // without waiting for the post-stream auto-fix loop.
     const updated = replaceAll
-      ? content.replaceAll(oldString, newString)
-      : content.replace(oldString, newString);
+      ? content.replaceAll(oldString, () => newString)
+      : content.replace(oldString, () => newString);
 
     const validation = validateFileSyntax(path, updated);
     if (!validation.ok) {
@@ -95,6 +99,9 @@ export const editFileTool: Tool = {
         newString,
         replaceAll,
       );
+      if (yjsResult.handled && !yjsResult.success) {
+        return { success: false, output: "", error: "The collaborative edit failed. Re-read the file before retrying." };
+      }
       if (yjsResult.handled && yjsResult.success) {
         return {
           success: true,
@@ -102,12 +109,15 @@ export const editFileTool: Tool = {
           metadata: { path, occurrences: yjsResult.occurrences ?? 1 },
         };
       }
-    } catch {
-      // Fall through to direct write
+    } catch (error) {
+      return { success: false, output: "", error: `Collaborative edit failed: ${error instanceof Error ? error.message : String(error)}` };
     }
 
     // Direct filesystem edit
     await writeProjectFile(ctx.projectId, path, updated);
+    if (await readProjectFile(ctx.projectId, path) !== normalizeProjectFileContent(path, updated)) {
+      return { success: false, output: "", error: `Read-back verification failed for ${path}. Re-read before retrying.` };
+    }
 
     return {
       success: true,

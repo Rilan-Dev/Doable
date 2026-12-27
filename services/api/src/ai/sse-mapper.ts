@@ -4,6 +4,7 @@
  */
 
 import { sanitizeText, stripServerPaths, friendlyToolResult } from "./tool-messages.js";
+import { toolResultSucceeded } from "./providers/tool-failure-guard.js";
 
 export interface SSEEvent {
   type: string;
@@ -246,6 +247,7 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
     case "tool.execution_complete": {
       const resultToolName = (data?.toolName ?? data?.name) as string;
       const toolResult = data?.result as Record<string, unknown> | undefined;
+      const success = toolResultSucceeded(toolResult, data?.success);
       // Some SDK channels wrap the request args under .arguments
       // ({ toolName, arguments: {...real args...}, toolCallId }); unwrap so
       // the client sees the user-facing path/command fields.
@@ -260,8 +262,8 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
         type: "tool_result",
         data: {
           name: resultToolName,
-          success: data?.success,
-          friendlyMessage: friendlyToolResult(resultToolName, data?.result, data?.success),
+          success,
+          friendlyMessage: friendlyToolResult(resultToolName, data?.result, success),
           // Pass through request args so the client can label cards with the
           // correct file name (BUG: "Reading file" instead of "Reading App.tsx").
           ...(reqArgs ? { args: reqArgs } : {}),

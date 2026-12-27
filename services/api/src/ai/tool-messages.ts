@@ -325,7 +325,7 @@ export function sanitizeText(text: string): string {
  * history on reload.
  */
 export function buildToolActionsFromCalls(
-  toolCalls: Array<{ name?: string; arguments?: Record<string, unknown> | undefined }>,
+  toolCalls: Array<{ name?: string; arguments?: Record<string, unknown> | undefined; result?: { success: boolean; message: string } }>,
   assistantMessageId: string,
 ): Array<Record<string, unknown>> {
   return toolCalls.map((tc, i) => {
@@ -385,7 +385,8 @@ export function buildToolActionsFromCalls(
       isExpanded: false,
       isBookmarked: false,
       filePath,
-      status: "completed" as const,
+      status: tc.result?.success === false ? "failed" as const : "completed" as const,
+      ...(tc.result ? { result: tc.result } : {}),
     };
   });
 }

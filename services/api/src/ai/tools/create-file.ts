@@ -1,5 +1,5 @@
 import type { Tool } from "./index.js";
-import { writeProjectFile } from "../project-files.js";
+import { FileNotFoundError, normalizeProjectFileContent, readProjectFile, writeProjectFile } from "../project-files.js";
 import { validateFileSyntax } from "./validate-syntax.js";
 
 export const createFileTool: Tool = {
@@ -26,7 +26,6 @@ export const createFileTool: Tool = {
     const content = String(params.content);
 
     // Check if file already exists
-    const { readProjectFile } = await import("../project-files.js");
     try {
       await readProjectFile(ctx.projectId, path);
       return {
@@ -34,8 +33,8 @@ export const createFileTool: Tool = {
         output: "",
         error: `File already exists: ${path}. Use edit_file to modify existing files.`,
       };
-    } catch {
-      // File doesn't exist, proceed with creation
+    } catch (error) {
+      if (!(error instanceof FileNotFoundError)) throw error;
     }
 
     // Pre-write syntax check — catches malformed JS/TS/JSX/TSX/JSON
@@ -52,6 +51,9 @@ export const createFileTool: Tool = {
     }
 
     await writeProjectFile(ctx.projectId, path, content);
+    if (await readProjectFile(ctx.projectId, path) !== normalizeProjectFileContent(path, content)) {
+      return { success: false, output: "", error: `Read-back verification failed for ${path}. Re-read before retrying.` };
+    }
 
     return {
       success: true,

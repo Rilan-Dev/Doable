@@ -15,11 +15,12 @@ adminToolsRoutes.use("*", platformAdminMiddleware);
 // All known tools (Orbin + SDK built-in)
 const KNOWN_TOOLS = [
   { name: "create_file", category: "orbin", description: "Create a new file with content" },
-  { name: "edit_file", category: "orbin", description: "Replace entire file content" },
+  { name: "edit_file", category: "orbin", description: "Edit a file using an exact replacement or full content" },
   { name: "read_file", category: "orbin", description: "Read full file contents" },
   { name: "list_files", category: "orbin", description: "List all files in project" },
   { name: "install_package", category: "orbin", description: "Run npm install for packages" },
   { name: "deploy_preview", category: "orbin", description: "Deploy to preview URL" },
+  { name: "verify_preview_navigation", category: "orbin", description: "Verify desktop and mobile navigation in the project preview" },
   { name: "ask_clarification", category: "orbin", description: "Ask user clarifying questions" },
   { name: "create_plan", category: "orbin", description: "Create step-by-step plan" },
   { name: "mark_step_complete", category: "orbin", description: "Mark a plan step as completed" },

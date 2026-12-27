@@ -10,6 +10,7 @@ import { pendingUiResources } from "../../mcp/tool-bridge.js";
 import { storeArtifact } from "../artifacts.js";
 import { pushArtifacts } from "./artifact-stash.js";
 import { writeProjectFile } from "../../ai/project-files.js";
+import { toolResultSucceeded } from "../../ai/providers/tool-failure-guard.js";
 import { getIntegration } from "../../integrations/registry/index.js";
 
 const ARTIFACT_PUBLIC_URL =
@@ -287,8 +288,9 @@ export function createRecordAssistantToolCall(state: ChatStreamState) {
     const argsKey = JSON.stringify(normalizedArgs ?? null);
 
     for (let i = 0; i < state.assistantToolCalls.length; i++) {
-      const e = state.assistantToolCalls[i] as { name?: string; arguments?: unknown };
+      const e = state.assistantToolCalls[i] as { name?: string; arguments?: unknown; result?: unknown };
       if (e.name !== name) continue;
+      if (e.result) continue;
       const existingKey = JSON.stringify(e.arguments ?? null);
       if (existingKey === argsKey) return;
       if (normalizedArgs && !e.arguments) {
@@ -392,7 +394,8 @@ export function createToolProgressCallbacks(
       const _args = (_argsObj as { arguments?: Record<string, unknown> }).arguments ?? _argsObj;
       state.hadToolCalls = true;
       traceCollector?.onToolEnd(toolName, _args, result);
-      const friendly = friendlyToolResult(toolName, result, true);
+      const success = toolResultSucceeded(result);
+      const friendly = friendlyToolResult(toolName, result, success);
       const ea = _args;
       const endPath =
         (ea.path as string | undefined) ??
@@ -437,7 +440,7 @@ export function createToolProgressCallbacks(
         type: "tool_result",
         data: {
           name: toolName,
-          success: true,
+          success,
           friendlyMessage: friendly,
           ...(persistedPath ? { path: persistedPath } : endPath ? { path: endPath } : {}),
           ...(collectedArtifacts.length > 0 ? { artifacts: collectedArtifacts } : {}),
