@@ -78,6 +78,8 @@ app.route("/health", healthRoutes);
 app.route("/artifacts", artifactsRoutes);
 app.route("/internal", internalRoutes);
 app.route("/auth", authRoutes);
+// Public library routes must precede root-mounted routers with wildcard auth.
+app.route("/", componentLibraryRoutes);
 // Preview reverse proxy — forwards /preview/:projectId/* to the Vite dev server.
 // Must be before other catch-all routes.
 app.route("/", previewRoutes);
@@ -215,7 +217,6 @@ app.route("/workspaces", workspaceLogFilterRoutes);
 app.route("/projects", projEnvVarRoutes);
 app.route("/env-vars", envVarUtilRoutes);
 app.route("/", marketplaceRoutes);
-  app.route("/", componentLibraryRoutes);
 app.route("/workspaces", marketplaceRoutes);
 app.route("/", marketplaceModerationRoutes);
 app.route("/workspaces/:wid/context", workspaceContextRoutes);
