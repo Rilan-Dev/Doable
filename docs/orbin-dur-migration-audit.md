@@ -52,3 +52,7 @@ The current changes address preview source synchronization, imported-project ins
 - Migration 103_preview_navigation_tool.sql passed an isolated PostgreSQL test, including a second run and preservation of unrelated modes.
 
 The migration only appends the navigation tool to an existing agent allowlist that already permits file edits. When no agent allowlist exists, Orbin uses its existing default tool policy.
+
+Additional regression runs passed 74 tests covering stream recovery, preview error capture and retry behavior, TanStack detection and server output, imported prompts and compatibility streams. The TanStack server test now uses the Node test runner. Preview error capture no longer replaces WebSocket or schedules blank-page reloads. Automatic refresh follows completed builds.
+
+The deployed Star City preview rendered in an authenticated browser and its Services link opened the expected content. The API container was healthy and its loaded source hashes matched the deployed Git revision. Production source edits and an authenticated AI tool turn were not exercised against customer projects.
