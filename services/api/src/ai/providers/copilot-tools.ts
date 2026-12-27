@@ -357,7 +357,7 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
     }),
 
     defineTool("verify_preview_navigation", {
-      description: "Verify a requested route by clicking its visible navigation link in desktop and mobile browser viewports. Start the preview first. Report failures and repair before claiming completion.",
+      description: "Verify a requested route by clicking its visible navigation link in desktop and mobile browser viewports. Waits for the current preview build. If the build is pending or changed, retry verification without editing the source.",
       parameters: {
         type: "object" as const,
         properties: { route: { type: "string" as const, description: "Project-relative route, for example /about." } },

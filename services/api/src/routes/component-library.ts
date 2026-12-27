@@ -287,15 +287,15 @@ function normalizeOrigin(value: string): string {
     return url.origin;
   } catch { throw new LibraryError("Invalid allowed origin", 400); }
 }
-function secureHtml(source: string, origins: string[] = [], requestOrigin?: string): Response {
-  const framing = origins.length ? `; frame-ancestors ${origins.join(" ")}` : "";
+function secureHtml(source: string, origins?: string[], requestOrigin?: string): Response {
+  const framing = `; frame-ancestors ${origins === undefined ? "'none'" : origins.length ? origins.join(" ") : "*"}`;
   const headers: Record<string, string> = {
     "Content-Type": "text/html; charset=utf-8",
     "Content-Security-Policy": `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'${framing}`,
     "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Vary": "Origin",
     "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   };
-  if (requestOrigin && (!origins.length || origins.includes(requestOrigin))) headers["Access-Control-Allow-Origin"] = requestOrigin;
+  if (requestOrigin && origins && (!origins.length || origins.includes(requestOrigin))) headers["Access-Control-Allow-Origin"] = requestOrigin;
   return new Response(source, { headers });
 }
 const embedInput = z.object({

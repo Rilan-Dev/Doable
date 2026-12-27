@@ -299,6 +299,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void } = {
             <NavItem icon={LayoutTemplate} label="Templates" active={pathname === "/dashboard/templates"} onClick={() => { router.push("/dashboard/templates"); onNavigate?.(); }} />
             <NavItem icon={Compass} label="Discover" active={pathname === "/discover"} onClick={() => { router.push("/discover"); onNavigate?.(); }} />
             <NavItem icon={Store} label="Marketplace" active={pathname.startsWith("/marketplace")} onClick={() => { router.push("/marketplace"); onNavigate?.(); }} />
+            <NavItem icon={Package} label="Component library" active={pathname.startsWith("/dashboard/library")} onClick={() => { router.push("/dashboard/library"); onNavigate?.(); }} />
             <NavItem icon={Package} label="Environments" active={pathname.startsWith("/workspace-settings")} onClick={() => { router.push("/workspace-settings?tab=environments"); onNavigate?.(); }} />
             <NavItem icon={Server} label="Running instances" active={pathname.startsWith("/runtime")} onClick={() => { router.push("/runtime"); onNavigate?.(); }} />
           </div>

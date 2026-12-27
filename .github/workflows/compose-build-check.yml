@@ -26,6 +26,9 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Check Docker workspace manifests
         run: node --test deployment/docker/workspace-manifests.test.mjs
       - name: Prepare temporary Compose environment

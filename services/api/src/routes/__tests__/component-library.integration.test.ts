@@ -54,7 +54,9 @@ test("component library enforces ownership, versions, collections and embed acce
     assert.equal((await request(`/collections/${collectionId}/items`, strangerToken, "POST", { componentId: publicComponent.id })).status, 404);
     assert.equal((await request(`/collections/${collectionId}/items`, ownerToken, "POST", { componentId: publicComponent.id })).status, 201);
     assert.equal((await request(`/collections/${collectionId}`, strangerToken, "PATCH", { name: "Hijacked" })).status, 404);
-    assert.equal((await request(`/components/${publicComponent.id}/render`, strangerToken)).status, 200);
+    const privateRender = await request(`/components/${publicComponent.id}/render`, strangerToken);
+    assert.equal(privateRender.status, 200);
+    assert.match(privateRender.headers.get("Content-Security-Policy") ?? "", /frame-ancestors 'none'/);
     const embed = await request("/embeds", ownerToken, "POST", {
       componentId: privateComponent.id, allowedOrigins: ["https://example.com"], apiKeyRequired: true,
     });
@@ -66,7 +68,12 @@ test("component library enforces ownership, versions, collections and embed acce
     const rendered = await request(`/embed/${slug}`, undefined, "GET", undefined, { "X-Embed-Key": apiKey, Origin: "https://example.com" });
     assert.equal(rendered.status, 200);
     assert.match(rendered.headers.get("Content-Security-Policy") ?? "", /sandbox/);
+    assert.match(rendered.headers.get("Content-Security-Policy") ?? "", /frame-ancestors https:\/\/example\.com/);
     assert.equal(await rendered.text(), "<p>private</p>");
+    const openEmbed = await request("/embeds", ownerToken, "POST", { componentId: publicComponent.id });
+    const openSlug = (await openEmbed.json() as any).data.slug;
+    const openRender = await request(`/embed/${openSlug}`);
+    assert.match(openRender.headers.get("Content-Security-Policy") ?? "", /frame-ancestors \*/);
     const gallery = await request("/gallery");
     assert.equal(gallery.status, 200);
     assert.ok(!(await gallery.text()).includes(privateComponent.id));

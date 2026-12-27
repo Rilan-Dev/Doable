@@ -42,7 +42,7 @@ function classifyConnector(c: ConnectorItem): PermissionScope[] {
   // Anything not classifiable is treated as third-party (yellow flag).
   if (scopes.size === 0) scopes.add("connectors.thirdParty");
 
-  if (c.requires.some((r) => r.required)) scopes.add("credentials.required");
+  if (c.requires.some((r: { required: boolean }) => r.required)) scopes.add("credentials.required");
   return Array.from(scopes);
 }
 
@@ -125,5 +125,5 @@ export function requiresModeration(manifest: BundleManifest): boolean {
   if (manifest.connectors.length === 0) return false;
   // Any connector that isn't a known first-party type goes to review.
   const FIRST_PARTY = new Set(["filesystem", "github", "linear", "slack"]);
-  return manifest.connectors.some((c) => !FIRST_PARTY.has(c.type.toLowerCase()));
+  return manifest.connectors.some((c: { type: string }) => !FIRST_PARTY.has(c.type.toLowerCase()));
 }

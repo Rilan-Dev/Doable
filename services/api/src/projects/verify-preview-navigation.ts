@@ -1,6 +1,7 @@
 import { getBrowser, touchIdleTimer } from "../thumbnails/capture.js";
-import { getDevServerInternalUrl } from "./dev-server-ops.js";
+import { getDevServerInternalUrlWhenReady } from "./dev-server-ops.js";
 import { getBuiltPreviewStatus } from "./built-preview.js";
+import { waitForStablePreview } from "./preview-verification-readiness.js";
 
 let verificationActive = false;
 
@@ -9,13 +10,24 @@ export async function verifyPreviewNavigation(projectId: string, route: string) 
   if (!/^\/(?!\/)[a-zA-Z0-9/_-]*$/.test(route) || route.includes("..")) {
     return { success: false, error: "Provide a project-relative route such as /about." };
   }
-  const origin = getDevServerInternalUrl(projectId);
-  if (!origin) return { success: false, error: "Start the project preview first." };
-  const status = getBuiltPreviewStatus(projectId);
-  if (status && status.phase !== "ready") return { success: false, error: "Wait for the preview build to finish." };
   if (verificationActive) return { success: false, error: "A browser verification is already running. Retry shortly." };
   verificationActive = true;
   try {
+    // Source edits can stop the previous server while a new production build
+    // is running. Waiting avoids false navigation failures and repair loops.
+    const ready = await waitForStablePreview(() => getBuiltPreviewStatus(projectId));
+    if (ready.state !== "ready") return {
+      success: false, code: ready.state === "failed" ? "PREVIEW_BUILD_FAILED" : "PREVIEW_BUILD_PENDING",
+      error: ready.state === "failed" ? "The preview build failed. Inspect its build diagnostics." :
+        "The preview is still building. Retry verification after it is ready.",
+    };
+    const origin = await getDevServerInternalUrlWhenReady(projectId);
+    if (!origin) return { success: false, code: "PREVIEW_NOT_READY", error: "The preview is not ready. Retry verification after startup." };
+    const unchanged = () => {
+      const current = getBuiltPreviewStatus(projectId);
+      return ready.version === undefined || (current?.phase === "ready" && current.version === ready.version);
+    };
+    if (!unchanged()) return { success: false, code: "PREVIEW_BUILD_PENDING", error: "The preview changed during startup. Retry verification after the build." };
     const browser = await getBrowser();
     const context = await browser.createBrowserContext();
     try {
@@ -79,6 +91,7 @@ export async function verifyPreviewNavigation(projectId: string, route: string) 
           results.push({ viewport, passed: false, detail: error instanceof Error ? error.message : String(error) });
         }
       }
+      if (!unchanged()) return { success: false, code: "PREVIEW_BUILD_PENDING", error: "The preview changed during verification. Retry verification after the build." };
       return { success: results.every(r => r.passed), route, results };
     } finally { await context.close(); }
   } catch (error) {
