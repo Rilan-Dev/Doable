@@ -769,7 +769,13 @@ aiProxyRoutes.post("/__doable/ai/chat", async (c) => {
   const aiConfig = engineResolver
     ? await engineResolver(auth.projectId, auth.userId).catch(() => null)
     : await resolveAiEngine(auth.projectId, auth.userId, {}).catch(() => null);
-  const allow = enforceModelAllowList(aiConfig?.model, settings);
+  // Project settings may retain older model overrides. Chat uses the platform
+  // model, while the project's allow-list still applies to that model.
+  const allow = enforceModelAllowList(aiConfig?.model, {
+    ...settings,
+    chatModelOverride: null,
+    defaultModel: null,
+  });
   if (!allow.ok) {
     return jsonError(c, allow.code === "PROVIDER_ERROR" ? 503 : 403, allow.code, allow.message);
   }

@@ -141,6 +141,25 @@ test("no model resolved + no project default => 503 PROVIDER_ERROR", async () =>
   assert.equal(j.error.code, "PROVIDER_ERROR");
 });
 
+test("runtime chat ignores legacy model overrides and uses the platform model", async () => {
+  __setSettingsResolverForTest(async () => settings({
+    defaultModel: "legacy-default",
+    chatModelOverride: "legacy-override",
+  }));
+  __setEngineResolverForTest(async () => ({ model: "gpt-6-luna" }));
+  __setChatExecutorForTest(async function* (ctx) {
+    assert.equal(ctx.model, "gpt-6-luna");
+    yield { type: "text_delta", data: "Luna" };
+    yield { type: "done", data: { usage: { prompt_tokens: 1, completion_tokens: 1 } } };
+  });
+  const res = await req("/__doable/ai/chat", {
+    messages: [{ role: "user", content: "Hi" }],
+    stream: false,
+  });
+  assert.equal(res.status, 200);
+  assert.equal(((await res.json()) as { content: string }).content, "Luna");
+});
+
 test("non-streaming chat with default model returns content + usage", async () => {
   __setSettingsResolverForTest(async () => settings({ defaultModel: "claude-sonnet-4-6" }));
   __setEngineResolverForTest(async () => ({ model: "claude-sonnet-4-6" }));
