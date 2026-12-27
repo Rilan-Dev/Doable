@@ -30,7 +30,7 @@ import { stripServerPaths } from "../../ai/tool-messages.js";
 import { broadcastToRoom } from "../../ai/yjs-bridge.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { createInitialState } from "./types.js";
-import { projectSessions, activeRequests, chatSessionKey } from "./session-state.js";
+import { projectSessions, projectSessionModes, activeRequests, chatSessionKey } from "./session-state.js";
 import { buildSystemPrompt } from "./system-prompts.js";
 import { createRecordAssistantToolCall, createToolProgressCallbacks } from "./tool-callbacks.js";
 import { createProcessEvent } from "./event-processor.js";
@@ -38,12 +38,18 @@ import { popArtifacts } from "./artifact-stash.js";
 import { scaffoldAndStartDev, emitConfigTraces, logToolManifest, handleToolEndEvent } from "./send-helpers.js";
 import { checkAndEvictOnModeChange, checkAndEvictOnProviderChange, checkAndEvictOnConfigurationChange, resolveSession, persistSessionToDb, filterToolsForMode, recreateSession } from "./session-manager.js";
 import { configurationFingerprint } from "./session-configuration.js";
+import { computeProviderFingerprint } from "./provider-continuation.js";
 import { resolveUserDisplay, saveUserMessage, preInsertAssistantMessage } from "./message-persistence.js";
 import { handleAutoContinue, handleEmptyResponseRetry, userWantsBuild } from "./stream-recovery.js";
 import { handleAutoFixPreview, handleVersionAndMemory, handleFinalCleanup, handleStreamError } from "./post-processing.js";
 import { writeStreamBuffer, shouldBufferType, type BufferedEvent, type StreamBuffer } from "./stream-buffer.js";
 import { getRateLimitState } from "../../ai/rate-limit-state.js";
 import { registerUserInputEmitter, cancelUserInputsForProject } from "./user-input-registry.js";
+import { createMessageTimeline, setAgentTurnStatus } from "./message-timeline.js";
+import type { TimelineWriter } from "./timeline-parts.js";
+import type { AgentTurnStatus } from "./agent-lifecycle.js";
+import { isRoleAtLeast, requireProjectAccess } from "../projects/helpers.js";
+import { withAgentApprovals, registerApprovalEmitter, claimApprovalContinuation } from "./agent-approvals.js";
 
 /**
  * BUG-TRACE-002 instrumentation helper. Wraps a post-stream phase so the
@@ -189,6 +195,7 @@ const sendMessageSchema = z.object({
   // When false (default), POST to a nonexistent project ID returns 404
   // instead of silently creating a phantom project + burning a credit.
   createIfMissing: z.boolean().optional().default(false),
+  resumeApprovalId: z.string().uuid().optional(),
 });
 
 export function registerSendHandler(app: Hono<AuthEnv>) {
@@ -198,8 +205,9 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
     zValidator("json", sendMessageSchema),
     async (c) => {
       const projectId = c.req.param("id");
-      const { content, displayContent, mode, model, provider, providerId, copilotAccountId, attachments, projectFiles, createIfMissing } = c.req.valid("json");
+      const { content, displayContent, mode, model, provider, providerId, copilotAccountId, attachments, projectFiles, createIfMissing, resumeApprovalId } = c.req.valid("json");
       const userId = c.get("userId")!;
+      if (resumeApprovalId && mode !== "agent") return c.json({ error: "Approval continuation requires agent mode." }, 400);
 
       // Verify project access — must be at least a member (viewers are read-only)
       let chatProject = await projectQueries(sql).findById(projectId);
@@ -240,23 +248,9 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
       }
 
       if (!chatProject) return c.json({ error: "Project not found" }, 404);
-      const chatRole = await workspaceQueries(sql).getMemberRole(chatProject.workspace_id, userId);
-      if (!chatRole) {
-        // Check project_collaborators as fallback
-        const [collab] = await sql<{ role: string }[]>`
-          SELECT role FROM project_collaborators
-          WHERE project_id = ${projectId} AND user_id = ${userId}
-        `;
-        if (!collab) {
-          // Platform admin bypass
-          const [adminCheck] = await sql<{ is_platform_admin: boolean }[]>`
-            SELECT is_platform_admin FROM users WHERE id = ${userId}
-          `;
-          if (!adminCheck?.is_platform_admin) return c.json({ error: "Access denied" }, 403);
-        }
-      }
-      const effectiveRole = chatRole ?? "member"; // collaborators/admins treated as members
-      if (effectiveRole === "viewer") {
+      const chatAccess = await requireProjectAccess(userId, projectId);
+      if (!chatAccess) return c.json({ error: "Access denied" }, 403);
+      if (!isRoleAtLeast(chatAccess.role, "member")) {
         return c.json({ error: "Viewers cannot use AI chat" }, 403);
       }
 
@@ -365,19 +359,33 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
       // so /chat/status can hand it to clients that want to resume via
       // /chat/stream-resume after a refresh/disconnect.
       const messageId = crypto.randomUUID();
+      const [streamClaim] = await sql`INSERT INTO ai_active_streams (project_id, message_id, user_id, heartbeat_at)
+        VALUES (${projectId}, ${messageId}, ${userId}, now())
+        ON CONFLICT (project_id) DO UPDATE SET message_id = EXCLUDED.message_id, user_id = EXCLUDED.user_id,
+          started_at = now(), heartbeat_at = now()
+        WHERE ai_active_streams.heartbeat_at < now() - interval '2 minutes'
+        RETURNING message_id`;
+      if (!streamClaim) return c.json({ error: "An agent turn is already running for this project." }, 409);
+      const continuation = resumeApprovalId
+        ? await claimApprovalContinuation(resumeApprovalId, projectId, userId) : undefined;
+      if (resumeApprovalId && !continuation) {
+        await sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId} AND message_id = ${messageId}`;
+        return c.json({ error: "This approval cannot be resumed." }, 409);
+      }
 
       // In-memory event buffer mirrored to KV on every write — enables
       // stream-resume after client refresh. Snapshot-write avoids races.
       const bufferedEvents: BufferedEvent[] = [];
       let bufferSeq = 0;
+      let bufferWrites: Promise<void> = Promise.resolve();
       const flushBuffer = (done: boolean, error?: string) => {
         const snapshot: StreamBuffer = {
-          events: bufferedEvents,
+          projectId, userId, events: [...bufferedEvents],
           done,
           updatedAt: Date.now(),
         };
         if (error) snapshot.error = error;
-        writeStreamBuffer(messageId, snapshot).catch(() => {});
+        bufferWrites = bufferWrites.then(() => writeStreamBuffer(messageId, snapshot)).catch(() => {});
       };
 
       // Register this stream IMMEDIATELY — before any of the (potentially
@@ -385,13 +393,21 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
       // where a user refreshing within the first few hundred ms of a send
       // would hit /chat/status before the DB row existed and miss the
       // stream-resume path entirely.
-      activeRequests.set(projectId, { mode, startedAt: Date.now() });
-      sql`INSERT INTO ai_active_streams (project_id, message_id) VALUES (${projectId}, ${messageId}) ON CONFLICT (project_id) DO UPDATE SET message_id = ${messageId}, started_at = now()`.catch(() => {});
+      const activeRun = { mode, startedAt: Date.now(), userId, cancelRequested: false };
+      activeRequests.set(projectId, activeRun);
       // Prime the KV buffer so the resume endpoint sees an empty-but-active
       // buffer even if the user refreshes before the first SSE event fires.
       flushBuffer(false);
 
       return streamSSE(c, async (stream) => {
+        let timeline: TimelineWriter | undefined;
+        let turnStatus: AgentTurnStatus = "completed";
+        let releaseEngineResources: (() => void) | undefined;
+        const streamLease = setInterval(() => {
+          void sql`UPDATE ai_active_streams SET heartbeat_at = now()
+            WHERE project_id = ${projectId} AND message_id = ${messageId}`.catch(() => {});
+        }, 20_000);
+        streamLease.unref();
         // Make SSE writes resilient after client disconnect so the rest of the
         // pipeline (tool events, final save, cleanup) still runs to completion.
         // Also mirror every non-noise event to the KV stream buffer so a
@@ -413,6 +429,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
                   ts: Date.now(),
                 });
                 flushBuffer(false);
+                await timeline?.append(parsed.type, parsed.data);
               }
             }
           } catch {
@@ -436,6 +453,9 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
         // card. Answered via POST /projects/:id/chat/user-input.
         const unregisterUserInput = registerUserInputEmitter(projectId, (req) => {
           stream.writeSSE({ data: JSON.stringify({ type: "user_input_request", data: req }) }).catch(() => {});
+        });
+        const unregisterApproval = registerApprovalEmitter(projectId, userId, (approval) => {
+          void stream.writeSSE({ data: JSON.stringify({ type: "approval_request", data: approval }) });
         });
 
         const keepAlive = setInterval(async () => {
@@ -478,6 +498,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             return;
           }
           thinkingLoopAborted = true;
+          turnStatus = "timed_out";
           console.warn(`[Chat][${projectId.slice(0, 8)}] thinking_loop watchdog firing — realSilence=${realSilence}ms, no tools, no content`);
           state.traceCollector?.onError("thinking_loop", "STREAM", "thinking_loop_timeout");
           try {
@@ -550,6 +571,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           }
 
           await scaffoldAndStartDev(projectId, stream, userId);
+          if (continuation) augmentedContent = `${continuation}\n\n${augmentedContent}`;
           await stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: " Connecting to AI model...\n" }) });
           await stream.writeSSE({ data: JSON.stringify({ type: "status", data: { phase: "thinking", message: "Connecting to AI..." } }) });
 
@@ -634,12 +656,12 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           const projectPath = getProjectPath(projectId);
           emitConfigTraces(state.traceCollector, resolvedModel, modelSource, resolvedProvider, providerSource, resolvedGithubToken, systemPrompt, projectContext);
 
-          const sessionTools = await filterToolsForMode(allTools, mode);
+          const sessionTools = withAgentApprovals(await filterToolsForMode(allTools, mode), projectId, userId);
           logToolManifest(allTools, sessionTools, mode, projectId, state.traceCollector);
 
           const toolProgress = createToolProgressCallbacks(stream, state, state.traceCollector, recordAssistantToolCall, projectId);
           const modeChanged = checkAndEvictOnModeChange(sessionKey, mode, state.traceCollector);
-          const providerChanged = await checkAndEvictOnProviderChange(projectId, sessionKey, resolvedProvider, resolvedModel, state.traceCollector);
+          const providerChanged = await checkAndEvictOnProviderChange(projectId, sessionKey, resolvedProvider, resolvedModel, state.traceCollector, resolvedGithubToken);
 
           // Materialize DB skills to disk for SDK skillDirectories. Best-effort:
           // if this fails, we still proceed without skills rather than blocking chat.
@@ -653,14 +675,16 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             }
           }
 
-          checkAndEvictOnConfigurationChange(sessionKey,
-            configurationFingerprint(systemPrompt, sessionTools, skillDirectories), state.traceCollector);
-          let sessionId = await resolveSession(projectId, userId, sessionKey, mode, modeChanged || providerChanged, resolvedModel, resolvedProvider, resolvedGithubToken, projectPath, systemPrompt, sessionTools, toolProgress, state.traceCollector, stream, skillDirectories);
+          const configBinding = configurationFingerprint(systemPrompt, sessionTools, skillDirectories);
+          const configurationChanged = checkAndEvictOnConfigurationChange(sessionKey, configBinding, state.traceCollector);
+          if (continuation) { projectSessions.delete(sessionKey); projectSessionModes.delete(sessionKey); }
+          let sessionId = await resolveSession(projectId, userId, sessionKey, mode, !!continuation || modeChanged || providerChanged || configurationChanged, resolvedModel, resolvedProvider, resolvedGithubToken, projectPath, systemPrompt, sessionTools, toolProgress, state.traceCollector, stream, skillDirectories);
           // persistSessionToDb now THROWS on real DB failures (see R11 fix —
           // it used to swallow errors and return undefined, which caused the
           // entire user/assistant message pair to be silently dropped). A
           // returned value here is always a non-empty uuid.
-          const dbSessionId = await persistSessionToDb(projectId, userId, mode, sessionId);
+          const dbSessionId = await persistSessionToDb(projectId, userId, mode, sessionId,
+            computeProviderFingerprint(resolvedProvider, resolvedModel, resolvedGithubToken), configBinding);
           state.usageCollector?.setSessionId(dbSessionId);
 
           const { displayName, color } = await resolveUserDisplay(userId);
@@ -670,6 +694,9 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           // ai_active_streams + activeRequests already registered above,
           // before streamSSE opened, to close the refresh-race window.
           state.assistantMessageId = await preInsertAssistantMessage(dbSessionId);
+          if (!state.assistantMessageId) throw new Error("Could not create the assistant message.");
+          await setAgentTurnStatus(state.assistantMessageId, "running");
+          timeline = createMessageTimeline(state.assistantMessageId);
 
           const unsubToolEvents = onToolEvent(projectId, (toolName, status, args) => {
             if (status === "start") {
@@ -691,6 +718,8 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             handleToolEndEvent(stream, toolName, args, projectId);
           });
           const releaseTracker = getCopilotManager().trackRequest(projectId);
+          releaseEngineResources = () => { unsubToolEvents(); releaseTracker(); };
+          let runAutoFix: ((prompt: string) => Promise<void>) | undefined;
 
           try {
             const manager = getCopilotManager();
@@ -707,6 +736,9 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
               (sid, reqId, action) => currentEngine.respondToExitPlanMode(sid, reqId, action).catch((e: unknown) => console.warn("[Chat] respondToExitPlanMode failed:", e instanceof Error ? e.message : e)),
               () => sessionId,
             );
+            // Recovery uses the same provider, session, approval tools and
+            // event pipeline as the original turn.
+            runAutoFix = (prompt) => currentEngine.sendMessage(sessionId!, prompt, undefined, processEvent);
 
             try {
               await currentEngine.sendMessage(sessionId!, augmentedContent, fileAttachments.length > 0 ? fileAttachments : undefined, processEvent);
@@ -805,6 +837,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
 
             // Emit deferred session.error only if auto-continue didn't produce new content
             if (state.deferredError && state.assistantContent.length <= contentBeforeRecovery) {
+              turnStatus = "failed";
               console.log(`[Chat][${projectId.slice(0, 8)}] emitting deferred error (no recovery): ${state.deferredError.slice(0, 80)}`);
               await stream.writeSSE({ data: JSON.stringify({ type: "error", data: state.deferredError }) });
             } else if (state.deferredError) {
@@ -835,6 +868,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             }
             state.pendingArtifacts.clear();
           } catch (err) {
+            if (!thinkingLoopAborted) turnStatus = "failed";
             const msg = err instanceof Error ? err.message : String(err);
             if (msg.includes("not authorized") || msg.includes("policy") || msg.includes("unauthorized")) {
               const manager = getCopilotManager();
@@ -845,12 +879,6 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             }
             await stream.writeSSE({ data: JSON.stringify({ type: "error", data: msg }) });
           } finally {
-            unsubToolEvents();
-            releaseTracker();
-            // Stop accepting user-input answers for this turn and cancel any
-            // still-pending prompt so a paused tool can't hang forever.
-            unregisterUserInput();
-            cancelUserInputsForProject(projectId);
             // Stop heartbeat messages immediately — post-processing (auto-fix,
             // version, memory) can take seconds and we don't want the frontend
             // to show stale "Building detailed presentation…" status.
@@ -862,18 +890,22 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           // Skip post-processing entirely if the watchdog already aborted —
           // the stream is in an error state and there's no real assistant
           // content to fix/version/save.
-          if (!thinkingLoopAborted) {
-            if (mode !== "chat" && mode !== "plan" && userWantsBuild(content)) {
-              await tracePhase(state, "auto_fix_preview", () =>
-                handleAutoFixPreview(stream, state, projectId, resolvedGithubToken, sessionId!),
+          if (!thinkingLoopAborted && turnStatus === "completed" && !activeRun.cancelRequested) {
+            if (runAutoFix && mode !== "chat" && mode !== "plan" && userWantsBuild(content)) {
+              const preview = await tracePhase(state, "auto_fix_preview", () =>
+                handleAutoFixPreview(stream, state, projectId, runAutoFix!),
               );
+              if (preview === "failed") turnStatus = "blocked";
             }
             await tracePhase(state, "version_and_memory", () =>
               handleVersionAndMemory(stream, state, projectId, userId, content, messageId),
             );
           }
+          if (turnStatus === "completed" && !state.assistantContent && !state.hadToolCalls) turnStatus = "blocked";
+          if (activeRun.cancelRequested) turnStatus = "cancelled";
+          const timelineComplete = await timeline?.finish() ?? false;
           await tracePhase(state, "final_cleanup", () =>
-            handleFinalCleanup(stream, state, projectId, mode, keepAlive, softHeartbeat),
+            handleFinalCleanup(stream, state, projectId, mode, keepAlive, softHeartbeat, turnStatus, timelineComplete, messageId),
           );
 
           // Mark stream buffer complete with shortened TTL so late reconnects
@@ -910,12 +942,23 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           }
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
+          const timelineComplete = await timeline?.finish() ?? false;
+          await setAgentTurnStatus(state.assistantMessageId, thinkingLoopAborted ? "timed_out" : "failed", timelineComplete).catch(() => {});
           if (thinkingLoopWatchdog) clearInterval(thinkingLoopWatchdog);
           unregisterUserInput();
+          unregisterApproval();
           cancelUserInputsForProject(projectId);
           await handleStreamError(stream, state, err, projectId, keepAlive, softHeartbeat);
           // Mark buffer as done + record error so resume clients can surface it.
           flushBuffer(true, errMsg);
+        } finally {
+          clearInterval(streamLease);
+          releaseEngineResources?.();
+          unregisterUserInput();
+          unregisterApproval();
+          cancelUserInputsForProject(projectId);
+          if (activeRequests.get(projectId) === activeRun) activeRequests.delete(projectId);
+          await sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId} AND message_id = ${messageId}`.catch(() => {});
         }
       });
     },

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { streamSSE } from "hono/streaming";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { authMiddleware } from "../../middleware/auth.js";
+import { requireDeployAccess } from "./deploy-access.js";
 import { sql } from "../../db/index.js";
 import { projectQueries } from "@orbin/db/queries/projects";
 import { deploymentQueries } from "@orbin/db/queries/deployments";
@@ -27,6 +28,8 @@ const platformSettings = platformSettingQueries(sql);
 export const deployTriggerRoutes = new Hono<AuthEnv>({ strict: false });
 
 deployTriggerRoutes.use("/*", authMiddleware);
+deployTriggerRoutes.use("/:projectId", requireDeployAccess);
+deployTriggerRoutes.use("/:projectId/*", requireDeployAccess);
 
 const deploySchema = z.object({
   adapter: z.string().default("doable-cloud"),
@@ -72,7 +75,7 @@ deployTriggerRoutes.post("/:projectId", async (c) => {
     //   never leaks the raw SITES_DIR path to the end user.
     const isUserError = result.errorCode === "build_failed_compile";
     const isStorageOutage = result.errorCode === "sites_dir_unwritable";
-    const httpStatus = isStorageOutage ? 503 : isUserError ? 422 : 500;
+    const httpStatus = result.errorCode === "deployment_in_progress" ? 409 : isStorageOutage ? 503 : isUserError ? 422 : 500;
     return c.json(
       {
         error: isStorageOutage ? "Publishing temporarily unavailable" : "Deployment failed",
@@ -306,7 +309,7 @@ deployTriggerRoutes.post("/:projectId/publish", async (c) => {
     // BUG-2026-05-14-publish-001: storage-misconfig returns 503.
     const isUserError = result.errorCode === "build_failed_compile";
     const isStorageOutage = result.errorCode === "sites_dir_unwritable";
-    const httpStatus = isStorageOutage ? 503 : isUserError ? 422 : 500;
+    const httpStatus = result.errorCode === "deployment_in_progress" ? 409 : isStorageOutage ? 503 : isUserError ? 422 : 500;
     return c.json(
       {
         error: isStorageOutage ? "Publishing temporarily unavailable" : "Deployment failed",
@@ -367,7 +370,7 @@ deployTriggerRoutes.post("/:projectId/publish/preview", async (c) => {
     // compile failures, 500 otherwise — same mapping as the production path.
     const isUserError = result.errorCode === "build_failed_compile";
     const isStorageOutage = result.errorCode === "sites_dir_unwritable";
-    const httpStatus = isStorageOutage ? 503 : isUserError ? 422 : 500;
+    const httpStatus = result.errorCode === "deployment_in_progress" ? 409 : isStorageOutage ? 503 : isUserError ? 422 : 500;
     return c.json(
       {
         error: isStorageOutage ? "Publishing temporarily unavailable" : "Preview deployment failed",

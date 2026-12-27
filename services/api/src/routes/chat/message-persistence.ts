@@ -59,6 +59,7 @@ export async function saveUserMessage(
     `;
   } catch (e) {
     console.warn("[Chat] Failed to save user message:", e);
+    throw new Error("Could not save the user message.", { cause: e });
   }
 }
 
@@ -127,5 +128,6 @@ export async function finalSaveAssistantMessage(
     `;
   } catch (e) {
     console.warn("[Chat] Failed to save assistant message:", e);
+    throw new Error("Could not save the assistant message.", { cause: e });
   }
 }

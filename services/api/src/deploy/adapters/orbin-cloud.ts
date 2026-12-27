@@ -2,7 +2,8 @@ import { mkdir, cp, rm, readdir, stat, access, writeFile } from "node:fs/promise
 import { isPublicAsset, stageNextRuntime } from "../stage-next-runtime.js";
 import { constants as fsConstants } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { promoteDirectory } from "../release-snapshot.js";
 import { createReadStream, existsSync } from "node:fs";
 import path from "node:path";
 import type { DeployAdapter, DeployInput, DeployResult } from "../adapter.js";
@@ -180,7 +181,8 @@ export class OrbinCloudAdapter implements DeployAdapter {
     const envDir = "live";
     const { siteSubdomain } = computeSitePublishLocation(subdomain, environment);
     const siteDir = path.join(SITES_DIR, siteSubdomain);
-    const targetDir = path.join(siteDir, envDir);
+    const liveDir = path.join(siteDir, envDir);
+    let targetDir = path.join(siteDir, `.orbin-stage-${randomUUID()}`);
 
     // Pre-flight: ensure SITES_DIR is reachable + writable from the API
     // process. Catches systemd ProtectSystem=strict / ReadWritePaths drift
@@ -194,12 +196,8 @@ export class OrbinCloudAdapter implements DeployAdapter {
 
       const nextBuild = path.basename(buildOutputDir) === ".next" &&
         existsSync(path.join(buildOutputDir, "BUILD_ID"));
-      // Remove old deployment for this environment
-      if (existsSync(targetDir)) {
-        await rm(targetDir, { recursive: true, force: true });
-      }
-
-      // Create target and copy build output
+      // Copy into a sibling staging directory. The current release stays
+      // available until the new tree has been copied and validated.
       await mkdir(targetDir, { recursive: true });
       if (nextBuild) {
         // A Next build is a server bundle. Publishing its internal files as
@@ -547,6 +545,9 @@ export class OrbinCloudAdapter implements DeployAdapter {
         );
       }
 
+      await promoteDirectory(targetDir, liveDir);
+      targetDir = liveDir;
+
       // Collect file artifacts for tracking
       const files = await collectFileInfo(targetDir, targetDir);
       const totalSize = files.reduce((sum, f) => sum + f.size, 0);
@@ -556,6 +557,9 @@ export class OrbinCloudAdapter implements DeployAdapter {
           `for project ${projectId} (${environment}) to ${targetDir}`
       );
     } catch (err) {
+      if (targetDir !== liveDir) {
+        await rm(targetDir, { recursive: true, force: true }).catch(() => {});
+      }
       if (err instanceof Error && err.message.includes("Copy completed")) {
         throw err;
       }

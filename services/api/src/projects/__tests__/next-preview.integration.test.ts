@@ -13,6 +13,15 @@ const modules = process.env.ORBIN_NEXT_SMOKE_MODULES;
 const chromium = process.env.ORBIN_CHROMIUM;
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+async function closeChild(child?: ChildProcess): Promise<void> {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise<void>(resolve => {
+    const timer = setTimeout(() => { child.kill("SIGKILL"); resolve(); }, 5000);
+    child.once("close", () => { clearTimeout(timer); resolve(); });
+    child.kill("SIGTERM");
+  });
+}
+
 async function waitFor<T>(read: () => Promise<T>, valid: (value: T) => boolean, label: string): Promise<T> {
   const deadline = Date.now() + 30000;
   let last: T | undefined;
@@ -168,9 +177,8 @@ it("renders current Next source and navigates desktop and mobile in Chromium", {
   } finally {
     browser?.close();
     stop();
-    for (const child of children) child.kill("SIGTERM");
-    await sleep(500);
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    await Promise.all(children.map(closeChild));
+    rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   }
 });
 
@@ -191,13 +199,17 @@ it("rebuilds the native Next preview and reloads the browser once per source cha
     mkdirSync(join(full, ".."), { recursive: true });
     writeFileSync(full, content);
   };
-  const closeChild = async (child?: ChildProcess) => {
-    if (!child || child.exitCode !== null || child.signalCode !== null) return;
-    await new Promise<void>(resolve => { child.once("close", () => resolve()); child.kill("SIGTERM"); });
-  };
   try {
     write("package.json", '{"name":"orbin-next-build-smoke","private":true,"scripts":{"build":"next build"}}');
-    write("next.config.mjs", "export default { experimental: { cpus: 1 } }");
+    // A normal Next TypeScript project rejects static imports ending in .ts.
+    // Exercise the same generated wrapper and type-check settings as production.
+    write("next.config.ts", 'import type { NextConfig } from "next";\nconst config: NextConfig = { experimental: { cpus: 1 } };\nexport default config;');
+    write("tsconfig.json", JSON.stringify({ compilerOptions: {
+      target: "ES2022", lib: ["dom", "dom.iterable", "esnext"], allowJs: true,
+      skipLibCheck: true, strict: true, noEmit: true, esModuleInterop: true,
+      module: "esnext", moduleResolution: "bundler", resolveJsonModule: true,
+      isolatedModules: true, jsx: "preserve", incremental: true, plugins: [{ name: "next" }],
+    }, include: ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"], exclude: ["node_modules"] }));
     symlinkSync(modules!, join(root, "node_modules"), process.platform === "win32" ? "junction" : "dir");
     write("app/layout.tsx", "export default function Layout({children}: {children: React.ReactNode}) { return <html><body>{children}</body></html> }");
     write("app/page.tsx", 'export default function Page() { return <main><h1>Original build</h1><a href="/preview/smoke/about">About</a></main> }');

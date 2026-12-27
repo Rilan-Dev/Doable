@@ -78,8 +78,16 @@ export function prepareNextPreview(root: string, basePath: string): string {
   const modules = join(root,"node_modules"), linkedModules = join(dir,"node_modules");
   if (existsSync(modules) && !info(linkedModules)) symlinkSync(resolve(modules),linkedModules,process.platform === "win32" ? "junction" : "dir");
   const wrapper = join(dir,config?.endsWith(".ts") ? "next.config.ts" : "next.config.mjs");
-  const source = (config ? "import original from \"../" + config + "\";\n" : "const original = {};\n") +
-    "export default async function(phase, defaults) {\n  const config = typeof original === \"function\" ? await original(phase, defaults) : await original;\n  return { ...config, basePath: " + JSON.stringify(basePath.replace(/\/$/, "")) + " };\n}\n";
+  // Next transpiles its TypeScript config before loading it. A static import
+  // with a .ts suffix in this generated file also enters the project's
+  // TypeScript check, which commonly disallows allowImportingTsExtensions.
+  // Load it through the same CommonJS hook Next uses for the config instead.
+  const original = config === "next.config.ts"
+    ? 'const loaded = require("../next.config.ts");\nconst original = loaded.default ?? loaded;\n'
+    : config ? "import original from \"../" + config + "\";\n" : "const original = {};\n";
+  const parameters = config === "next.config.ts" ? "phase: string, defaults: unknown" : "phase, defaults";
+  const source = original +
+    "export default async function(" + parameters + ") {\n  const config = typeof original === \"function\" ? await original(phase, defaults) : await original;\n  return { ...config, basePath: " + JSON.stringify(basePath.replace(/\/$/, "")) + " };\n}\n";
   if (!existsSync(wrapper) || readFileSync(wrapper,"utf8") !== source) writeFileSync(wrapper,source);
   return dir;
 }

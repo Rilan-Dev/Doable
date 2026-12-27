@@ -19,6 +19,8 @@ import type { AgentPhase, AgentProgressState } from "../hooks/use-agent-progress
 import { PHASE_LABELS } from "../hooks/use-agent-progress";
 import { InlineClarificationCard } from "./plan/inline-clarification";
 import { UserInputCard } from "./user-input-card";
+import { AgentTimeline } from "./agent-timeline";
+import { ApprovalCard } from "./approval-card";
 
 // ─── Phase → Icon mapping ─────────────────────────────────────
 function PhaseIcon({ phase, className = "" }: { phase: AgentPhase; className?: string }) {
@@ -216,9 +218,10 @@ interface ChatMessageProps {
   /** Called when the user answers an inline clarification question so the parent
    * can forward the answer to the AI via sendMessage. */
   onClarificationAnswer?: (content: string) => void;
+  onResumeApproval?: (id: string) => void;
 }
 
-export const ChatMessage = memo(function ChatMessage({ message, onClarificationAnswer }: ChatMessageProps) {
+export const ChatMessage = memo(function ChatMessage({ message, onClarificationAnswer, onResumeApproval }: ChatMessageProps) {
   const isUser = message.role === "user";
   const hasThinking = !!message.thinkingContent;
 
@@ -244,6 +247,7 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
 
   const isWaiting = message.isStreaming && !message.content && !hasThinking;
   const isActivelyStreaming = message.isStreaming && !!(message.content || hasThinking);
+  const showTimeline = !isUser && !message.isStreaming && !!message.timeline?.length;
   const isTerminal =
     agentProgress?.phase === "failed" ||
     agentProgress?.phase === "cancelled";
@@ -398,7 +402,7 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
         )}
 
         {/* Live tool call cards */}
-        {visibleToolCalls.length > 0 && (
+        {!showTimeline && visibleToolCalls.length > 0 && (
           <div className="mb-1.5 space-y-0.5">
             {visibleToolCalls.map((tc) => (
               <ToolCallCard key={tc.id} {...tc} />
@@ -420,7 +424,9 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
         )}
 
         {/* Main content */}
-        {isWaiting ? (
+        {showTimeline ? (
+          <AgentTimeline parts={message.timeline!} approvals={message.approvals} projectId={projectId} onResume={onResumeApproval} />
+        ) : isWaiting ? (
           <GlowingProgressCard progress={agentProgress} />
         ) : message.content ? (
           <div
@@ -486,6 +492,10 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
           />
         )}
 
+        {!isUser && projectId && message.approvals?.filter(a =>
+          !showTimeline || !message.timeline?.some(p => p.type === "approval_request" && p.data.id === a.id)
+        ).map(a => <ApprovalCard key={a.id} projectId={projectId} approval={a} onResume={onResumeApproval} />)}
+
         {/* Blocking user-input prompt card (resolves a paused tool, same turn) */}
         {!isUser && projectId && message.userInputRequest && (
           <UserInputCard
@@ -528,10 +538,10 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
         )}
 
         {/* Tool activity summary — shown for history messages with tool calls */}
-        {!isUser && !message.isStreaming && !message.content && message.hadToolCalls && message.toolCallDetails && (
+        {!showTimeline && !isUser && !message.isStreaming && !message.content && message.hadToolCalls && message.toolCallDetails && (
           <ToolActivitySummary toolCalls={message.toolCallDetails} />
         )}
-        {!isUser && !message.isStreaming && message.content && message.hadToolCalls && message.toolCallDetails && (
+        {!showTimeline && !isUser && !message.isStreaming && message.content && message.hadToolCalls && message.toolCallDetails && (
           <div className="mt-1.5">
             <ToolActivitySummary toolCalls={message.toolCallDetails} />
           </div>

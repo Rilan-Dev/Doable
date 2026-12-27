@@ -14,11 +14,10 @@ import { contextManager } from "../../context/manager.js";
 import { broadcastToRoom } from "../../ai/yjs-bridge.js";
 import { detectPreviewError, buildAutoFixPrompt } from "../../ai/preview-errors.js";
 import { extractPlanFromResponse } from "../../ai/plan-parser.js";
-import { mapEventToSSE } from "../../ai/sse-mapper.js";
 import { scheduleThumbnailCapture } from "../../ai/thumbnail.js";
-import { getCopilotManager } from "../../ai/providers/copilot-manager.js";
 import { finalSaveAssistantMessage } from "./message-persistence.js";
-import { activeRequests } from "./session-state.js";
+import { setAgentTurnStatus } from "./message-timeline.js";
+import type { AgentTurnStatus } from "./agent-lifecycle.js";
 
 const ctxManager = contextManager(sql);
 
@@ -27,10 +26,9 @@ export async function handleAutoFixPreview(
   stream: SSEStreamingApi,
   state: ChatStreamState,
   projectId: string,
-  resolvedGithubToken: string | undefined,
-  sessionId: string,
-): Promise<void> {
-  if (!state.hadToolCalls || !isProjectScaffolded(projectId)) return;
+  runFix: (prompt: string) => Promise<void>,
+): Promise<"skipped" | "passed" | "failed"> {
+  if (!state.hadToolCalls || !isProjectScaffolded(projectId)) return "skipped";
 
   try {
     const MAX_FIX_ATTEMPTS = 3;
@@ -61,16 +59,7 @@ export async function handleAutoFixPreview(
       });
 
       try {
-        const fixEngine = await getCopilotManager().getEngine(projectId, resolvedGithubToken);
-        await fixEngine.sendMessage(
-          sessionId,
-          buildAutoFixPrompt(previewError.message),
-          undefined,
-          (event: import("@github/copilot-sdk").SessionEvent) => {
-            const sseData = mapEventToSSE(event);
-            if (sseData) stream.writeSSE({ data: JSON.stringify(sseData) }).catch(() => {});
-          },
-        );
+        await runFix(buildAutoFixPrompt(previewError.message));
       } catch (fixErr) {
         console.warn(`[Chat] Auto-fix attempt ${attempt + 1} failed:`, fixErr);
         break;
@@ -88,10 +77,13 @@ export async function handleAutoFixPreview(
         await stream.writeSSE({ data: JSON.stringify({ type: "auto_fix_complete", data: { success: true } }) });
       } else {
         await stream.writeSSE({ data: JSON.stringify({ type: "auto_fix_complete", data: { success: false, error: finalError.message } }) });
+        return "failed";
       }
     }
+    return "passed";
   } catch (autoFixErr) {
     console.warn("[Chat] Auto-fix system failed:", autoFixErr);
+    return "failed";
   }
 }
 
@@ -151,6 +143,9 @@ export async function handleFinalCleanup(
   mode: string,
   keepAlive: ReturnType<typeof setInterval>,
   softHeartbeat: ReturnType<typeof setInterval>,
+  turnStatus: AgentTurnStatus,
+  timelineComplete: boolean,
+  messageId: string,
 ): Promise<void> {
   // Final save assistant message
   state.traceCollector?.onSseEmit("post_processing", { phase: "db_save_start" });
@@ -162,10 +157,10 @@ export async function handleFinalCleanup(
     state.versionSha,
     state.assistantThinking,
   );
+  await setAgentTurnStatus(state.assistantMessageId, turnStatus, timelineComplete);
 
   // Clear active stream markers
-  activeRequests.delete(projectId);
-  sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId}`.catch(() => {});
+  await sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId} AND message_id = ${messageId}`.catch(() => {});
 
   // In plan mode, save assistant response as .orbin/plan.md
   if (mode === "plan" && state.assistantContent) {
@@ -226,8 +221,6 @@ export async function handleStreamError(
   keepAlive: ReturnType<typeof setInterval>,
   softHeartbeat: ReturnType<typeof setInterval>,
 ): Promise<void> {
-  activeRequests.delete(projectId);
-  sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId}`.catch(() => {});
   clearInterval(keepAlive);
   clearInterval(softHeartbeat);
   if (state.usageCollector) await state.usageCollector.flush().catch(() => {});
@@ -255,7 +248,9 @@ export async function handleStreamError(
     state.assistantToolCalls,
     state.versionSha,
     state.assistantThinking,
-  );
+  ).catch((saveError: unknown) => {
+    console.error("[Chat] Could not save the partial assistant message:", saveError);
+  });
 
   await stream.writeSSE({
     data: JSON.stringify({

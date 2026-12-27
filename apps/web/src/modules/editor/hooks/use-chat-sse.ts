@@ -1,4 +1,5 @@
 import { useEditorStore, type ChatMessage } from "./use-editor-store";
+import type { AgentApproval } from "@orbin/shared/types/agent-timeline";
 import type { SupabaseProvisionRequest, PendingIntegrationRequest } from "./use-chat-types";
 import {
   inferPhaseFromTool,
@@ -41,7 +42,7 @@ export interface SSEContext {
 export function dispatchSSEEvent(
   parsed: { type: string; data?: any },
   ctx: SSEContext,
-): { textDelta?: string; thinkingDelta?: string } {
+): { textDelta?: string; thinkingDelta?: string; thinkingToText?: string } {
   const store = useEditorStore.getState();
 	  // DEBUG: log every non-delta SSE type so we can verify pipeline
   if (parsed.type !== "text_delta" && parsed.type !== "thinking" && parsed.type !== "keep_alive") {
@@ -60,6 +61,16 @@ export function dispatchSSEEvent(
     });
     store.setActiveAgentProgress({ phase: "streaming_response", message: "Responding…" });
     return { textDelta: text };
+  }
+
+  if (parsed.type === "thinking_to_text" && typeof parsed.data === "string") {
+    return { textDelta: parsed.data, thinkingToText: parsed.data };
+  }
+  if (parsed.type === "approval_request" && parsed.data?.id) {
+    const approval = parsed.data as AgentApproval;
+    const current = store.messages.find(m => m.id === ctx.assistantId)?.approvals ?? [];
+    ctx.updateMessageFields(ctx.assistantId, { approvals: [...current.filter(a => a.id !== approval.id), approval] });
+    return {};
   }
 
   // ─── Thinking / reasoning tokens ─────────────────────────

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { writeFile } from "node:fs/promises";
+import { stat, writeFile } from "node:fs/promises";
 import { sql } from "../db/index.js";
 import { deploymentQueries } from "@orbin/db/queries/deployments";
 import { projectQueries } from "@orbin/db/queries/projects";
@@ -38,6 +38,7 @@ import { detectTanStackStart } from "../projects/detect-tanstack-start.js";
 import { ensurePublishKey, injectDataToken } from "./auto-api-key.js";
 import { ensurePublishIngress } from "./cloudflare-publish-ingress.js";
 import { linkOrbinSdk } from "../projects/link-sdk.js";
+import { archiveStaticRelease } from "./release-snapshot.js";
 
 const deployments = deploymentQueries(sql);
 const projects = projectQueries(sql);
@@ -90,6 +91,7 @@ export interface PipelineInput {
  */
 export type PipelineErrorCode =
   | BuildErrorCode
+  | "deployment_in_progress"
   | "sites_dir_unwritable";
 
 export interface PipelineResult {
@@ -202,12 +204,25 @@ export async function runPipeline(
   }
 
   // ── 2. Create deployment record ────────────────────────
-  const deployment = await deployments.create({
+  const deployment = await deployments.createExclusive({
     projectId,
     environment,
     adapter: adapterName,
     deployedBy: userId,
   });
+  if (!deployment) {
+    return {
+      deploymentId: "",
+      url: "",
+      status: "failed",
+      buildLog: "",
+      buildTimeMs: 0,
+      deployTimeMs: 0,
+      durationMs: Date.now() - pipelineStart,
+      error: "A deployment is already in progress for this project.",
+      errorCode: "deployment_in_progress",
+    };
+  }
 
   try {
     // ── 2b. Ensure publish key + capture data token BEFORE build ─────
@@ -311,6 +326,11 @@ export async function runPipeline(
         error: buildResult.error,
         errorCode: buildResult.errorCode,
       };
+    }
+
+    if (adapterName === "doable-cloud" && !isProcessKindForTopology) {
+      const entry = await stat(path.join(buildResult.outputDir, "index.html")).catch(() => null);
+      if (!entry?.isFile()) throw new Error("The static build did not produce index.html. The previous release was kept.");
     }
 
     // ── 3b. (Token injection moved to 4a, AFTER the adapter copy.) ───
@@ -422,6 +442,24 @@ export async function runPipeline(
       await writeFile(path.join(servedDir, ".orbin-process"), "process\n", "utf8");
     }
 
+    // Preserve the exact published static output, including its client token.
+    // Process releases require a separate runtime artifact strategy.
+    if (adapterName === "doable-cloud" && !isProcessKindForTopology && servedDir) {
+      const sitesDir = (deployResult.metadata as { sitesDir?: string } | undefined)?.sitesDir;
+      if (sitesDir) {
+        try {
+          await archiveStaticRelease(sitesDir, servedDir, {
+            projectId, deploymentId: deployment.id, environment,
+          });
+        } catch (err) {
+          console.warn("[pipeline] Static release snapshot unavailable", {
+            projectId, deploymentId: deployment.id,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    }
+
     // ── 5. Track artifacts ───────────────────────────────
     if (deployResult.files && deployResult.files.length > 0) {
       try {
@@ -436,12 +474,18 @@ export async function runPipeline(
     }
 
     // ── 6. Update deployment to live ─────────────────────
+    const previousLive = await deployments.getLatestLive(projectId, environment);
     await deployments.updateStatus(deployment.id, "live", {
       url: deployResult.url,
       buildLog: buildResult.log,
       buildTimeMs,
       deployTimeMs,
     });
+    if (previousLive && previousLive.id !== deployment.id) {
+      await deployments.rollback(previousLive.id, userId).catch(error => {
+        console.warn("[pipeline] Could not mark previous release superseded", previousLive.id, error);
+      });
+    }
 
     // ── 7. Update project published URL (production only) ─
     if (environment === "production") {

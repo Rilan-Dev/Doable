@@ -7,9 +7,11 @@ import { getCopilotManager } from "../../ai/providers/copilot-manager.js";
 import { createAllTools, type ByokProviderConfig } from "../../ai/providers/copilot.js";
 import type { TraceCollector } from "../../ai/trace-collector.js";
 import { createPermissionHandler } from "../../ai/docore-bridge.js";
-import { createHash } from "node:crypto";
 import { projectSessions, projectSessionModes, projectSessionProviders, projectSessionConfigurations } from "./session-state.js";
 import { modeToolQueries } from "@orbin/db";
+import { computeProviderFingerprint, canResumeProviderSession } from "./provider-continuation.js";
+import { configurationFingerprint } from "./session-configuration.js";
+import { withAgentApprovals } from "./agent-approvals.js";
 
 export function checkAndEvictOnConfigurationChange(
   sessionKey: string, fingerprint: string, trace: TraceCollector | null,
@@ -22,27 +24,6 @@ export function checkAndEvictOnConfigurationChange(
   projectSessionModes.delete(sessionKey);
   if (session) trace?.onSessionEvict(session, "configuration_change");
   return true;
-}
-
-/**
- * Stable 12-char fingerprint of (base_url, model, api_key) suitable for
- * cache-key comparison. We never include the raw key in logs or trace
- * events — the SHA-256 prefix is the only thing emitted. A null/undefined
- * provider (Copilot host path) collapses to a fixed "copilot:" prefix
- * keyed on model so model swaps still evict.
- */
-export function computeProviderFingerprint(
-  provider: ByokProviderConfig | undefined,
-  model: string | undefined,
-): string {
-  if (!provider) {
-    return `copilot:${model ?? "default"}`;
-  }
-  const baseUrl = provider.baseUrl ?? "";
-  const apiKey = provider.apiKey ?? "";
-  const modelTag = model ?? "default";
-  const raw = `${baseUrl}|${modelTag}|${apiKey}`;
-  return `byok:${createHash("sha256").update(raw).digest("hex").slice(0, 12)}`;
 }
 
 /**
@@ -67,8 +48,9 @@ export async function checkAndEvictOnProviderChange(
   provider: ByokProviderConfig | undefined,
   model: string | undefined,
   traceCollector: TraceCollector | null,
+  githubToken?: string,
 ): Promise<boolean> {
-  const next = computeProviderFingerprint(provider, model);
+  const next = computeProviderFingerprint(provider, model, githubToken);
   const prev = projectSessionProviders.get(sessionKey);
   if (!prev) {
     projectSessionProviders.set(sessionKey, next);
@@ -77,7 +59,7 @@ export async function checkAndEvictOnProviderChange(
   if (prev === next) return false;
 
   const evictedSid = projectSessions.get(sessionKey);
-  console.log(`[Chat] provider/model fingerprint changed ${prev} → ${next} for ${sessionKey} — evicting cached session`);
+  console.log(`[Chat] provider binding changed for ${sessionKey} — evicting cached session`);
   projectSessions.delete(sessionKey);
   projectSessionModes.delete(sessionKey);
   projectSessionProviders.set(sessionKey, next);
@@ -187,6 +169,8 @@ export async function resolveSession(
 ): Promise<string> {
   let sessionId = projectSessions.get(sessionKey);
   if (sessionId) return sessionId;
+  const providerBinding = computeProviderFingerprint(resolvedProvider, resolvedModel, resolvedGithubToken);
+  const configBinding = configurationFingerprint(systemPrompt, sessionTools, skillDirectories);
 
   await stream.writeSSE({
     data: JSON.stringify({ type: "status", data: { phase: "connecting", message: "Connecting to AI..." } }),
@@ -199,11 +183,13 @@ export async function resolveSession(
     let resumeCopilotSessionId: string | undefined;
     try {
       const [dbRow] = await sql`
-        SELECT id, copilot_session_id, mode FROM ai_sessions
+        SELECT id, copilot_session_id, mode, provider_fingerprint, configuration_fingerprint FROM ai_sessions
         WHERE project_id = ${projectId} AND user_id = ${userId} AND copilot_session_id IS NOT NULL
         ORDER BY updated_at DESC LIMIT 1
       `;
-      if (dbRow?.copilot_session_id && dbRow.mode === mode) {
+      if (dbRow?.copilot_session_id && dbRow.mode === mode &&
+          canResumeProviderSession(dbRow.provider_fingerprint, providerBinding) &&
+          dbRow.configuration_fingerprint === configBinding) {
         resumeCopilotSessionId = dbRow.copilot_session_id;
         sessionId = await manager.withAutoRetry(projectId, resolvedGithubToken, async (eng) => {
           return eng.resumeSession(dbRow.copilot_session_id, {
@@ -222,7 +208,7 @@ export async function resolveSession(
         });
         projectSessions.set(sessionKey, sessionId!);
         projectSessionModes.set(sessionKey, mode);
-        projectSessionProviders.set(sessionKey, computeProviderFingerprint(resolvedProvider, resolvedModel));
+        projectSessionProviders.set(sessionKey, providerBinding);
         resumed = true;
         console.log(`[Chat] Resumed SDK session ${dbRow.copilot_session_id.slice(0, 8)}… for ${projectId.slice(0, 8)}… (mode=${mode}, tools=${sessionTools.length})`);
       }
@@ -250,7 +236,7 @@ export async function resolveSession(
     });
     projectSessions.set(sessionKey, sessionId!);
     projectSessionModes.set(sessionKey, mode);
-    projectSessionProviders.set(sessionKey, computeProviderFingerprint(resolvedProvider, resolvedModel));
+    projectSessionProviders.set(sessionKey, providerBinding);
   }
 
   return sessionId!;
@@ -265,6 +251,8 @@ export async function persistSessionToDb(
   userId: string,
   mode: string,
   sessionId: string | undefined,
+  providerBinding: string,
+  configBinding: string,
 ): Promise<string> {
   try {
     const [dbSession] = await sql`
@@ -274,7 +262,8 @@ export async function persistSessionToDb(
     `;
     if (dbSession) {
       if (sessionId) {
-        await sql`UPDATE ai_sessions SET copilot_session_id = ${sessionId}, mode = ${mode}, updated_at = now()
+        await sql`UPDATE ai_sessions SET copilot_session_id = ${sessionId}, mode = ${mode},
+            provider_fingerprint = ${providerBinding}, configuration_fingerprint = ${configBinding}, updated_at = now()
             WHERE id = ${dbSession.id}`;
       }
       return dbSession.id;
@@ -294,8 +283,8 @@ export async function persistSessionToDb(
     }
 
     const [newSession] = await sql`
-      INSERT INTO ai_sessions (project_id, user_id, workspace_id, mode, copilot_session_id)
-      VALUES (${projectId}, ${userId}, ${workspaceId}, ${mode}, ${sessionId ?? null})
+      INSERT INTO ai_sessions (project_id, user_id, workspace_id, mode, copilot_session_id, provider_fingerprint, configuration_fingerprint)
+      VALUES (${projectId}, ${userId}, ${workspaceId}, ${mode}, ${sessionId ?? null}, ${providerBinding}, ${configBinding})
       RETURNING id
     `;
     if (!newSession?.id) {
@@ -331,7 +320,7 @@ export async function recreateSession(
   const manager = getCopilotManager();
   const currentEngine = await manager.getEngine(projectId, resolvedGithubToken);
   const freshTools = await createAllTools(projectId, workspaceId, userId);
-  const recreationTools = await filterToolsForMode(freshTools, mode);
+  const recreationTools = withAgentApprovals(await filterToolsForMode(freshTools, mode), projectId, userId);
   const sessionId = await currentEngine.createSession({
     projectId, userId, model: resolvedModel, provider: resolvedProvider,
     workingDirectory: projectPath, systemPrompt, tools: recreationTools,
@@ -340,7 +329,7 @@ export async function recreateSession(
   });
   projectSessions.set(sessionKey, sessionId);
   projectSessionModes.set(sessionKey, mode);
-  projectSessionProviders.set(sessionKey, computeProviderFingerprint(resolvedProvider, resolvedModel));
+  projectSessionProviders.set(sessionKey, computeProviderFingerprint(resolvedProvider, resolvedModel, resolvedGithubToken));
   if (mode === "plan" && sessionId) {
     try {
       await currentEngine.setSessionMode(sessionId, "plan");

@@ -4,7 +4,11 @@ import { authMiddleware } from "../../middleware/auth.js";
 import { sql } from "../../db/index.js";
 import { deploymentQueries } from "@orbin/db/queries/deployments";
 import { projectQueries } from "@orbin/db/queries/projects";
-import { runPipeline } from "../../deploy/pipeline.js";
+import { requireDeployAccess } from "./deploy-access.js";
+import path from "node:path";
+import { computeSitePublishLocation, getPublishedSiteDir, SITES_DIR } from "../../deploy/adapters/orbin-cloud.js";
+import { archiveStaticRelease, restoreStaticRelease } from "../../deploy/release-snapshot.js";
+import { isProjectIdValid } from "../projects/helpers.js";
 
 const deployments = deploymentQueries(sql);
 const projects = projectQueries(sql);
@@ -12,6 +16,8 @@ const projects = projectQueries(sql);
 export const deployQueryRoutes = new Hono<AuthEnv>({ strict: false });
 
 deployQueryRoutes.use("/*", authMiddleware);
+deployQueryRoutes.use("/:projectId", requireDeployAccess);
+deployQueryRoutes.use("/:projectId/*", requireDeployAccess);
 
 // ─── GET /deploy/:projectId/status ──────────────────────────
 deployQueryRoutes.get("/:projectId/status", async (c) => {
@@ -95,9 +101,10 @@ deployQueryRoutes.get("/:projectId/deployments", async (c) => {
 // ─── GET /deploy/:projectId/deployments/:deploymentId ────────
 deployQueryRoutes.get("/:projectId/deployments/:deploymentId", async (c) => {
   const deploymentId = c.req.param("deploymentId");
+  if (!isProjectIdValid(deploymentId)) return c.json({ error: "Deployment not found" }, 404);
 
   const deployment = await deployments.findById(deploymentId);
-  if (!deployment) {
+  if (!deployment || deployment.project_id !== c.req.param("projectId")) {
     return c.json({ error: "Deployment not found" }, 404);
   }
 
@@ -109,6 +116,7 @@ deployQueryRoutes.post("/:projectId/rollback/:deploymentId", async (c) => {
   const projectId = c.req.param("projectId");
   const deploymentId = c.req.param("deploymentId");
   const userId = c.get("userId");
+  if (!isProjectIdValid(deploymentId)) return c.json({ error: "Deployment not found" }, 404);
 
   const project = await projects.findById(projectId);
   if (!project) {
@@ -132,55 +140,45 @@ deployQueryRoutes.post("/:projectId/rollback/:deploymentId", async (c) => {
     );
   }
 
-  // Mark the current live deployment as rolled_back
-  const currentLive = await deployments.getLatestLive(
-    projectId,
-    targetDeployment.environment
-  );
-  if (currentLive && currentLive.id !== deploymentId) {
+  const environment = targetDeployment.environment;
+  if (targetDeployment.adapter !== "doable-cloud" || !project.subdomain ||
+      (environment !== "preview" && environment !== "production")) {
+    return c.json({ error: "This release has no supported rollback artifact" }, 409);
+  }
+  const rollback = await deployments.createExclusive({
+    projectId, environment, adapter: targetDeployment.adapter, deployedBy: userId,
+  });
+  if (!rollback) return c.json({ error: "A deployment is already in progress" }, 409);
+
+  const currentLive = await deployments.getLatestLive(projectId, environment);
+  const liveDir = path.join(getPublishedSiteDir(project.subdomain, environment), "live");
+  await deployments.updateStatus(rollback.id, "deploying");
+  try {
+    await restoreStaticRelease(SITES_DIR, liveDir, { projectId, deploymentId, environment });
+  } catch (error) {
+    await deployments.updateStatus(rollback.id, "failed", {
+      errorMessage: error instanceof Error ? error.message : "Release restoration failed",
+    });
+    return c.json({ error: "Release artifact is unavailable or failed validation", deploymentId: rollback.id }, 409);
+  }
+  const url = computeSitePublishLocation(project.subdomain, environment).url;
+  await deployments.updateStatus(rollback.id, "live", { url });
+  if (currentLive) {
     await deployments.rollback(currentLive.id, userId);
   }
-
-  // Bug-112: Prevent concurrent deploys
-  const existing = await deployments.findInProgress(projectId);
-  if (existing) {
-    return c.json(
-      { error: "A deployment is already in progress for this project", deploymentId: existing.id },
-      409,
-    );
-  }
-
-  // Re-deploy by running a fresh pipeline
-  const result = await runPipeline({
-    projectId,
-    userId,
-    environment: targetDeployment.environment as "preview" | "production",
-    adapterName: targetDeployment.adapter,
-  });
-
-  if (result.status === "failed") {
-    return c.json(
-      {
-        error: "Rollback deployment failed",
-        data: {
-          deploymentId: result.deploymentId,
-          buildLog: result.buildLog,
-          errorMessage: result.error,
-          durationMs: result.durationMs,
-        },
-      },
-      500
-    );
+  try {
+    await archiveStaticRelease(SITES_DIR, liveDir, { projectId, deploymentId: rollback.id, environment });
+  } catch (error) {
+    console.warn("[rollback] Could not archive restored release", rollback.id, error);
   }
 
   return c.json({
     data: {
-      deploymentId: result.deploymentId,
-      url: result.url,
-      status: result.status,
+      deploymentId: rollback.id,
+      url,
+      status: "live",
       rolledBackFrom: currentLive?.id,
       rolledBackTo: deploymentId,
-      durationMs: result.durationMs,
     },
   });
 });

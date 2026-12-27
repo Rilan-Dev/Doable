@@ -15,6 +15,7 @@ import { registerTraceRoutes } from "./traces.js";
 import { registerMiscRoutes } from "./misc-routes.js";
 import { registerMcpCallRoute } from "./mcp-call.js";
 import { rateLimiter, getTrustedClientIp } from "../../middleware/rate-limit.js";
+import { isProjectIdValid, isRoleAtLeast, requireProjectAccess } from "../projects/helpers.js";
 
 export { getChatSessionsSnapshot } from "./session-state.js";
 
@@ -26,6 +27,24 @@ const shareTrackingDb = shareTrackingQueries(sql);
 chatRoutes.use("/projects/:id/chat", authMiddleware);
 chatRoutes.use("/projects/:id/chat/*", authMiddleware);
 chatRoutes.use("/ai/*", authMiddleware);
+
+// Authentication alone does not grant access to a project's chat or stream.
+// The main POST /chat performs its own check after the optional scaffold flow.
+const checkChatProjectAccess = async (c: import("hono").Context<AuthEnv>, next: () => Promise<void>) => {
+  const projectId = c.req.param("id");
+  const userId = c.get("userId");
+  if (!isProjectIdValid(projectId)) return c.json({ error: "Invalid project id" }, 400);
+  if (!userId || userId === "anonymous") return c.json({ error: "Authentication required" }, 401);
+  const access = await requireProjectAccess(userId, projectId!);
+  if (!access) return c.json({ error: "Access denied" }, 403);
+  if (c.req.method !== "GET" && !isRoleAtLeast(access.role, "member")) {
+    return c.json({ error: "Viewers cannot modify chat" }, 403);
+  }
+  await next();
+};
+chatRoutes.use("/projects/:id/chat/*", checkChatProjectAccess);
+chatRoutes.use("/projects/:id/ai-status", authMiddleware, checkChatProjectAccess);
+chatRoutes.use("/projects/:id/traces/live", authMiddleware, checkChatProjectAccess);
 
 // ─── AI chat rate limiting (per-user, in-memory) ────────
 // Tunable via env so operators can raise limits for power users / load-test

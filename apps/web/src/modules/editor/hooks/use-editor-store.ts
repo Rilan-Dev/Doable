@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Plan, PlanStep, ClarificationQuestion, PlanPhase } from "@orbin/shared/types/ai";
 import type { AgentProgressState, AgentTimelineEvent } from "./use-agent-progress";
+import type { AgentTimelinePart, AgentApproval } from "@orbin/shared/types/agent-timeline";
 
 // ─── MCP-Apps UI Resource ─────────────────────────────────────
 // A standards-compliant MCP App UI resource (mcpui.dev /
@@ -47,6 +48,10 @@ export interface ChatMessage {
   timestamp: string;
   isStreaming?: boolean;
   thinkingContent?: string;
+  /** Ordered, persisted public parts of an agent turn. */
+  timeline?: AgentTimelinePart[];
+  approvals?: AgentApproval[];
+  agentStatus?: string;
   /** @deprecated Use agentProgress instead. Kept for backward compat during migration. */
   liveStatus?: string;
   /** Typed structured progress state — replaces liveStatus */

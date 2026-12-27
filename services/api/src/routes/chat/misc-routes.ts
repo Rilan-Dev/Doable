@@ -14,9 +14,45 @@ import { authMiddleware, type AuthEnv } from "../../middleware/auth.js";
 import { projectSessions, activeRequests, chatSessionKey } from "./session-state.js";
 import { readStreamBuffer } from "./stream-buffer.js";
 import { resolveUserInput } from "./user-input-registry.js";
+import { readMessageTimelines } from "./message-timeline.js";
+import { getApproval, decideApproval, listMessageApprovals } from "./agent-approvals.js";
+import { isProjectIdValid } from "../projects/helpers.js";
+
+interface HistoryMessage {
+  id: string;
+  created_at: Date;
+  agent_status?: string | null;
+  timeline_complete?: boolean;
+  [key: string]: unknown;
+}
+
+async function attachTimelines<T extends HistoryMessage>(messages: T[], projectId: string, userId: string) {
+  const ids = messages.filter(m => m.timeline_complete || m.agent_status === "running" || m.agent_status === "awaiting_approval").map(m => m.id);
+  const [timelines, approvals] = await Promise.all([
+    readMessageTimelines(ids), listMessageApprovals(messages.map(m => m.id), projectId, userId),
+  ]);
+  return messages.map(m => ({ ...m,
+    ...(timelines.has(m.id) ? { timeline: timelines.get(m.id) } : {}),
+    ...(approvals.has(m.id) ? { approvals: approvals.get(m.id) } : {}),
+  }));
+}
 
 
 export function registerMiscRoutes(app: Hono<AuthEnv>) {
+  app.get("/projects/:id/chat/approvals/:approvalId", async (c) => {
+    const id = c.req.param("approvalId");
+    if (!isProjectIdValid(id)) return c.json({ error: "Invalid approval id" }, 400);
+    const approval = await getApproval(id, c.req.param("id"), c.get("userId")!);
+    return approval ? c.json({ data: approval }) : c.json({ error: "Approval not found" }, 404);
+  });
+  app.post("/projects/:id/chat/approvals/:approvalId/decision", async (c) => {
+    const id = c.req.param("approvalId");
+    if (!isProjectIdValid(id)) return c.json({ error: "Invalid approval id" }, 400);
+    const body = await c.req.json().catch(() => null) as { approve?: unknown } | null;
+    if (typeof body?.approve !== "boolean") return c.json({ error: "A boolean decision is required" }, 400);
+    const approval = await decideApproval(id, c.req.param("id"), c.get("userId")!, body.approve);
+    return approval ? c.json({ data: approval }) : c.json({ error: "Approval not found" }, 404);
+  });
   // ─── POST /projects/:id/chat/user-input ──
   // Answer a blocking "ask the user" prompt raised by a tool mid-turn (e.g.
   // the NotebookLM duplicate-notebook / infographic-reuse forks). Resolves the
@@ -47,7 +83,7 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
   app.get("/projects/:id/ai-status", async (c) => {
     const projectId = c.req.param("id");
     const active = activeRequests.get(projectId);
-    if (active) {
+    if (active?.userId === c.get("userId")) {
       return c.json({ active: true, mode: active.mode, startedAt: active.startedAt, elapsed: Date.now() - active.startedAt });
     }
     return c.json({ active: false });
@@ -77,11 +113,13 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
   app.get("/projects/:id/chat/status", async (c) => {
     const projectId = c.req.param("id");
     try {
-      const [row] = await sql`SELECT message_id, started_at FROM ai_active_streams WHERE project_id = ${projectId}`;
+      const [row] = await sql`SELECT message_id, started_at, heartbeat_at FROM ai_active_streams
+        WHERE project_id = ${projectId} AND user_id = ${c.get("userId")!}`;
       if (row) {
-        const age = Date.now() - new Date(row.started_at).getTime();
-        if (age > 5 * 60 * 1000) {
-          sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId}`.catch(() => {});
+        const age = Date.now() - new Date(row.heartbeat_at).getTime();
+        if (age > 2 * 60 * 1000) {
+          sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId} AND message_id = ${row.message_id}
+            AND heartbeat_at < now() - interval '2 minutes'`.catch(() => {});
           return c.json({ streaming: false });
         }
         return c.json({ streaming: true, messageId: row.message_id, startedAt: row.started_at });
@@ -139,6 +177,11 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
 
         const buf = await readStreamBuffer(messageId);
 
+        if (buf && (buf.projectId !== projectId || buf.userId !== c.get("userId"))) {
+          await stream.writeSSE({ data: JSON.stringify({ type: "no_buffer" }) });
+          return;
+        }
+
         if (!buf) {
           // Buffer missing — decide between three cases.
           // messageId here is the ephemeral stream id (NOT ai_messages.id), so
@@ -147,7 +190,7 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
           try {
             const [active] = await sql`
               SELECT message_id FROM ai_active_streams
-              WHERE project_id = ${projectId} AND message_id = ${messageId}
+              WHERE project_id = ${projectId} AND message_id = ${messageId} AND user_id = ${c.get("userId")!}
               LIMIT 1
             `;
             if (active) {
@@ -208,29 +251,30 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
     const limit = Math.min(Math.max(parseInt(c.req.query("limit") ?? "50", 10) || 50, 1), 200);
 
     try {
-      const [dbSession] = await sql`SELECT id FROM ai_sessions WHERE project_id = ${projectId} ORDER BY created_at DESC LIMIT 1`;
+      const [dbSession] = await sql`SELECT id FROM ai_sessions WHERE project_id = ${projectId}
+        AND user_id = ${c.get("userId")!} ORDER BY updated_at DESC LIMIT 1`;
       if (!dbSession) return c.json({ data: [], hasMore: false });
 
       if (returnAll) {
-        const messages = await sql`
+        const messages = await sql<HistoryMessage[]>`
           SELECT id, role, ${selectMessageContent(sql)} AS content,
                  tool_calls, suggestions, tool_actions, attachments,
                  sent_by_user_id, display_name, user_color, created_at,
-                 version_sha, had_tool_calls, thinking_content
+                 version_sha, had_tool_calls, thinking_content, agent_status, timeline_complete
           FROM ai_messages WHERE session_id = ${dbSession.id}
           ORDER BY created_at ASC
         `;
-        return c.json({ data: messages, hasMore: false });
+        return c.json({ data: await attachTimelines(messages, projectId, c.get("userId")!), hasMore: false });
       }
 
       // Cursor-based: get newest N messages (or N before cursor)
       let messages;
       if (beforeCursor) {
-        messages = await sql`
+        messages = await sql<HistoryMessage[]>`
           SELECT id, role, ${selectMessageContent(sql)} AS content,
                  tool_calls, suggestions, tool_actions, attachments,
                  sent_by_user_id, display_name, user_color, created_at,
-                 version_sha, had_tool_calls, thinking_content
+                 version_sha, had_tool_calls, thinking_content, agent_status, timeline_complete
           FROM ai_messages
           WHERE session_id = ${dbSession.id}
             AND created_at < (SELECT created_at FROM ai_messages WHERE id = ${beforeCursor} AND session_id = ${dbSession.id})
@@ -241,11 +285,11 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
         messages = messages.reverse();
       } else {
         // Get the latest N messages
-        messages = await sql`
+        messages = await sql<HistoryMessage[]>`
           SELECT id, role, ${selectMessageContent(sql)} AS content,
                  tool_calls, suggestions, tool_actions, attachments,
                  sent_by_user_id, display_name, user_color, created_at,
-                 version_sha, had_tool_calls, thinking_content
+                 version_sha, had_tool_calls, thinking_content, agent_status, timeline_complete
           FROM ai_messages
           WHERE session_id = ${dbSession.id}
           ORDER BY created_at DESC
@@ -267,7 +311,7 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
         hasMore = !!older;
       }
 
-      return c.json({ data: messages, hasMore });
+      return c.json({ data: await attachTimelines(messages, projectId, c.get("userId")!), hasMore });
     } catch (err) {
       console.warn("[Chat] Failed to load history from DB:", err);
       const sessionId = projectSessions.get(chatSessionKey(projectId, c.get("userId")!));
@@ -308,14 +352,17 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
   app.post("/projects/:id/chat/abort", async (c) => {
     const projectId = c.req.param("id");
     const userId = c.get("userId")!;
+    const active = activeRequests.get(projectId);
+    if (!active || active.userId !== userId) return c.json({ error: "No active turn for this user." }, 409);
     const sessionId = projectSessions.get(chatSessionKey(projectId, userId)) ?? projectSessions.get(chatSessionKey(projectId, userId, "visual-edit"));
     if (sessionId) {
       const engine = getCopilotManager().tryGetEngine(projectId);
       if (engine) {
-        try { await engine.abortSession(sessionId); } catch { /* Ignore */ }
+        try { await engine.abortSession(sessionId); active.cancelRequested = true; }
+        catch { return c.json({ error: "The agent could not be cancelled." }, 409); }
       }
     }
-    return c.json({ data: { aborted: true } });
+    return c.json({ data: { aborted: active.cancelRequested } });
   });
 
   // The platform exposes only the configured chat model.

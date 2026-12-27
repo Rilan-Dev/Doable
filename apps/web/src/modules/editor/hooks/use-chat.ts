@@ -63,7 +63,7 @@ export function useChat(
 
   // ─── sendMessage ─────────────────────────────────────────────────
   const sendMessage = useCallback(
-    async (content: string, attachments?: Attachment[], projectFiles?: string[]) => {
+    async (content: string, attachments?: Attachment[], projectFiles?: string[], resumeApprovalId?: string) => {
       if (!projectId || !content.trim() || isStreaming) return;
 
       lastUserMessageRef.current = content.trim();
@@ -130,6 +130,7 @@ export function useChat(
                 name: a.name,
               })),
               projectFiles: projectFiles && projectFiles.length > 0 ? projectFiles : undefined,
+              resumeApprovalId,
             }),
             signal: controller.signal,
           }
@@ -303,6 +304,11 @@ export function useChat(
                 }
 
                 const result = dispatchSSEEvent(parsed, sseCtx);
+
+                if (result.thinkingToText && thinkingAccumulated.endsWith(result.thinkingToText)) {
+                  thinkingAccumulated = thinkingAccumulated.slice(0, -result.thinkingToText.length);
+                  updateMessageFields(assistantId, { thinkingContent: thinkingAccumulated });
+                }
 
                 if (result.textDelta) {
                   // Detect and strip inline_clarification JSON blocks emitted by AI

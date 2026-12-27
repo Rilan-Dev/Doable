@@ -3,6 +3,33 @@ import type { DeploymentRow, DeploymentArtifactRow } from "../types.js";
 
 export function deploymentQueries(sql: postgres.Sql) {
   return {
+    // Serialize the check and insert across API processes. The queued row
+    // reserves the project while the build and promotion run outside the lock.
+    async createExclusive(data: {
+      projectId: string;
+      environment: string;
+      adapter: string;
+      deployedBy: string;
+    }): Promise<DeploymentRow | null> {
+      return sql.begin(async (transaction) => {
+        const tx = transaction as unknown as postgres.Sql;
+        await tx`SELECT pg_advisory_xact_lock(hashtextextended(${data.projectId}, 0))`;
+        const [existing] = await tx`
+          SELECT id FROM deployments
+          WHERE project_id = ${data.projectId}
+            AND status IN ('queued', 'building', 'deploying')
+            AND created_at > now() - interval '30 minutes'
+          LIMIT 1
+        `;
+        if (existing) return null;
+        const [row] = await tx<DeploymentRow[]>`
+          INSERT INTO deployments (project_id, environment, adapter, deployed_by)
+          VALUES (${data.projectId}, ${data.environment}, ${data.adapter}, ${data.deployedBy})
+          RETURNING *
+        `;
+        return row!;
+      }) as Promise<DeploymentRow | null>;
+    },
     async create(data: {
       projectId: string;
       environment: string;

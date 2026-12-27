@@ -150,6 +150,9 @@ export function useChatLifecycle(opts: {
                     versionSha: lastMsg.version_sha,
                     hadToolCalls: hadTools || undefined,
                     toolCallDetails: hadTools && Array.isArray(toolCalls) ? toolCalls : undefined,
+                    timeline: lastMsg.timeline,
+                    agentStatus: lastMsg.agent_status,
+                    approvals: lastMsg.approvals,
                   });
                   updateMessage(assistantMsgId, lastMsg.content ?? "");
                 }
@@ -210,6 +213,9 @@ export function useChatLifecycle(opts: {
             versionSha: msg.version_sha ?? msg.versionSha,
             hadToolCalls: hadTools || undefined,
             toolCallDetails: hadTools && Array.isArray(toolCalls) ? toolCalls : undefined,
+            timeline: msg.timeline,
+            agentStatus: msg.agent_status,
+            approvals: msg.approvals,
           };
           addMessage(mapped);
         }
@@ -274,6 +280,9 @@ export function useChatLifecycle(opts: {
             versionSha: msg.version_sha ?? msg.versionSha,
             hadToolCalls: hadTools || undefined,
             toolCallDetails: hadTools && Array.isArray(toolCalls) ? toolCalls : undefined,
+            timeline: msg.timeline,
+            agentStatus: msg.agent_status,
+            approvals: msg.approvals,
           };
         });
         prependMessages(mapped);

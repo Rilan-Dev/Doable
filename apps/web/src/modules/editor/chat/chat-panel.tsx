@@ -266,6 +266,7 @@ export function ChatPanel() {
                         <ChatMessage
                           message={msg}
                           onClarificationAnswer={(content) => sendMessage(content)}
+                          onResumeApproval={(id) => void sendMessage("Resume the interrupted agent task.", undefined, undefined, id)}
                         />
                       </div>
                     );

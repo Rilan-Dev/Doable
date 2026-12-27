@@ -236,6 +236,7 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
         type: "tool_call",
         data: {
           name: startToolName,
+          ...(typeof data?.toolCallId === "string" ? { toolCallId: data.toolCallId } : {}),
           ...(startArgs ? { arguments: startArgs } : {}),
           ...(startPath ? { path: startPath } : {}),
         },
@@ -262,6 +263,7 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
         type: "tool_result",
         data: {
           name: resultToolName,
+          ...(typeof data?.toolCallId === "string" ? { toolCallId: data.toolCallId } : {}),
           success,
           friendlyMessage: friendlyToolResult(resultToolName, data?.result, success),
           // Pass through request args so the client can label cards with the

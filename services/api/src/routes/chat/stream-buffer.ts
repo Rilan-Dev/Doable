@@ -22,6 +22,8 @@ export interface BufferedEvent {
 }
 
 export interface StreamBuffer {
+  projectId: string;
+  userId: string;
   events: BufferedEvent[];
   done: boolean;
   error?: string;

@@ -6,6 +6,19 @@ import { join } from "node:path";
 import { prepareNextPreview, syncNextPreviewFile, watchNextPreview } from "../next-preview-workspace.js";
 
 describe("Next preview workspace", () => {
+  it("loads TypeScript configs without a forbidden TypeScript import in the mirror", () => {
+    const root = mkdtempSync(join(tmpdir(), "orbin-next-config-"));
+    try {
+      const original = 'import type { NextConfig } from "next";\nconst config: NextConfig = {};\nexport default config;\n';
+      writeFileSync(join(root, "next.config.ts"), original);
+      const mirror = prepareNextPreview(root, "/preview/test");
+      const wrapper = readFileSync(join(mirror, "next.config.ts"), "utf8");
+      assert.match(wrapper, /require\("\.\.\/next\.config\.ts"\)/);
+      assert.doesNotMatch(wrapper, /from\s+["']\.\.\/next\.config\.ts["']/);
+      assert.equal(readFileSync(join(root, "next.config.ts"), "utf8"), original);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
   it("detaches legacy hardlinks and follows atomic saves, creation, rename and deletion", () => {
     const root = mkdtempSync(join(tmpdir(), "orbin-next-test-"));
     try {
