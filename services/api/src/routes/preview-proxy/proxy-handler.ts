@@ -1,3 +1,4 @@
+import { getBuiltPreviewStatus, builtPreviewReloadScript } from "../../projects/built-preview.js";
 import { rewritePreviewPaths } from "./asset-paths.js";
 import { getPreviewFailure } from "../../projects/preview-diagnostics.js";
 import { Hono } from "hono";
@@ -558,6 +559,11 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
     return c.text("Not found", 404);
   }
 
+  if (new URL(c.req.url).pathname === `/preview/${projectId}/__orbin_build_status`) {
+    const status = getBuiltPreviewStatus(projectId);
+    return status ? c.json(status, 200, { "Cache-Control": "no-store" }) : c.json({ error: "No built preview" }, 404);
+  }
+
   // Lovable-imported AI chat bridge (see handleLovableChatBridge above).
   // Intercept POST /api/chat BEFORE waking vite dev so the imported chatbot
   // works the moment the preview loads — no reliance on the app's own
@@ -692,7 +698,14 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
   // a blank white pane with a single hyperlink. Read the pathname off the
   // raw URL so the slash survives the proxy hop intact.
   const originalPath = new URL(c.req.url).pathname;
-  const targetUrl = `${devUrl}${originalPath}`;
+  // Nitro serves generated public files and routes at its root. The browser
+  // still uses the platform preview prefix in its built asset URLs.
+  const previewPrefix = `/preview/${projectId}`;
+  const upstreamPath = getBuiltPreviewStatus(projectId)?.tanstack &&
+    (originalPath === previewPrefix || originalPath.startsWith(previewPrefix + "/"))
+    ? originalPath.slice(previewPrefix.length) || "/"
+    : originalPath;
+  const targetUrl = `${devUrl}${upstreamPath}`;
 
   // Preserve query string
   const qsIndex = c.req.url.indexOf("?");
@@ -735,7 +748,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
     // settles in <500ms — and only fall back to the reload script if it
     // really can't satisfy us.
     const isJsDep =
-      c.req.method === "GET" &&
+      !getBuiltPreviewStatus(projectId) && c.req.method === "GET" &&
       (/\.(m?js|c?js|tsx?|jsx)(\?|$)/.test(originalPath) ||
         originalPath.includes("/@vite/") ||
         originalPath.includes("/@react-refresh") ||
@@ -897,11 +910,12 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
       // preamble = "can't detect preamble" throw = blank preview).
       const headStartSnippet =
         (previewAdapter.id === "tanstack-start" ? getTanstackPreviewLocationSnippet(projectId) : "") +
-        (["vite-js", "static-html"].includes(previewAdapter.id) ? "" : getReactRefreshPreambleSnippet(projectId)) +
+        (getBuiltPreviewStatus(projectId) || ["vite-js", "static-html"].includes(previewAdapter.id) ? "" : getReactRefreshPreambleSnippet(projectId)) +
         getStorageNamespaceSnippet(projectId);
       const headSnippet =
         `<meta name="orbin-project-id" content="${projectId}">` +
-        `<script>${getTrackingScript(publicApiUrl)}</script>`;
+        `<script>${getTrackingScript(publicApiUrl)}</script>` +
+        (getBuiltPreviewStatus(projectId) ? builtPreviewReloadScript(projectId, getBuiltPreviewStatus(projectId)!.version) : "");
       const bodySnippet = `<script>${VISUAL_EDIT_BRIDGE_INLINE}</script>`;
 
       // Connector-bridge SPA helper goes BEFORE error capture so the helper
@@ -962,7 +976,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
     // .vite/deps and /src/*.{tsx?,jsx?} paths — other adapters can opt in via
     // their own `shouldReloadOnError` predicate. Pre-filter on status so the
     // adapter lookup only runs on actual failures.
-    if (resp.status === 502 || resp.status === 504) {
+    if (!getBuiltPreviewStatus(projectId) && (resp.status === 502 || resp.status === 504)) {
       const adapter = await getAdapterForProject(projectId);
       if (adapter.shouldReloadOnError?.({
         path: originalPath,
@@ -992,7 +1006,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
     // ask the framework adapter whether this path is recoverable via a
     // page reload. Treat as 502-equivalent for the predicate.
     const adapter = await getAdapterForProject(projectId);
-    if (adapter.shouldReloadOnError?.({
+    if (!getBuiltPreviewStatus(projectId) && adapter.shouldReloadOnError?.({
       path: originalPath,
       status: 502,
       method: c.req.method,

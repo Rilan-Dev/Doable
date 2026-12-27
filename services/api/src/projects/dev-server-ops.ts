@@ -13,6 +13,7 @@ import {
 } from "./dev-server-core.js";
 import { startDevServer } from "./dev-server-start.js";
 import { ensureDependencies } from "./file-manager.js";
+import { clearBuiltPreviewRecovery } from "./built-preview.js";
 
 // ─── Public API ──────────────────────────────────────────
 
@@ -20,6 +21,7 @@ import { ensureDependencies } from "./file-manager.js";
  * Stop the dev server for a project.
  */
 export async function stopDevServer(projectId: string): Promise<void> {
+  clearBuiltPreviewRecovery(projectId);
   const instance = servers.get(projectId);
   if (!instance) return;
 

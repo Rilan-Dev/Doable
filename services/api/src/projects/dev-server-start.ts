@@ -1,3 +1,4 @@
+import { createBuiltPreviewSpec, setBuiltPreviewStatus, watchBuiltPreview, watchBuiltPreviewRecovery } from "./built-preview.js";
 import { watchNextPreview } from "./next-preview-workspace.js";
 import { resolveRuntimeProject } from "./resolve-runtime-project.js";
 import { syncImportedRuntime } from "./sync-imported-runtime.js";
@@ -906,7 +907,15 @@ async function doStartDevServer(
     },
     userId: opts?.userId,
   });
-  const spec = adapter.dev(devCtx);
+  // The Next adapter prepares a workspace with the preview base path.
+  const devSpec = adapter.dev(devCtx);
+  const builtPreview = ["vite-react", "vite-js", "nextjs-app", "tanstack-start"].includes(adapter.id);
+  const spec = builtPreview
+    ? createBuiltPreviewSpec(devCtx, adapter.id === "nextjs-app" ? "next" : "vite", devSpec.cwd,
+        adapter.id === "tanstack-start" || detected?.kind === "tanstack-start",
+        Math.max(240_000, adapter.defaults.buildTimeoutMs))
+    : devSpec;
+  const commandDescription = builtPreview ? "npm run build" : `${spec.command} ${spec.args.join(" ")}`;
 
   // Front-load any imports referenced in src/* but absent from package.json +
   // node_modules. One pre-spawn install collapses what would otherwise be N
@@ -1050,7 +1059,7 @@ async function doStartDevServer(
     uid: sandboxUid ?? undefined,
   });
   const child = jailed.process;
-  const stopPreviewWatch = adapter.id === "nextjs-app" ? watchNextPreview(projectPath) : () => {};
+  const stopPreviewWatch = !builtPreview && adapter.id === "nextjs-app" ? watchNextPreview(projectPath) : () => {};
   child.once("close", stopPreviewWatch);
 
   const instance: DevServerInstance = {
@@ -1149,7 +1158,7 @@ async function doStartDevServer(
       exitCode: null,
       signal: null,
       durationMs: Date.now() - startedAtMs,
-      npmCmd: `${spec.command} ${spec.args.join(" ")}`,
+      npmCmd: commandDescription,
       framework: adapter.id,
       rawOutput: outputBuffer,
       errorMessage: err.message,
@@ -1188,7 +1197,7 @@ async function doStartDevServer(
         exitCode: code,
         signal: signal ?? null,
         durationMs: Date.now() - startedAtMs,
-        npmCmd: `${spec.command} ${spec.args.join(" ")}`,
+        npmCmd: commandDescription,
         framework: adapter.id,
         rawOutput: outputBuffer,
         errorMessage: `exited with code ${code} before ready`,
@@ -1212,8 +1221,9 @@ async function doStartDevServer(
   // legacy "process-still-alive ⇒ assume ready" behavior so a changed log
   // format never bricks dev-server starts (the HTTP health check below
   // catches genuinely broken servers).
-  const readinessTimeoutMs =
-    adapter.defaults.devReadinessTimeoutMs ?? STARTUP_TIMEOUT_MS;
+  const readinessTimeoutMs = builtPreview
+    ? Math.max(240_000, adapter.defaults.buildTimeoutMs) + 60_000
+    : adapter.defaults.devReadinessTimeoutMs ?? STARTUP_TIMEOUT_MS;
   awaitReadiness(child, spec.readinessSignal, readinessTimeoutMs)
     .then(() => markReady())
     .catch(() => {
@@ -1228,7 +1238,7 @@ async function doStartDevServer(
           exitCode: child.exitCode,
           signal: null,
           durationMs: Date.now() - startedAtMs,
-          npmCmd: `${spec.command} ${spec.args.join(" ")}`,
+          npmCmd: commandDescription,
           framework: adapter.id,
           rawOutput: outputBuffer,
           errorMessage: `process exited (code ${child.exitCode}) without signaling ready`,
@@ -1283,5 +1293,23 @@ async function doStartDevServer(
 
   // Return the proxy-based URL (relative path) — the frontend prepends the API base
   instance.ready = true;
+  if (builtPreview) {
+    setBuiltPreviewStatus(projectId, "ready", adapter.id === "tanstack-start" || detected?.kind === "tanstack-start");
+    const rebuild = () => {
+      setBuiltPreviewStatus(projectId, "building");
+      void import("./dev-server-ops.js")
+        .then(({ restartDevServer }) => restartDevServer(projectId, opts))
+        .catch(err => {
+          setBuiltPreviewStatus(projectId, "failed");
+          console.warn("[Preview build] Rebuild failed:", err instanceof Error ? err.message : err);
+          watchBuiltPreviewRecovery(projectId, projectPath, rebuild);
+        });
+    };
+    const stopWatching = watchBuiltPreview(projectPath, () => {
+      if (servers.get(projectId)?.process !== child) return;
+      rebuild();
+    });
+    child.once("close", stopWatching);
+  }
   return { url: `/preview/${projectId}/`, port };
 }
