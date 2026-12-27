@@ -19,7 +19,7 @@ import { scheduleThumbnailCapture } from "../../ai/thumbnail.js";
 import { createPermissionHandler } from "../../ai/docore-bridge.js";
 import { materializeSkillsForSession } from "../../ai/skills-materializer.js";
 import type { AuthEnv } from "../../middleware/auth.js";
-import { projectSessions } from "./session-state.js";
+import { projectSessions, chatSessionKey } from "./session-state.js";
 import { creditQueries } from "@orbin/db/queries/credits";
 import { sql as dbSql } from "../../db/index.js";
 
@@ -46,12 +46,13 @@ export function registerFixErrorRoute(app: Hono<AuthEnv>) {
       const aiConfig = await resolveAiEngine(projectId, userId, {});
       const manager = getCopilotManager();
 
-      let sessionId = projectSessions.get(projectId);
+      const sessionKey = chatSessionKey(projectId, userId);
+      let sessionId = projectSessions.get(sessionKey);
       if (!sessionId) {
         try {
           const [dbRow] = await sql`
             SELECT copilot_session_id FROM ai_sessions
-            WHERE project_id = ${projectId} AND copilot_session_id IS NOT NULL
+            WHERE project_id = ${projectId} AND user_id = ${userId} AND copilot_session_id IS NOT NULL
             ORDER BY updated_at DESC LIMIT 1
           `;
           if (dbRow?.copilot_session_id) {
@@ -92,7 +93,7 @@ export function registerFixErrorRoute(app: Hono<AuthEnv>) {
               });
             });
             if (sessionId) {
-              projectSessions.set(projectId, sessionId);
+              projectSessions.set(sessionKey, sessionId);
               console.log(`[Chat] fix-error resumed session ${dbRow.copilot_session_id.slice(0, 8)}…`);
             }
           }

@@ -11,7 +11,7 @@ import { getActiveTrace } from "../../ai/trace-collector.js";
 import { selectMessageContent } from "@orbin/db";
 import { PLATFORM_CHAT_MODEL } from "../../ai/engine-resolver.js";
 import { authMiddleware, type AuthEnv } from "../../middleware/auth.js";
-import { projectSessions, activeRequests } from "./session-state.js";
+import { projectSessions, activeRequests, chatSessionKey } from "./session-state.js";
 import { readStreamBuffer } from "./stream-buffer.js";
 import { resolveUserInput } from "./user-input-registry.js";
 
@@ -270,7 +270,7 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
       return c.json({ data: messages, hasMore });
     } catch (err) {
       console.warn("[Chat] Failed to load history from DB:", err);
-      const sessionId = projectSessions.get(projectId);
+      const sessionId = projectSessions.get(chatSessionKey(projectId, c.get("userId")!));
       if (!sessionId) return c.json({ data: [], hasMore: false });
       try {
         const engine = await getCopilotEngine();
@@ -285,16 +285,18 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
   // ─── DELETE /projects/:id/chat ──
   app.delete("/projects/:id/chat", async (c) => {
     const projectId = c.req.param("id");
-    const sessionId = projectSessions.get(projectId);
+    const userId = c.get("userId")!;
+    const key = chatSessionKey(projectId, userId);
+    const sessionId = projectSessions.get(key);
     if (sessionId) {
       try {
         const engine = await getCopilotEngine();
         await engine.deleteSession(sessionId);
       } catch { /* Ignore */ }
-      projectSessions.delete(projectId);
+      projectSessions.delete(key);
     }
     try {
-      const [dbSession] = await sql`SELECT id FROM ai_sessions WHERE project_id = ${projectId} ORDER BY created_at DESC LIMIT 1`;
+      const [dbSession] = await sql`SELECT id FROM ai_sessions WHERE project_id = ${projectId} AND user_id = ${userId} ORDER BY created_at DESC LIMIT 1`;
       if (dbSession) await sql`DELETE FROM ai_messages WHERE session_id = ${dbSession.id}`;
     } catch (e) {
       console.warn("[Chat] Failed to clear DB messages:", e);
@@ -305,7 +307,8 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
   // ─── POST /projects/:id/chat/abort ──
   app.post("/projects/:id/chat/abort", async (c) => {
     const projectId = c.req.param("id");
-    const sessionId = projectSessions.get(projectId) ?? projectSessions.get(`${projectId}:visual-edit`);
+    const userId = c.get("userId")!;
+    const sessionId = projectSessions.get(chatSessionKey(projectId, userId)) ?? projectSessions.get(chatSessionKey(projectId, userId, "visual-edit"));
     if (sessionId) {
       const engine = getCopilotManager().tryGetEngine(projectId);
       if (engine) {

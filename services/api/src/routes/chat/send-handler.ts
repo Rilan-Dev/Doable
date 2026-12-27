@@ -30,13 +30,14 @@ import { stripServerPaths } from "../../ai/tool-messages.js";
 import { broadcastToRoom } from "../../ai/yjs-bridge.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { createInitialState } from "./types.js";
-import { projectSessions, activeRequests } from "./session-state.js";
+import { projectSessions, activeRequests, chatSessionKey } from "./session-state.js";
 import { buildSystemPrompt } from "./system-prompts.js";
 import { createRecordAssistantToolCall, createToolProgressCallbacks } from "./tool-callbacks.js";
 import { createProcessEvent } from "./event-processor.js";
 import { popArtifacts } from "./artifact-stash.js";
 import { scaffoldAndStartDev, emitConfigTraces, logToolManifest, handleToolEndEvent } from "./send-helpers.js";
-import { checkAndEvictOnModeChange, checkAndEvictOnProviderChange, resolveSession, persistSessionToDb, filterToolsForMode, recreateSession } from "./session-manager.js";
+import { checkAndEvictOnModeChange, checkAndEvictOnProviderChange, checkAndEvictOnConfigurationChange, resolveSession, persistSessionToDb, filterToolsForMode, recreateSession } from "./session-manager.js";
+import { configurationFingerprint } from "./session-configuration.js";
 import { resolveUserDisplay, saveUserMessage, preInsertAssistantMessage } from "./message-persistence.js";
 import { handleAutoContinue, handleEmptyResponseRetry, userWantsBuild } from "./stream-recovery.js";
 import { handleAutoFixPreview, handleVersionAndMemory, handleFinalCleanup, handleStreamError } from "./post-processing.js";
@@ -552,7 +553,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           await stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: " Connecting to AI model...\n" }) });
           await stream.writeSSE({ data: JSON.stringify({ type: "status", data: { phase: "thinking", message: "Connecting to AI..." } }) });
 
-          const sessionKey = mode === "visual-edit" ? `${projectId}:visual-edit` : projectId;
+          const sessionKey = chatSessionKey(projectId, userId, mode);
           const [aiConfig, workspaceRow] = await Promise.all([
             resolveAiEngine(projectId, userId, { copilotAccountId, providerId, provider: provider as ByokProviderConfig | undefined, model }),
             sql`SELECT workspace_id FROM projects WHERE id = ${projectId}`.catch(() => []),
@@ -638,7 +639,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
 
           const toolProgress = createToolProgressCallbacks(stream, state, state.traceCollector, recordAssistantToolCall, projectId);
           const modeChanged = checkAndEvictOnModeChange(sessionKey, mode, state.traceCollector);
-          await checkAndEvictOnProviderChange(projectId, sessionKey, resolvedProvider, resolvedModel, state.traceCollector);
+          const providerChanged = await checkAndEvictOnProviderChange(projectId, sessionKey, resolvedProvider, resolvedModel, state.traceCollector);
 
           // Materialize DB skills to disk for SDK skillDirectories. Best-effort:
           // if this fails, we still proceed without skills rather than blocking chat.
@@ -652,7 +653,9 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             }
           }
 
-          let sessionId = await resolveSession(projectId, userId, sessionKey, mode, modeChanged, resolvedModel, resolvedProvider, resolvedGithubToken, projectPath, systemPrompt, sessionTools, toolProgress, state.traceCollector, stream, skillDirectories);
+          checkAndEvictOnConfigurationChange(sessionKey,
+            configurationFingerprint(systemPrompt, sessionTools, skillDirectories), state.traceCollector);
+          let sessionId = await resolveSession(projectId, userId, sessionKey, mode, modeChanged || providerChanged, resolvedModel, resolvedProvider, resolvedGithubToken, projectPath, systemPrompt, sessionTools, toolProgress, state.traceCollector, stream, skillDirectories);
           // persistSessionToDb now THROWS on real DB failures (see R11 fix —
           // it used to swallow errors and return undefined, which caused the
           // entire user/assistant message pair to be silently dropped). A

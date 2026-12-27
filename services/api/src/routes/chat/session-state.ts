@@ -26,6 +26,12 @@ export const projectSessionModes = new Map<string, string>();
 // SHA-256-derived 12-char tag so the raw API key never lands in logs
 // or trace events. (BUG-R9-CHAT-SESSION-STICKY-ON-OLD-PROVIDER.)
 export const projectSessionProviders = new Map<string, string>();
+export const projectSessionConfigurations = new Map<string, string>();
+
+/** SDK sessions carry user-specific context and permissions. */
+export function chatSessionKey(projectId: string, userId: string, mode = "agent"): string {
+  return `${projectId}:${userId}${mode === "visual-edit" ? ":visual-edit" : ""}`;
+}
 
 // Track active streaming requests per project so /ai-status can report
 // whether the AI is still working (survives page refresh).
@@ -45,6 +51,7 @@ export function evictProjectSessions(projectId: string): number {
       projectSessions.delete(key);
       projectSessionModes.delete(key);
       projectSessionProviders.delete(key);
+      projectSessionConfigurations.delete(key);
       count++;
     }
   }
@@ -62,7 +69,7 @@ export function getChatSessionsSnapshot(): Array<{
   startedAt: number | null;
 }> {
   return Array.from(projectSessions.entries()).map(([key, sessionId]) => {
-    const baseProjectId = key.replace(/:visual-edit$/, "");
+    const baseProjectId = key.split(":")[0]!;
     const req = activeRequests.get(baseProjectId);
     return {
       sessionKey: key,

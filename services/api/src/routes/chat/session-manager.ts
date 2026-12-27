@@ -8,8 +8,21 @@ import { createAllTools, type ByokProviderConfig } from "../../ai/providers/copi
 import type { TraceCollector } from "../../ai/trace-collector.js";
 import { createPermissionHandler } from "../../ai/docore-bridge.js";
 import { createHash } from "node:crypto";
-import { projectSessions, projectSessionModes, projectSessionProviders } from "./session-state.js";
+import { projectSessions, projectSessionModes, projectSessionProviders, projectSessionConfigurations } from "./session-state.js";
 import { modeToolQueries } from "@orbin/db";
+
+export function checkAndEvictOnConfigurationChange(
+  sessionKey: string, fingerprint: string, trace: TraceCollector | null,
+): boolean {
+  const previous = projectSessionConfigurations.get(sessionKey);
+  projectSessionConfigurations.set(sessionKey, fingerprint);
+  if (previous === fingerprint || (!previous && !projectSessions.has(sessionKey))) return false;
+  const session = projectSessions.get(sessionKey);
+  projectSessions.delete(sessionKey);
+  projectSessionModes.delete(sessionKey);
+  if (session) trace?.onSessionEvict(session, "configuration_change");
+  return true;
+}
 
 /**
  * Stable 12-char fingerprint of (base_url, model, api_key) suitable for
@@ -77,7 +90,7 @@ export async function checkAndEvictOnProviderChange(
     await sql`
       UPDATE ai_sessions
       SET copilot_session_id = NULL, updated_at = now()
-      WHERE project_id = ${projectId} AND copilot_session_id IS NOT NULL
+      WHERE project_id = ${projectId} AND copilot_session_id = ${evictedSid ?? ""}
     `;
   } catch (e) {
     console.warn(`[Chat] Failed to clear stale copilot_session_id on provider change:`, e instanceof Error ? e.message : e);
@@ -186,11 +199,11 @@ export async function resolveSession(
     let resumeCopilotSessionId: string | undefined;
     try {
       const [dbRow] = await sql`
-        SELECT id, copilot_session_id FROM ai_sessions
-        WHERE project_id = ${projectId} AND copilot_session_id IS NOT NULL
+        SELECT id, copilot_session_id, mode FROM ai_sessions
+        WHERE project_id = ${projectId} AND user_id = ${userId} AND copilot_session_id IS NOT NULL
         ORDER BY updated_at DESC LIMIT 1
       `;
-      if (dbRow?.copilot_session_id) {
+      if (dbRow?.copilot_session_id && dbRow.mode === mode) {
         resumeCopilotSessionId = dbRow.copilot_session_id;
         sessionId = await manager.withAutoRetry(projectId, resolvedGithubToken, async (eng) => {
           return eng.resumeSession(dbRow.copilot_session_id, {
@@ -202,6 +215,7 @@ export async function resolveSession(
             tools: sessionTools,
             toolProgress,
             workingDirectory: projectPath,
+            systemPrompt,
             onPermissionRequest: createPermissionHandler(userId, projectPath),
             skillDirectories,
           });
@@ -255,12 +269,12 @@ export async function persistSessionToDb(
   try {
     const [dbSession] = await sql`
       SELECT id FROM ai_sessions
-      WHERE project_id = ${projectId}
+      WHERE project_id = ${projectId} AND user_id = ${userId}
       ORDER BY created_at DESC LIMIT 1
     `;
     if (dbSession) {
       if (sessionId) {
-        await sql`UPDATE ai_sessions SET copilot_session_id = ${sessionId}, updated_at = now()
+        await sql`UPDATE ai_sessions SET copilot_session_id = ${sessionId}, mode = ${mode}, updated_at = now()
             WHERE id = ${dbSession.id}`;
       }
       return dbSession.id;

@@ -70,9 +70,14 @@ config — it builds and serves on its own. You are NOT here to "set it up",
 
 ✅ Do:
   • Read files before assuming anything; treat the repo as the source of truth.
-  • Change a file ONLY if the live preview shows a CONCRETE error, and then make the
-    SMALLEST edit that fixes that specific error — nothing more.
-  • If the preview already renders, reply that the project is ready and make NO file changes.
+  • For a requested feature, implement the requested changes in the existing
+    components, routes, navigation and configuration as needed. Preserve working
+    infrastructure and follow the framework's native conventions.
+  • For an import-only setup request, verify the preview and avoid unnecessary
+    changes. For a concrete error, make the smallest correction that fixes it.
+  • When adding a page and navigation, verify the route and link in desktop and
+    mobile navigation, then inspect the rendered preview and open the link.
+    Use verify_preview_navigation when available. Report unverified behavior honestly.
 ═══════════════════════════════════════════════════════════════`;
 
 /** True if the project was imported/connected from a GitHub repo (generic
@@ -231,6 +236,10 @@ Mandatory behavior:
 ═══════════════════════════════════════════════════════════════
 
 ${frameworkPrompt}${previewUrl ? `\nLive preview: ${previewUrl}` : ""}${projectContext}
+
+When a request adds a page and navigation, start the preview and call
+verify_preview_navigation for the requested route when available. Repair and
+recheck failed desktop or mobile navigation. Report any checks you could not run.
 
 ═══════════════════════════════════════════════════════════════
   📊  PRESENTATIONS / SLIDE DECKS — STRICT POLICY  📊

@@ -7,6 +7,7 @@
  */
 
 import path from "node:path";
+import { ToolFailureGuard } from "./tool-failure-guard.js";
 import { DoCorePool, DoCoreEngine } from "docore";
 import type {
   SessionEvent,
@@ -194,6 +195,7 @@ export class CopilotEngine {
   private abortedSessions = new Set<string>();
   private sessionWakeups = new Map<string, () => void>();
   private sessionModes = new Map<string, string>();
+  private toolFailureGuards = new Map<string, ToolFailureGuard>();
 
   constructor(config: CopilotEngineConfig = {}) {
     this.config = config;
@@ -227,6 +229,7 @@ export class CopilotEngine {
       }
     }
     this.engines.clear();
+    this.toolFailureGuards.clear();
     this.sessionModes.clear();
     await this.pool.stop();
     this.pool = null;
@@ -245,6 +248,7 @@ export class CopilotEngine {
 
   async createSession(config: CopilotSessionConfig): Promise<string> {
     this.ensurePool();
+    const failureGuard = new ToolFailureGuard();
     if (config.provider) {
       console.log(`[CopilotEngine] BYOK provider: type=${config.provider.type}, model=${config.model ?? this.config.model}`);
     }
@@ -285,6 +289,8 @@ export class CopilotEngine {
             // tool-handler-side normalization can't recover.
             const rewritten = maybeRewriteToolArgs(input.toolName, input.toolArgs, config.workingDirectory);
             const effectiveArgs = rewritten ?? input.toolArgs;
+            const repeatedFailure = failureGuard.denial(input.toolName, effectiveArgs);
+            if (repeatedFailure) return { permissionDecision: "deny" as const, permissionDecisionReason: repeatedFailure };
 
             config.toolProgress?.onToolStart?.(input.toolName, effectiveArgs);
             // Block bash tool from writing files via cat/heredoc — force use of create_file/edit_file
@@ -319,6 +325,8 @@ export class CopilotEngine {
           },
           onPostToolUse: async (input: { toolName: string; toolArgs: unknown; toolResult: unknown }) => {
             config.toolProgress?.onToolEnd?.(input.toolName, input.toolArgs, input.toolResult);
+            const context = failureGuard.record(input.toolName, input.toolArgs, input.toolResult);
+            if (context) return { additionalContext: context };
           },
           onSessionEnd: async (input: { reason: string; error?: string }) => {
             config.toolProgress?.onSessionEnd?.(input.reason, input.error);
@@ -337,11 +345,13 @@ export class CopilotEngine {
     const sessionId = engine.sessionId!;
     currentSessionId = sessionId;
     this.engines.set(sessionId, engine);
+    this.toolFailureGuards.set(sessionId, failureGuard);
     return sessionId;
   }
 
   async resumeSession(sessionId: string, config?: Partial<CopilotSessionConfig>): Promise<string> {
     this.ensurePool();
+    const failureGuard = new ToolFailureGuard();
 
     // Mutable ref captured by hook closure — set after resume()
     let currentSessionId: string | undefined = sessionId;
@@ -362,17 +372,16 @@ export class CopilotEngine {
           ? { reasoningEffort: "medium" as const } : {}),
         ...(config?.provider ? { provider: config.provider } : {}),
         ...(config?.tools ? { tools: config.tools } : {}),
-        ...(config?.skillDirectories && config.skillDirectories.length > 0
-          ? { skillDirectories: config.skillDirectories }
-          : {}),
-        ...(config?.toolProgress ? {
-          hooks: {
+        skillDirectories: config?.skillDirectories ?? [],
+        hooks: {
             onPreToolUse: async (input: { toolName: string; toolArgs: unknown }) => {
               // See createSession() above for the rationale.
               const rewritten = maybeRewriteToolArgs(input.toolName, input.toolArgs, config?.workingDirectory);
               const effectiveArgs = rewritten ?? input.toolArgs;
+              const repeatedFailure = failureGuard.denial(input.toolName, effectiveArgs);
+              if (repeatedFailure) return { permissionDecision: "deny" as const, permissionDecisionReason: repeatedFailure };
 
-              config.toolProgress?.onToolStart?.(input.toolName, effectiveArgs);
+              config?.toolProgress?.onToolStart?.(input.toolName, effectiveArgs);
               // Block bash tool from writing files via cat/heredoc
               if (input.toolName === "bash") {
                 const args = effectiveArgs as { command?: string } | undefined;
@@ -402,11 +411,14 @@ export class CopilotEngine {
               }
               if (rewritten) return { modifiedArgs: rewritten };
             },
-            onPostToolUse: async (input: { toolName: string; toolArgs: unknown; toolResult: unknown }) => { config.toolProgress?.onToolEnd?.(input.toolName, input.toolArgs, input.toolResult); },
-            onSessionEnd: async (input: { reason: string; error?: string }) => { config.toolProgress?.onSessionEnd?.(input.reason, input.error); },
-            onErrorOccurred: async (input: { error: string; errorContext: string }) => { config.toolProgress?.onError?.(input.error, input.errorContext); },
+            onPostToolUse: async (input: { toolName: string; toolArgs: unknown; toolResult: unknown }) => {
+              config?.toolProgress?.onToolEnd?.(input.toolName, input.toolArgs, input.toolResult);
+              const context = failureGuard.record(input.toolName, input.toolArgs, input.toolResult);
+              if (context) return { additionalContext: context };
+            },
+            onSessionEnd: async (input: { reason: string; error?: string }) => { config?.toolProgress?.onSessionEnd?.(input.reason, input.error); },
+            onErrorOccurred: async (input: { error: string; errorContext: string }) => { config?.toolProgress?.onError?.(input.error, input.errorContext); },
           },
-        } : {}),
       },
     });
     await engine.resume(sessionId, {
@@ -420,9 +432,8 @@ export class CopilotEngine {
       ...(config?.model === "gpt-6-luna" && config.provider?.wireApi === "responses"
         ? { reasoningEffort: "medium" as const } : {}),
       ...(config?.tools ? { tools: config.tools } : {}),
-      ...(config?.skillDirectories && config.skillDirectories.length > 0
-        ? { skillDirectories: config.skillDirectories }
-        : {}),
+      ...(config?.systemPrompt ? { systemMessage: { mode: "replace" as const, content: config.systemPrompt } } : {}),
+      skillDirectories: config?.skillDirectories ?? [],
     });
     if (config?.onEvent && engine.copilotSession) {
       (engine.copilotSession as any).on(config.onEvent);
@@ -430,6 +441,7 @@ export class CopilotEngine {
     const newSessionId = engine.sessionId!;
     currentSessionId = newSessionId;
     this.engines.set(newSessionId, engine);
+    this.toolFailureGuards.set(newSessionId, failureGuard);
     return newSessionId;
   }
 
@@ -464,6 +476,7 @@ export class CopilotEngine {
     const engine = this.engines.get(sessionId);
     const session = engine?.copilotSession;
     if (!engine || !session) return Promise.reject(new Error(`Session ${sessionId} not found`));
+    this.toolFailureGuards.get(sessionId)?.reset();
 
     const INITIAL_TIMEOUT_MS = 120_000;
     // The model may silently generate large tool-call arguments (e.g. a
@@ -617,12 +630,13 @@ export class CopilotEngine {
     if (!engine) return;
     await engine.disconnectSession();
     this.engines.delete(sessionId);
+    this.toolFailureGuards.delete(sessionId);
     this.sessionModes.delete(sessionId);
   }
 
   async deleteSession(sessionId: string): Promise<void> {
     const engine = this.engines.get(sessionId);
-    if (engine) { await engine.deleteSession(sessionId); await engine.disconnectSession(); this.engines.delete(sessionId); this.sessionModes.delete(sessionId); }
+    if (engine) { await engine.deleteSession(sessionId); await engine.disconnectSession(); this.engines.delete(sessionId); this.sessionModes.delete(sessionId); this.toolFailureGuards.delete(sessionId); }
   }
 
   async getSessionMessages(sessionId: string): Promise<SessionEvent[]> {
