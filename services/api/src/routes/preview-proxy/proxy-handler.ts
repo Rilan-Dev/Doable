@@ -2,6 +2,7 @@ import { makeInjectionStream } from "./injection-stream.js";
 import { getBuiltPreviewStatus, builtPreviewReloadScript, builtPreviewUpstreamPath } from "../../projects/built-preview.js";
 import { makePreviewPathRewriteStream } from "./preview-path-stream.js";
 import { getPreviewAssetBridge } from "./preview-asset-bridge.js";
+import { getPreviewNavigationBridge } from "./preview-navigation-bridge.js";
 import { getPreviewFailure } from "../../projects/preview-diagnostics.js";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -804,7 +805,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
       const headStartSnippet =
         (previewAdapter.id === "tanstack-start" ? getTanstackPreviewLocationSnippet(projectId) : "") +
         (getBuiltPreviewStatus(projectId) || ["vite-js", "static-html"].includes(previewAdapter.id) ? "" : getReactRefreshPreambleSnippet(projectId)) +
-        getStorageNamespaceSnippet(projectId) + getPreviewAssetBridge(projectId);
+        getStorageNamespaceSnippet(projectId) + getPreviewAssetBridge(projectId) + getPreviewNavigationBridge(projectId);
       const headSnippet =
         `<meta name="orbin-project-id" content="${projectId}">` +
         `<script>${getTrackingScript(publicApiUrl)}</script>` +

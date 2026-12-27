@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makePreviewPathRewriteStream } from "../preview-path-stream.js";
 import { getPreviewAssetBridge } from "../preview-asset-bridge.js";
+import { getPreviewNavigationBridge } from "../preview-navigation-bridge.js";
 import { runInNewContext } from "node:vm";
 
 async function rewrite(html: string, chunkSize: number) {
@@ -65,4 +66,39 @@ test("normalizes dynamically added image and style URLs idempotently", () => {
   callback([{ type: "attributes", target: element }]);
   assert.equal(attrs.src, "/preview/test/logo.png");
   assert.equal(attrs.style, "background:url('/preview/test/hero.png')");
+});
+
+test("keeps client-rendered links and history navigation inside the preview", () => {
+  let callback: (records: unknown[]) => void = () => {};
+  const attrs: Record<string, string> = { href: "/help?from=nav#details" };
+  const link = {
+    nodeType: 1,
+    matches: (selector: string) => selector === "a[href],area[href]",
+    getAttribute: (name: string) => attrs[name] ?? null,
+    hasAttribute: (name: string) => name in attrs,
+    setAttribute: (name: string, value: string) => { attrs[name] = value; },
+    querySelectorAll: () => [],
+  };
+  const calls: string[] = [];
+  const history = {
+    pushState: (_state: unknown, _title: string, url: string) => { calls.push(url); },
+    replaceState: (_state: unknown, _title: string, url: string) => { calls.push(url); },
+  };
+  const script = getPreviewNavigationBridge("test").replace(/^<script[^>]*>|<\/script>$/g, "");
+  runInNewContext(script, {
+    window: { history, location: { origin: "https://example.test" } },
+    document: { documentElement: {}, addEventListener() {} },
+    MutationObserver: class {
+      constructor(cb: typeof callback) { callback = cb; }
+      observe() {}
+    },
+  });
+  callback([{ type: "childList", addedNodes: [link] }]);
+  assert.equal(attrs.href, "/preview/test/help?from=nav#details");
+  callback([{ type: "attributes", target: link }]);
+  assert.equal(attrs.href, "/preview/test/help?from=nav#details");
+  history.pushState(null, "", "/help?from=router#details");
+  history.replaceState(null, "", "/preview/test/settings");
+  history.pushState(null, "", "//example.org/outside");
+  assert.deepEqual(calls, ["/preview/test/help?from=router#details", "/preview/test/settings", "//example.org/outside"]);
 });
