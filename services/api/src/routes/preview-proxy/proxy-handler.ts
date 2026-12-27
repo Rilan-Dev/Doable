@@ -1,6 +1,6 @@
 import { makeInjectionStream } from "./injection-stream.js";
 import { getBuiltPreviewStatus, builtPreviewReloadScript, builtPreviewUpstreamPath } from "../../projects/built-preview.js";
-import { rewritePreviewPaths } from "./asset-paths.js";
+import { makePreviewPathRewriteStream } from "./preview-path-stream.js";
 import { getPreviewFailure } from "../../projects/preview-diagnostics.js";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -842,7 +842,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
             { regex: /<body[^>]*>/i, insertBefore: true },
           ],
           snippet: headBundle,
-          rewriteBefore: html => rewritePreviewPaths(deAsyncTanstackClientEntry(html), projectId),
+          rewriteBefore: deAsyncTanstackClientEntry,
         },
         // 3. Rewrite body URLs and normalize the TanStack entry. The visual
         //    bridge is registered in the head and waits for DOMContentLoaded.
@@ -859,12 +859,12 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
           patterns: [{ regex: /<\/body>/i, insertBefore: true }],
           // Never insert markup at a buffer overflow inside a streamed script.
           snippet: "",
-          rewriteBefore: html => rewritePreviewPaths(deAsyncTanstackClientEntry(html), projectId),
+          rewriteBefore: deAsyncTanstackClientEntry,
         },
       ]);
 
       responseHeaders.set("content-type", "text/html; charset=utf-8");
-      return new Response(resp.body.pipeThrough(injectionStream), {
+      return new Response(resp.body.pipeThrough(injectionStream).pipeThrough(makePreviewPathRewriteStream(projectId)), {
         status: resp.status,
         headers: responseHeaders,
       });
