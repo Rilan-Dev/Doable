@@ -1,6 +1,8 @@
-import { mkdir, cp, rm, readdir } from "node:fs/promises";
+import { mkdir, cp, rm, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { promoteDirectory } from "../release-snapshot.js";
 import type { DeployAdapter, DeployInput, DeployResult } from "../adapter.js";
 import {
   SITES_DIR,
@@ -71,21 +73,15 @@ export class OrbinPathAdapter implements DeployAdapter {
     // half-baked ENOENT path string to the user (BUG-2026-05-14-publish-001).
     await assertSitesDirWritable(SITES_DIR);
 
+    const staged = path.join(SITES_DIR, `.orbin-stage-${randomUUID()}`);
     try {
-      // Replace any prior deployment for this dirKey atomically-ish: remove
-      // then recreate. (dirKey is environment-specific via the `p-` prefix.)
-      if (existsSync(targetDir)) {
-        await rm(targetDir, { recursive: true, force: true });
+      await mkdir(staged, { recursive: true });
+      await cp(buildOutputDir, staged, { recursive: true });
+      if (!(await stat(path.join(staged, "index.html")).catch(() => null))?.isFile()) {
+        throw new Error("Static release has no index.html");
       }
-      await mkdir(targetDir, { recursive: true });
-      await cp(buildOutputDir, targetDir, { recursive: true });
-
-      const copiedFiles = await readdir(targetDir);
-      if (copiedFiles.length === 0) {
-        throw new Error("Copy completed but target directory is empty");
-      }
-
-      const files = await collectFileInfo(targetDir, targetDir);
+      const files = await collectFileInfo(staged, staged);
+      await promoteDirectory(staged, targetDir);
       const totalSize = files.reduce((sum, f) => sum + f.size, 0);
 
       console.log(
@@ -113,7 +109,7 @@ export class OrbinPathAdapter implements DeployAdapter {
       throw new Error(
         `Failed to deploy to ${targetDir}: ${err instanceof Error ? err.message : String(err)}`,
       );
-    }
+    } finally { await rm(staged, { recursive: true, force: true }).catch(() => {}); }
   }
 
   async teardown(projectId: string, environment: string): Promise<void> {

@@ -38,7 +38,8 @@ import { detectTanStackStart } from "../projects/detect-tanstack-start.js";
 import { ensurePublishKey, injectDataToken } from "./auto-api-key.js";
 import { ensurePublishIngress } from "./cloudflare-publish-ingress.js";
 import { linkOrbinSdk } from "../projects/link-sdk.js";
-import { archiveStaticRelease } from "./release-snapshot.js";
+import { archiveProcessRelease, archiveStaticRelease } from "./release-snapshot.js";
+import { beginManagedProcessPublish } from "./process-release.js";
 
 const deployments = deploymentQueries(sql);
 const projects = projectQueries(sql);
@@ -224,6 +225,8 @@ export async function runPipeline(
     };
   }
 
+  let processPublish: Awaited<ReturnType<typeof beginManagedProcessPublish>> | undefined;
+  let previousProcess: { slug: string; hostname: string; addr: string } | undefined;
   try {
     // ── 2b. Ensure publish key + capture data token BEFORE build ─────
     // The @orbin/data SDK in the built app authenticates to /__orbin/data/*
@@ -328,7 +331,7 @@ export async function runPipeline(
       };
     }
 
-    if (adapterName === "doable-cloud" && !isProcessKindForTopology) {
+    if ((adapterName === "doable-cloud" || adapterName === "doable-path") && !isProcessKindForTopology) {
       const entry = await stat(path.join(buildResult.outputDir, "index.html")).catch(() => null);
       if (!entry?.isFile()) throw new Error("The static build did not produce index.html. The previous release was kept.");
     }
@@ -348,6 +351,27 @@ export async function runPipeline(
     onBuildLog?.("Deploying...\n");
 
     const deployStart = Date.now();
+    if (isProcessKindForTopology && adapterName === "doable-cloud") {
+      const otherEnvironment = environment === "production" ? "preview" : "production";
+      if (await deployments.getLatestLive(projectId, otherEnvironment)) {
+        throw new Error("This project already has a process release in the other environment. Unpublish it before changing environments.");
+      }
+      const [runtime] = await sql<{ runtime_kind: string; listen_kind: string | null; listen_addr: string | null; systemd_unit: string | null }[]>`
+        SELECT runtime_kind, listen_kind, listen_addr, systemd_unit FROM project_runtime WHERE project_id = ${projectId}
+      `;
+      if (runtime?.runtime_kind === "process") {
+        const address = /^127\.0\.0\.1:(\d+)$/.exec(runtime.listen_addr ?? "");
+        const unit = /^orbin-proc:([^:]+):\d+$/.exec(runtime.systemd_unit ?? "");
+        if (runtime.listen_kind !== "tcp-port" || !address || !unit) {
+          throw new Error("This running release uses a runtime that cannot be safely replaced automatically.");
+        }
+        processPublish = await beginManagedProcessPublish({
+          projectDir, host: "127.0.0.1", port: Number(address[1]),
+          env: { ORBIN_PROJECT_ID: projectId, ORBIN_PROJECT_SLUG: subdomain },
+        });
+        previousProcess = { slug: unit[1]!, hostname: new URL(publishLoc.url).hostname, addr: runtime.listen_addr! };
+      }
+    }
     const deployResult = await adapter.deploy({
       projectId,
       projectSlug: project.slug,
@@ -442,17 +466,19 @@ export async function runPipeline(
       await writeFile(path.join(servedDir, ".orbin-process"), "process\n", "utf8");
     }
 
-    // Preserve the exact published static output, including its client token.
-    // Process releases require a separate runtime artifact strategy.
-    if (adapterName === "doable-cloud" && !isProcessKindForTopology && servedDir) {
+    // Preserve the exact published output, including its client token.
+    if ((adapterName === "doable-cloud" || adapterName === "doable-path") && servedDir) {
       const sitesDir = (deployResult.metadata as { sitesDir?: string } | undefined)?.sitesDir;
       if (sitesDir) {
         try {
-          await archiveStaticRelease(sitesDir, servedDir, {
-            projectId, deploymentId: deployment.id, environment,
-          });
+          const identity = { projectId, deploymentId: deployment.id, environment };
+          if (isProcessKindForTopology) {
+            await archiveProcessRelease(sitesDir, path.join(projectDir, "dist-server"), identity);
+          } else {
+            await archiveStaticRelease(sitesDir, servedDir, identity);
+          }
         } catch (err) {
-          console.warn("[pipeline] Static release snapshot unavailable", {
+          console.warn("[pipeline] Release snapshot unavailable", {
             projectId, deploymentId: deployment.id,
             error: err instanceof Error ? err.message : String(err),
           });
@@ -497,6 +523,8 @@ export async function runPipeline(
 
     onBuildLog?.(`\nDeployed to ${deployResult.url}\n`);
 
+    await processPublish?.commit();
+
     return {
       deploymentId: deployment.id,
       url: deployResult.url,
@@ -507,6 +535,20 @@ export async function runPipeline(
       durationMs: Date.now() - pipelineStart,
     };
   } catch (err) {
+    if (processPublish) {
+      try {
+        const pid = await processPublish.rollback();
+        if (previousProcess) {
+          await sql`UPDATE project_runtime SET systemd_unit = ${`orbin-proc:${previousProcess.slug}:${pid}`},
+            state = 'running', last_started_at = now(), updated_at = now() WHERE project_id = ${projectId}`;
+          if (await caddyAdminAvailable()) await addProcessRoute({
+            slug: subdomain, hostname: previousProcess.hostname, upstream: { kind: "tcp-port", addr: previousProcess.addr },
+          });
+        }
+      } catch (recoveryError) {
+        console.error("[pipeline] Previous process release could not be restored", projectId, recoveryError);
+      }
+    }
     // SITES_DIR misconfig: don't leak the raw path; bubble a stable
     // error code the route layer maps to 503 + a friendly message.
     // BUG-2026-05-14-publish-001.

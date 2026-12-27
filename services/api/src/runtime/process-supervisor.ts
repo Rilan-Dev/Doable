@@ -37,6 +37,7 @@
 import { spawn } from "node:child_process";
 import {
   existsSync,
+  closeSync,
   openSync,
   readFileSync,
   writeFileSync,
@@ -124,14 +125,14 @@ export function stopProcessApp(projectDir: string): void {
   const distServerDir = distServerDirFor(projectDir);
   const st = readRuntimeState(distServerDir);
   if (st?.pid && st.pid > 0) {
-    // detached child is a process-group leader → negative pid kills the group.
-    try {
-      process.kill(-st.pid, "SIGTERM");
-    } catch {
+    if (process.platform === "win32") {
+      try { process.kill(st.pid, "SIGTERM"); } catch { /* already gone */ }
+    } else {
+      // Detached children are process-group leaders.
       try {
-        process.kill(st.pid, "SIGTERM");
+        process.kill(-st.pid, "SIGTERM");
       } catch {
-        /* already gone */
+        try { process.kill(st.pid, "SIGTERM"); } catch { /* already gone */ }
       }
     }
   }
@@ -187,12 +188,15 @@ export async function startProcessApp(input: StartProcessAppInput): Promise<numb
     HOSTNAME: input.host,
   });
 
-  const child = spawn(process.execPath, [entryPath], {
-    cwd: distServerDir,
-    env,
-    stdio: ["ignore", logFd, logFd],
-    detached: true,
-  });
+  let child: ReturnType<typeof spawn>;
+  try {
+    child = spawn(process.execPath, [entryPath], {
+      cwd: distServerDir,
+      env,
+      stdio: ["ignore", logFd, logFd],
+      detached: true,
+    });
+  } finally { closeSync(logFd); }
   child.unref();
 
   const pid = child.pid ?? -1;

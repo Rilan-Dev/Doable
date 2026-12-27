@@ -151,6 +151,9 @@ services:
       # https://<host>/sites/<slug>/ under the PATH topology — the OOB default
       # when no Cloudflare tunnel / wildcard DNS is present.
       SITES_DIR: /data/sites
+      # Release archives contain server bundles and must stay outside the
+      # sites volume served by Caddy. This path uses the persistent API volume.
+      ORBIN_RELEASE_ARCHIVE_DIR: /app/services/api/projects/.orbin-release-archives
       # Public origin for path-topology publish URLs. Defaults to the app URL.
       PUBLISH_BASE_URL: ${PUBLISH_BASE_URL:-${NEXT_PUBLIC_APP_URL:-http://localhost:3000}}
       # Leave empty to auto-detect topology (subdomain when a tunnel/wildcard

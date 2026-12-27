@@ -96,7 +96,7 @@ export const SITES_DIR =
  * runtimes (Next.js standalone) can stage `dist-server/` next to the
  * project source.
  */
-const PROJECTS_ROOT = process.env.PROJECTS_ROOT ?? "/data/projects";
+const PROJECTS_ROOT = path.resolve(process.env.ORBIN_PROJECTS_DIR ?? process.env.PROJECTS_ROOT ?? path.join(process.cwd(), "projects"));
 
 const DOMAIN = process.env.ORBIN_DOMAIN ?? "orbin.example";
 

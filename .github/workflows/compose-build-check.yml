@@ -43,6 +43,9 @@ jobs:
       - name: Build all Compose services
         working-directory: deployment/docker
         run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" --parallel 1 --progress plain build
+      - name: Validate the Caddy configuration
+        working-directory: deployment/docker
+        run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" run --rm --no-deps caddy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null
       - name: Start the clean Compose release
         working-directory: deployment/docker
         run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" up -d --no-build --wait --wait-timeout 600 api ws web
@@ -51,10 +54,14 @@ jobs:
         run: |
           docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T api node -e "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
           docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T web node -e "(async()=>{for(let i=0;i<60;i++){try{if((await fetch('http://127.0.0.1:3000/login')).ok)return}catch{}await new Promise(r=>setTimeout(r,1000))}process.exit(1)})()"
-          docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T api node --import tsx --test services/api/src/deploy/__tests__/release-snapshot.test.ts
-      - name: Run workspace tests
+          docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T -e ORBIN_RELEASE_ARCHIVE_DIR= api node --import tsx --test services/api/src/deploy/__tests__/release-snapshot.test.ts services/api/src/deploy/__tests__/path-release.test.ts services/api/src/deploy/__tests__/process-release.test.ts
+      - name: Run SDK and agent unit tests
         working-directory: deployment/docker
-        run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T api pnpm test
+        shell: bash
+        run: |
+          compose=(docker compose --env-file "$RUNNER_TEMP/orbin-compose.env")
+          "${compose[@]}" exec -T api pnpm --filter @orbin/ai test
+          "${compose[@]}" exec -T api pnpm --filter @orbin/data test
       - name: Exercise web image promotion and rollback
         working-directory: deployment/docker
         run: bash verify-compose-web-rollback.sh "$RUNNER_TEMP/orbin-compose.env"

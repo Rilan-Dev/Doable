@@ -147,6 +147,13 @@
         @published_noslash path_regexp ^/sites/[^/]+$
         redir @published_noslash {http.request.uri.path}/ 308
 
+        # Older installations may have kept private release archives beside
+        # public sites. Never serve platform staging or archive directories.
+        @privatePublished path_regexp privatePublished (?i)^/sites/([^/]+/)*\.orbin-
+        handle @privatePublished {
+                respond 404
+        }
+
         # Serve <slug>/<asset> from /srv/sites, falling back to the per-site
         # index.html so client-side routes (deep links) resolve. The named
         # capture is evaluated because the matcher gates the handle block.

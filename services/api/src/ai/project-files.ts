@@ -13,7 +13,7 @@ import { supabaseDataMisuseViolation, supabaseNotConnectedViolation, supabaseMis
 
 // ─── Configuration ────────────────────────────────────────
 
-const PROJECTS_ROOT = resolve(process.env.ORBIN_PROJECTS_DIR ?? join(process.cwd(), "projects"));
+const PROJECTS_ROOT = resolve(process.env.ORBIN_PROJECTS_DIR ?? process.env.PROJECTS_ROOT ?? join(process.cwd(), "projects"));
 
 const FORBIDDEN_PATHS = [
   "..",
