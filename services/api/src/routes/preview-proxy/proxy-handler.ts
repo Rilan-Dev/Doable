@@ -1,3 +1,4 @@
+import { makeInjectionStream } from "./injection-stream.js";
 import { getBuiltPreviewStatus, builtPreviewReloadScript, builtPreviewUpstreamPath } from "../../projects/built-preview.js";
 import { rewritePreviewPaths } from "./asset-paths.js";
 import { getPreviewFailure } from "../../projects/preview-diagnostics.js";
@@ -67,112 +68,6 @@ const HOP_BY_HOP_REQUEST_HEADERS = new Set([
 // Cached for the process lifetime; stale entries clear when a project's
 // framework_id changes (rare; documented in PRD 02 §6.5 convert-framework).
 const adapterCache = new Map<string, FrameworkAdapter>();
-
-/**
- * One injection task: looks for a marker in the streamed body and inserts
- * `snippet` either before or after the matched marker. `patterns` is a
- * priority-ordered list of alternatives — the first matching pattern wins
- * (so callers can express fallbacks like "before </head> OR before <body>").
- */
-type InjectionTask = {
-  patterns: { regex: RegExp; insertBefore: boolean }[];
-  snippet: string;
-  /**
-   * Optional in-place rewrite applied to the text emitted BEFORE this task's
-   * marker (and to the buffered text on the overflow/EOF fallback). Lets a task
-   * transform the region it consumes — e.g. de-async the TanStack client-entry
-   * <script> that lives in <head> — without buffering the whole document. Must
-   * be a pure, length-tolerant string transform; other tasks are unaffected.
-   */
-  rewriteBefore?: (text: string) => string;
-};
-
-/**
- * Build a TransformStream that performs in-stream HTML injection without
- * buffering the entire response body. For each task in order:
- *
- *   - Buffer chunks until ANY of the task's patterns matches, OR the
- *     buffer exceeds 64KiB, OR the upstream stream ends.
- *   - On match: emit (text-before-marker) + snippet, leave the rest in
- *     the buffer, advance to the next task (the next task may match
- *     against the same remaining buffer immediately).
- *   - On overflow / EOF without match: best-effort fallback — emit the
- *     buffered text followed by the snippet (so the snippet is never
- *     silently dropped) and advance.
- *
- * Once all tasks complete, subsequent chunks pass through as raw bytes,
- * preserving streaming SSR semantics.
- */
-function makeInjectionStream(
-  tasks: InjectionTask[],
-): TransformStream<Uint8Array, Uint8Array> {
-  let taskIdx = 0;
-  let buffered = "";
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  const MAX_BUFFER = 64 * 1024;
-
-  function tryInject(
-    controller: TransformStreamDefaultController<Uint8Array>,
-    atEof: boolean,
-  ): void {
-    while (taskIdx < tasks.length) {
-      const task = tasks[taskIdx];
-      if (!task) break;
-      let matched: { idx: number; len: number; insertBefore: boolean } | null = null;
-      for (const { regex, insertBefore } of task.patterns) {
-        const m = buffered.match(regex);
-        if (m && typeof m.index === "number") {
-          matched = { idx: m.index, len: m[0].length, insertBefore };
-          break;
-        }
-      }
-      if (matched) {
-        const insertAt = matched.insertBefore ? matched.idx : matched.idx + matched.len;
-        const before = buffered.slice(0, insertAt);
-        const after = buffered.slice(insertAt);
-        const rewritten = task.rewriteBefore ? task.rewriteBefore(before) : before;
-        controller.enqueue(encoder.encode(rewritten + task.snippet));
-        buffered = after;
-        taskIdx++;
-        continue;
-      }
-      if (atEof || buffered.length >= MAX_BUFFER) {
-        // No marker found — append snippet at the end of what we have so
-        // far so it ships rather than being dropped silently.
-        const rewritten = task.rewriteBefore ? task.rewriteBefore(buffered) : buffered;
-        controller.enqueue(encoder.encode(rewritten + task.snippet));
-        buffered = "";
-        taskIdx++;
-        continue;
-      }
-      return;
-    }
-  }
-
-  return new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      if (taskIdx >= tasks.length) {
-        controller.enqueue(chunk);
-        return;
-      }
-      buffered += decoder.decode(chunk, { stream: true });
-      tryInject(controller, false);
-      if (taskIdx >= tasks.length && buffered.length > 0) {
-        controller.enqueue(encoder.encode(buffered));
-        buffered = "";
-      }
-    },
-    flush(controller) {
-      buffered += decoder.decode();
-      tryInject(controller, true);
-      if (buffered.length > 0) {
-        controller.enqueue(encoder.encode(buffered));
-        buffered = "";
-      }
-    },
-  });
-}
 
 async function getAdapterForProject(projectId: string): Promise<FrameworkAdapter> {
   const cached = adapterCache.get(projectId);
@@ -913,12 +808,17 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
         `<meta name="orbin-project-id" content="${projectId}">` +
         `<script>${getTrackingScript(publicApiUrl)}</script>` +
         (getBuiltPreviewStatus(projectId) ? builtPreviewReloadScript(projectId, getBuiltPreviewStatus(projectId)!.version) : "");
-      const bodySnippet = `<script>${VISUAL_EDIT_BRIDGE_INLINE}</script>`;
+      // The bridge needs document.body. Defer it until parsing finishes.
+      const visualBridge = `<script>
+        document.addEventListener("DOMContentLoaded", function() {
+          ${VISUAL_EDIT_BRIDGE_INLINE}
+        }, { once: true });
+      </script>`;
 
       // Connector-bridge SPA helper goes BEFORE error capture so the helper
       // is available when user code first runs. Token arrives via
       // postMessage from the editor host (PRD 10).
-      const headBundle = `${CONNECTOR_BRIDGE_SNIPPET}${ERROR_CAPTURE_SNIPPET}${headSnippet}`;
+      const headBundle = `${CONNECTOR_BRIDGE_SNIPPET}${ERROR_CAPTURE_SNIPPET}${headSnippet}${visualBridge}`;
 
       const injectionStream = makeInjectionStream([
         // 1. Storage namespacing — at the START of <head> (right after the
@@ -944,8 +844,8 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
           snippet: headBundle,
           rewriteBefore: html => rewritePreviewPaths(deAsyncTanstackClientEntry(html), projectId),
         },
-        // 3. Visual-edit bridge — at the END of <body> (before </body>) so
-        //    the DOM has rendered before the bridge wires up.
+        // 3. Rewrite body URLs and normalize the TanStack entry. The visual
+        //    bridge is registered in the head and waits for DOMContentLoaded.
         //    `rewriteBefore` de-asyncs the TanStack Start dev client-entry
         //    <script type="module" async …/virtual:tanstack-start-*-entry>.
         //    TanStack Start streams it near the END of <body> (right after the
@@ -957,7 +857,8 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
         //    No-op for every other project shape — the tag isn't present.
         {
           patterns: [{ regex: /<\/body>/i, insertBefore: true }],
-          snippet: bodySnippet,
+          // Never insert markup at a buffer overflow inside a streamed script.
+          snippet: "",
           rewriteBefore: html => rewritePreviewPaths(deAsyncTanstackClientEntry(html), projectId),
         },
       ]);
