@@ -137,7 +137,7 @@ test("component library enforces ownership, versions, collections and embed acce
     const reactResponse = await request(`/embed/${reactSlug}`);
     assert.equal(reactResponse.status, 200);
     const document = await reactResponse.text();
-    assert.match(document, /data:text\/javascript;base64,/); assert.ok(!document.includes('"</script>"'));
+    assert.match(document, /document\.createElement\("script"\)/); assert.ok(!document.includes('"</script>"'));
     const badEdit = await request(`/components/${reactComponent.id}`, ownerToken, "PATCH", { source: "import fs from 'node:fs'; export default fs" });
     assert.equal(badEdit.status, 400, await badEdit.clone().text());
     assert.equal((await request(`/embed/${reactSlug}`)).status, 200);

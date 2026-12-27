@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { sql, closeDb } from '/app/services/api/src/db/index.ts';
 import { signAccessToken } from '/app/services/api/src/lib/jwt.ts';
 
@@ -32,7 +33,24 @@ try {
     const rendered = await request(`/embed/${embed.slug}`, 'GET', undefined, required ? { 'X-Embed-Key': embed.apiKey } : {});
     assert.equal(rendered.status, 200);
     assert.match(rendered.headers.get('Content-Security-Policy') ?? '', /sandbox/);
-    assert.match(await rendered.text(), /data:text\/javascript;base64,/);
+    const html = await rendered.text();
+    assert.match(html, /document\.createElement\("script"\)/);
+    if (!required) {
+      const require = createRequire('/app/services/api/package.json');
+      const browser = await require('puppeteer').launch({
+        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/chromium',
+        headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      });
+      try {
+        const page = await browser.newPage();
+        await page.setContent(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'"><iframe sandbox="allow-scripts"></iframe>`);
+        const iframe = await page.$('iframe');
+        await page.evaluate(source => { document.querySelector('iframe').srcdoc = source; }, html);
+        const frame = await iframe.contentFrame();
+        await frame.waitForSelector('#root p', { timeout: 15000 });
+        assert.equal(await frame.$eval('#root p', el => el.textContent), 'Ready');
+      } finally { await browser.close(); }
+    }
   }
   console.log('Public library routing, authentication, and sandboxed embeds passed.');
 } finally {

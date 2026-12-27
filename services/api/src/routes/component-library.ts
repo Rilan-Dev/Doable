@@ -258,7 +258,7 @@ authed.get("/components/:id/versions", async c => {
 authed.get("/components/:id/render", async c => {
   const row = await readable(sql, id(c.req.param("id")), c.get("userId"));
   const bundle = await compile(row.source, row.language);
-  return secureHtml(componentDocument(row.source, row.language, bundle, row.props_json), undefined, undefined, !!bundle);
+  return secureHtml(componentDocument(row.source, row.language, bundle, row.props_json));
 });
 authed.get("/components/:id/export", async c => {
   const row = await readable(sql, id(c.req.param("id")), c.get("userId"));
@@ -375,11 +375,11 @@ function normalizeOrigin(value: string): string {
     return url.origin;
   } catch { throw new LibraryError("Invalid allowed origin", 400); }
 }
-function secureHtml(source: string, origins?: string[], requestOrigin?: string, bundled = false): Response {
+function secureHtml(source: string, origins?: string[], requestOrigin?: string): Response {
   const framing = `; frame-ancestors ${origins === undefined ? "'none'" : origins.length ? origins.join(" ") : "*"}`;
   const headers: Record<string, string> = {
     "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'${bundled ? " data:" : ""}; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'${framing}`,
+    "Content-Security-Policy": `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'${framing}`,
     "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Vary": "Origin",
     "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   };
@@ -479,7 +479,7 @@ componentLibraryRoutes.get("/embed/:slug", async c => {
   }
   if (origins.length && (!origin || !origins.includes(origin))) return c.json({ error: "Origin not allowed" }, 403);
   const document = componentDocument(row.source, row.language as LibraryLanguage, row.bundle_js, row.props_json, row.theme);
-  return secureHtml(document, origins, origin, !!row.bundle_js);
+  return secureHtml(document, origins, origin);
 });
 
 componentLibraryRoutes.route("/", authed);

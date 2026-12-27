@@ -7,7 +7,7 @@ test("compiles React ahead of time and safely serializes props", async () => {
   const bundle = await bundleComponent(source, "tsx");
   assert.ok(bundle && bundle.includes("createRoot"));
   const html = componentDocument(source, "tsx", bundle, { name: "</script><script>alert(1)</script>" });
-  assert.match(html, /data:text\/javascript;base64,/);
+  assert.match(html, /document\.createElement\("script"\)/);
   assert.ok(!html.includes("<script>alert(1)</script>"));
 });
 test("rejects server and external imports", async () => {

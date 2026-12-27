@@ -38,7 +38,10 @@ export function componentDocument(source: string, language: LibraryLanguage, bun
   if (language === "css") return `<!doctype html><html><head><style>${source.replace(/</g, "\\3c ")}</style></head><body></body></html>`;
   if (!bundle) throw new Error("Component bundle is unavailable");
   const json = JSON.stringify(props).replace(/</g, "\\u003c");
-  const script = Buffer.from(bundle).toString("base64");
+  // Insert the compiled script through the DOM. A data: script can be blocked
+  // by the embedding page's inherited CSP, including inside a srcdoc iframe.
+  const script = JSON.stringify(bundle).replace(/</g, "\\u003c")
+    .replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
   const scheme = theme === "dark" || theme === "light" ? theme : "light dark";
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html{color-scheme:${scheme}}</style></head><body><div id="root"></div><script type="application/json" id="orbin-props">${json}</script><script src="data:text/javascript;base64,${script}"></script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html{color-scheme:${scheme}}</style></head><body><div id="root"></div><script type="application/json" id="orbin-props">${json}</script><script>const script = document.createElement("script");script.textContent=${script};document.body.appendChild(script);</script></body></html>`;
 }

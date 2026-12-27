@@ -69,8 +69,9 @@ export function CommunityPanel({ componentId, ownerId, userId, isPublic }: {
       if (response.status === 401) response = await get((await refreshAccessToken())?.accessToken ?? null);
       if (!response.ok) throw new Error("Unable to render this component");
       const html = await response.text();
-      const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`;
-      if (live) setPreview(policy + html);
+      const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`;
+      const head = /<head(?:\s[^>]*)?>/i;
+      if (live) setPreview(head.test(html) ? html.replace(head, match => match + policy) : policy + html);
     };
     void load().catch(e => { if (live) setError(e instanceof Error ? e.message : "Preview failed"); });
     return () => { live = false; };
