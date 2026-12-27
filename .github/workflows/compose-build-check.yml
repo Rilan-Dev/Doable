@@ -4,11 +4,14 @@ on:
   push:
     branches:
       - preview-runtime-fix
+      - orbin-deployment
     paths:
       - "services/api/**"
       - "services/ws/**"
       - "apps/web/**"
       - "packages/**"
+      - "mcp-servers/**"
+      - "pnpm-workspace.yaml"
       - "deployment/docker/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/compose-build-check.yml"
@@ -23,6 +26,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - name: Check Docker workspace manifests
+        run: node --test deployment/docker/workspace-manifests.test.mjs
       - name: Prepare temporary Compose environment
         shell: bash
         run: |

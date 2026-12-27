@@ -34,9 +34,12 @@ COPY packages/db/package.json packages/db/
 COPY packages/shared/package.json packages/shared/
 COPY packages/docore/package.json packages/docore/
 COPY packages/dovault/package.json packages/dovault/
+COPY packages/orbin-ai/package.json packages/orbin-ai/
+COPY packages/orbin-data/package.json packages/orbin-data/
 COPY packages/orbin-sdk/package.json packages/orbin-sdk/
 COPY packages/marketplace-bundle/package.json packages/marketplace-bundle/
 COPY mcp-servers/markdown-builder/package.json mcp-servers/markdown-builder/
+COPY mcp-servers/image-generator/package.json mcp-servers/image-generator/
 COPY mcp-servers/pdf-builder/package.json mcp-servers/pdf-builder/
 COPY mcp-servers/presentation-builder/package.json mcp-servers/presentation-builder/
 COPY mcp-servers/spreadsheet-builder/package.json mcp-servers/spreadsheet-builder/
