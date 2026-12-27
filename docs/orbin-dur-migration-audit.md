@@ -56,3 +56,11 @@ The migration only appends the navigation tool to an existing agent allowlist th
 Additional regression runs passed 74 tests covering stream recovery, preview error capture and retry behavior, TanStack detection and server output, imported prompts and compatibility streams. The TanStack server test now uses the Node test runner. Preview error capture no longer replaces WebSocket or schedules blank-page reloads. Automatic refresh follows completed builds.
 
 The deployed Star City preview rendered in an authenticated browser and its Services link opened the expected content. The API container was healthy and its loaded source hashes matched the deployed Git revision. Production source edits and an authenticated AI tool turn were not exercised against customer projects.
+
+## Component library follow-up
+
+Migration `107_library_community.sql` adds ratings, threaded discussion and likes, spatial feedback, following, notification preferences, and daily authenticated view counts. The library includes public collection browsing and filtering, gallery sorting and facets, administrator featuring, version inspection, source and JSON export, and owner-managed embed settings and key rotation.
+
+React, JSX, TypeScript, and JavaScript embeds are compiled ahead of time with esbuild. User imports are limited to React and React DOM. The browser receives a sandboxed document containing the compiled output. HTML and CSS remain supported. The Dynamic Streaming UI Engine and Babel from DUR are excluded. Arbitrary npm imports in library embeds are intentionally unsupported.
+
+The Compose check runs database-backed library integration tests and compiler isolation tests. The integration test reruns the migration and checks private visibility, cross-user writes, ratings, discussions, design feedback, follows, notification preferences, public collections, embed keys, and compilation failures.

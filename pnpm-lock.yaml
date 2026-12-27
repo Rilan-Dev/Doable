@@ -2042,6 +2042,9 @@ importers:
       dovault:
         specifier: workspace:*
         version: link:../../packages/dovault
+      esbuild:
+        specifier: 0.27.4
+        version: 0.27.4
       hono:
         specifier: ^4.6.14
         version: 4.12.8
@@ -2069,6 +2072,12 @@ importers:
       puppeteer:
         specifier: ^25.0.4
         version: 25.0.4(bufferutil@4.1.0)(typescript@5.9.3)
+      react:
+        specifier: ^19.2.0
+        version: 19.2.6
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.2.6(react@19.2.6)
       stripe:
         specifier: ^20.4.1
         version: 20.4.1(@types/node@22.19.15)

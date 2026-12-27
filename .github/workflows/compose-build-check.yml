@@ -55,6 +55,13 @@ jobs:
       - name: Exercise web image promotion and rollback
         working-directory: deployment/docker
         run: bash verify-compose-web-rollback.sh "$RUNNER_TEMP/orbin-compose.env"
+      - name: Verify component library business workflows
+        working-directory: deployment/docker
+        shell: bash
+        run: |
+          compose=(docker compose --env-file "$RUNNER_TEMP/orbin-compose.env")
+          "${compose[@]}" exec -T postgres psql -U doable -d doable -v ON_ERROR_STOP=1 -c 'CREATE DATABASE orbin_agent_test_library OWNER doable_app'
+          "${compose[@]}" exec -T -e ORBIN_LIBRARY_CI=1 api node --import tsx services/api/src/routes/__tests__/library-ci-check.ts
       - name: Verify Copilot continuation after API recreation
         working-directory: deployment/docker
         shell: bash
