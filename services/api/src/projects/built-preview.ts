@@ -6,6 +6,7 @@ import { nextPreviewFlags } from "./next-preview-workspace.js";
 
 // The supervisor runs inside the same project sandbox as the preview server.
 // It never falls back to a development server when a build fails.
+const PREVIEW_READY = "Orbin build preview ready";
 const SUPERVISOR = String.raw`
 const { spawn } = require("node:child_process");
 const { existsSync, readFileSync } = require("node:fs");
@@ -42,7 +43,7 @@ function tool(name) {
 }
 function waitForPort() {
   const socket = net.connect({ host: cfg.host, port: cfg.port });
-  socket.once("connect", () => { socket.destroy(); console.log("Orbin build preview ready"); });
+  socket.once("connect", () => { socket.destroy(); console.log("${PREVIEW_READY}"); });
   socket.once("error", () => { socket.destroy(); if (!stopping) setTimeout(waitForPort, 200); });
 }
 try {
@@ -103,7 +104,7 @@ export function createBuiltPreviewSpec(
     })],
     cwd,
     env: { ...ctx.env, NODE_ENV: "production", FORCE_COLOR: "0" },
-    readinessSignal: { kind: "log-substring", patterns: ["Doable build preview ready"] },
+    readinessSignal: { kind: "log-substring", patterns: [PREVIEW_READY] },
     healthUrl: `http://${ctx.host}:${ctx.port}${ctx.basePath}`,
   };
 }

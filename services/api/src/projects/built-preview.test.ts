@@ -48,11 +48,13 @@ http.createServer((q,s)=>s.end("built ${name}")).listen(port,"127.0.0.1");`);
       const ctx = { projectId: "test", projectPath: root, basePath: "/preview/test/", host: "127.0.0.1", port,
         env: { FIXTURE_KIND: kind } };
       const spec = createBuiltPreviewSpec(ctx, kind === "next" ? "next" : "vite", root, kind === "tanstack", 10000);
+      assert.equal(spec.readinessSignal.kind, "log-substring");
+      const patterns = spec.readinessSignal.kind === "log-substring" ? spec.readinessSignal.patterns : [];
       child = spawn(spec.command, spec.args, { cwd: root, env: { ...process.env, ...spec.env, PATH: join(root, "bin") + ":" + process.env.PATH }, stdio: "pipe" });
       const output: string[] = [];
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => reject(Error("preview timeout: " + output.join(""))), 15000);
-        child!.stdout!.on("data", b => { output.push(String(b)); if (output.join("").includes("Orbin build preview ready")) { clearTimeout(timer); resolve(); } });
+        child!.stdout!.on("data", b => { output.push(String(b)); if (patterns.some(p => output.join("").includes(p))) { clearTimeout(timer); resolve(); } });
         child!.stderr!.on("data", b => output.push(String(b)));
         child!.once("exit", code => { clearTimeout(timer); reject(Error("early exit " + code + ": " + output.join(""))); });
       });
