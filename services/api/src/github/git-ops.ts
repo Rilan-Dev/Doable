@@ -209,24 +209,17 @@ export async function gitClone(
   const parent = dirname(projectPath);
   const folder = basename(projectPath);
 
-  const args = ["clone", url, folder];
-  if (branch) args.push("--branch", branch);
+  const args = ["clone", ...(branch ? ["--branch", branch] : []), "--", url, folder];
 
   try {
     await execGit(parent, args, { timeout: 120_000 });
-  } finally {
-    // Reset remote URL to strip the token
-    try {
-      await execGit(projectPath, [
-        "remote",
-        "set-url",
-        "origin",
-        cleanUrl(owner, repo),
-      ]);
-    } catch {
-      // Best-effort: directory may not exist if clone failed
-    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Git clone failed";
+    throw new Error(message.split(token).join("[redacted]"));
   }
+
+  // The staged clone must not be promoted with a credential-bearing remote.
+  await execGit(projectPath, ["remote", "set-url", "origin", cleanUrl(owner, repo)]);
 
   // Set local git identity
   await execGit(projectPath, ["config", "user.name", "Orbin"]);

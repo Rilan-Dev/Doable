@@ -8,6 +8,7 @@ import { type AuthEnv } from "../../middleware/auth.js";
 import { authMiddlewareWithRls as authMiddleware } from "../../middleware/rls.js";
 import { getProjectPath } from "../../ai/project-files.js";
 import { requireProjectAccess } from "../projects/helpers.js";
+import { classifyImportError, validImportTarget } from "../../github/import-errors.js";
 
 const db = githubQueries(sql);
 
@@ -212,9 +213,9 @@ githubProjectRoutes.post("/:projectId/github/import", async (c) => {
     branch?: string;
   }>();
 
-  if (!body.repoOwner || !body.repoName) {
+  if (!validImportTarget(body.repoOwner, body.repoName, body.branch)) {
     return c.json(
-      { error: "Missing required fields: repoOwner, repoName" },
+      { error: "A valid GitHub owner, repository and branch are required" },
       400
     );
   }
@@ -334,8 +335,9 @@ githubProjectRoutes.post("/:projectId/github/import", async (c) => {
 
     return c.json({ data: result, supabaseSetupRequired }, 201);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return c.json({ error: "Failed to import from GitHub", message }, 500);
+    const failure = classifyImportError(err);
+    console.warn(`[GitHub import] ${projectId}: ${failure.message}`);
+    return c.json({ error: failure.message }, failure.status);
   }
 });
 

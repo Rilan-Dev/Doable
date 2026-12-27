@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
+import { ApiError } from "@/lib/api-core";
 import {
   apiGitHubUserStatus,
   apiGitHubListRepos,
@@ -47,7 +48,7 @@ function ImportingProgress({ status }: { status: string }) {
     s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 
   return (
-    <div className="flex flex-col items-center justify-center py-12 gap-3">
+    <div role="status" aria-live="polite" className="flex flex-col items-center justify-center py-12 gap-3">
       <Loader2 className="h-8 w-8 animate-spin text-brand-400" />
       <p className="text-sm text-foreground">{status}</p>
       <p className="text-xs text-muted-foreground tabular-nums">{formatTime(elapsed)} elapsed</p>
@@ -74,6 +75,8 @@ export function ImportGitHubProjectDialog({
   const [error, setError] = useState<string | null>(null);
   const [importingStatus, setImportingStatus] = useState("");
   const [switching, setSwitching] = useState(false);
+  const importProjects = useRef(new Map<string, string>());
+  const importInFlight = useRef(false);
 
   // Check GitHub connection status when dialog opens
   useEffect(() => {
@@ -161,6 +164,7 @@ export function ImportGitHubProjectDialog({
   }, [user, githubUsername]);
 
   const handleImport = useCallback(async () => {
+    if (importInFlight.current) return;
     const repo = repos.find((r) => r.fullName === selectedRepo);
     if (!repo) {
       setError("Please select a repository");
@@ -169,23 +173,40 @@ export function ImportGitHubProjectDialog({
 
     setStep("importing");
     setError(null);
+    importInFlight.current = true;
     const [owner, name] = repo.fullName.split("/");
 
     try {
       // Step 1: Create the project
       setImportingStatus("Creating project...");
       const activeWsId = typeof window !== "undefined" ? localStorage.getItem("orbin_active_workspace_id") ?? undefined : undefined;
-      const projectRes = await apiCreateProject({
-        name: repo.name,
-        description: repo.description ?? `Imported from GitHub: ${repo.fullName}`,
-        workspaceId: activeWsId,
-      });
-      const projectId = projectRes.data.id;
+      const importKey = JSON.stringify([activeWsId, repo.fullName, repo.defaultBranch]);
+      let projectId = importProjects.current.get(importKey);
+      if (!projectId) {
+        const projectRes = await apiCreateProject({
+          name: repo.name,
+          description: repo.description ?? `Imported from GitHub: ${repo.fullName}`,
+          workspaceId: activeWsId,
+        });
+        projectId = projectRes.data.id;
+        importProjects.current.set(importKey, projectId);
+      }
 
       // Step 2: Clone the repo — must complete before editor opens
       // (editor scaffold would create blank files and conflict with clone)
       setImportingStatus(`Cloning ${repo.fullName}...`);
-      const importRes = await apiImportGitHubRepo(projectId, owner!, name!, repo.defaultBranch);
+      let importRes: Awaited<ReturnType<typeof apiImportGitHubRepo>> | undefined;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          importRes = await apiImportGitHubRepo(projectId, owner!, name!, repo.defaultBranch);
+          break;
+        } catch (err) {
+          const retryable = err instanceof TypeError || (err instanceof ApiError && [500, 503].includes(err.status));
+          if (!retryable || attempt === 2) throw err;
+          setImportingStatus(`Retrying repository import (${attempt + 2}/3)...`);
+          await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+        }
+      }
 
       // Gap #7: the imported app uses Supabase but no Supabase connection exists
       // yet. Stash a flag the editor reads on load to open the "connect Supabase"
@@ -195,23 +216,9 @@ export function ImportGitHubProjectDialog({
         sessionStorage.setItem(`orbin_supabase_setup_required_${projectId}`, "1");
       }
 
-      // Step 3: Store auto-setup prompt so the AI configures the project
-      const setupPrompt = [
-        `This project was just imported from GitHub (${repo.fullName}).`,
-        `Analyze the project structure and files to understand what kind of project this is.`,
-        `Then set it up so it runs correctly in the preview:`,
-        `1. Read package.json and key config files to understand the framework and dependencies`,
-        `2. Install any missing packages needed`,
-        `3. If the project isn't already in a supported framework (Vite, Next.js, Nuxt, SvelteKit, Astro), adapt it so the preview works.`,
-        `4. Make sure the app renders correctly in the preview`,
-        `Keep all existing code and functionality intact — just make it runnable here.`,
-      ].join("\n");
-      sessionStorage.setItem(
-        `orbin_initial_prompt_${projectId}`,
-        JSON.stringify({ prompt: setupPrompt })
-      );
-
-      // Step 4: Navigate to editor
+      // The editor starts and verifies the preview using the imported source.
+      // Avoid an unsolicited AI edit while that startup is in progress.
+      importProjects.current.delete(importKey);
       onOpenChange(false);
       router.push(`/editor/${projectId}`);
     } catch (err) {
@@ -221,6 +228,8 @@ export function ImportGitHubProjectDialog({
         ? "This repository was already imported. Check your projects list."
         : msg
       );
+    } finally {
+      importInFlight.current = false;
     }
   }, [repos, selectedRepo, onOpenChange, router]);
 

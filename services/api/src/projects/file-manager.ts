@@ -157,8 +157,9 @@ async function doCreateProject(
 ): Promise<ScaffoldResult> {
   const projectPath = getProjectPath(projectId);
 
-  // Check if already scaffolded
-  if (existsSync(projectPath + "/package.json")) {
+  // Imported repositories may keep their application in a nested directory.
+  // A Git checkout or static entry point is also existing project content.
+  if (existsSync(projectPath + "/package.json") || existsSync(projectPath + "/.git") || existsSync(projectPath + "/index.html")) {
     throw new ProjectExistsError(projectId);
   }
 
@@ -299,11 +300,11 @@ async function doCreateProject(
 }
 
 /**
- * Check if a project has been scaffolded (has package.json).
+ * Check if a project has been scaffolded or imported.
  */
 export function isProjectScaffolded(projectId: string): boolean {
   const projectPath = getProjectPath(projectId);
-  return existsSync(projectPath + "/package.json") || existsSync(projectPath + "/index.html");
+  return existsSync(projectPath + "/package.json") || existsSync(projectPath + "/index.html") || existsSync(projectPath + "/.git");
 }
 
 /**

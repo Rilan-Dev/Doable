@@ -9,6 +9,7 @@ import {
   gitPull,
   gitFetch,
   gitClone,
+  getRemoteUrl,
   getAheadBehind,
   resolveAllConflicts as gitResolveAll,
   abortMerge as gitAbortMerge,
@@ -19,6 +20,7 @@ import { invalidateTanStackStartCache } from "../projects/detect-tanstack-start.
 import { autoCommit } from "../git/commits.js";
 import { withProjectLock } from "../git/lock.js";
 import { execGit } from "../git/exec.js";
+import { installImportedRepository } from "./import-staging.js";
 import {
   db,
   type SyncResult,
@@ -171,22 +173,36 @@ export async function syncStatus(
 
 // ─── Import from GitHub ─────────────────────────────────────
 
-export async function importFromGitHub(
+interface ImportOptions {
+  token: string;
+  repoOwner: string;
+  repoName: string;
+  branch?: string;
+  userId: string;
+}
+
+export function importFromGitHub(
   projectId: string,
   projectPath: string,
-  opts: {
-    token: string;
-    repoOwner: string;
-    repoName: string;
-    branch?: string;
-    userId: string;
-  }
+  opts: ImportOptions,
+): Promise<SyncResult> {
+  return withProjectLock(projectId, () => importRepository(projectId, projectPath, opts));
+}
+
+async function importRepository(
+  projectId: string, projectPath: string, opts: ImportOptions,
 ): Promise<SyncResult> {
   const branch = opts.branch ?? "main";
   const repoUrl = `https://github.com/${opts.repoOwner}/${opts.repoName}.git`;
 
-  // Clone the repo into the project path
-  await gitClone(repoUrl, projectPath, opts.token, branch);
+  await installImportedRepository(projectPath, async () => {
+    if (!isGitRepo(projectPath)) return false;
+    try {
+      const origin = await getRemoteUrl(projectPath, "origin");
+      const { stdout: currentBranch } = await execGit(projectPath, ["branch", "--show-current"]);
+      return origin?.toLowerCase() === repoUrl.toLowerCase() && currentBranch === branch;
+    } catch { return false; }
+  }, staged => gitClone(repoUrl, staged, opts.token, branch));
 
   // A fresh clone may flip the project's TanStack-Start classification (e.g. a
   // re-import after a prior CSR-corrupted state). Drop any cached detection so
@@ -207,7 +223,9 @@ export async function importFromGitHub(
   const { stdout: sha } = await execGit(projectPath, ["rev-parse", "HEAD"]);
 
   const conn = await db.findConnectionByProject(projectId);
-  if (conn) {
+  const alreadyRecorded = conn && (await sql`SELECT 1 FROM github_commits
+    WHERE connection_id = ${conn.id} AND sha = ${sha} LIMIT 1`).length > 0;
+  if (conn && !alreadyRecorded) {
     await db.createCommit({
       connectionId: conn.id,
       sha,
