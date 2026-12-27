@@ -52,6 +52,9 @@ jobs:
           docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T api node -e "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
           docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T web node -e "(async()=>{for(let i=0;i<60;i++){try{if((await fetch('http://127.0.0.1:3000/login')).ok)return}catch{}await new Promise(r=>setTimeout(r,1000))}process.exit(1)})()"
           docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T api node --import tsx --test services/api/src/deploy/__tests__/release-snapshot.test.ts
+      - name: Exercise web image promotion and rollback
+        working-directory: deployment/docker
+        run: bash verify-compose-web-rollback.sh "$RUNNER_TEMP/orbin-compose.env"
       - name: Remove the isolated Compose release
         if: always()
         working-directory: deployment/docker
