@@ -35,10 +35,24 @@ jobs:
         shell: bash
         run: |
           umask 077
-          for name in POSTGRES_PASSWORD ORBIN_APP_PASSWORD JWT_SECRET ENCRYPTION_KEY ORBIN_KEK INTERNAL_SECRET; do
+          for name in POSTGRES_PASSWORD ORBIN_APP_PASSWORD JWT_SECRET ENCRYPTION_KEY INTERNAL_SECRET; do
             printf '%s=%s\n' "$name" "$(openssl rand -hex 32)"
           done > "$RUNNER_TEMP/orbin-compose.env"
+          printf 'ORBIN_KEK=%s\n' "$(openssl rand -base64 32)" >> "$RUNNER_TEMP/orbin-compose.env"
           echo 'CORS_ORIGINS=http://localhost:3000' >> "$RUNNER_TEMP/orbin-compose.env"
       - name: Build all Compose services
         working-directory: deployment/docker
         run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" --parallel 1 --progress plain build
+      - name: Start the clean Compose release
+        working-directory: deployment/docker
+        run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" up -d --no-build --wait --wait-timeout 600 api ws web
+      - name: Verify application health and release recovery tests
+        working-directory: deployment/docker
+        run: |
+          docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T api node -e "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+          docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T web node -e "(async()=>{for(let i=0;i<60;i++){try{if((await fetch('http://127.0.0.1:3000/login')).ok)return}catch{}await new Promise(r=>setTimeout(r,1000))}process.exit(1)})()"
+          docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T api node --import tsx --test services/api/src/deploy/__tests__/release-snapshot.test.ts
+      - name: Remove the isolated Compose release
+        if: always()
+        working-directory: deployment/docker
+        run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" down -v --remove-orphans
