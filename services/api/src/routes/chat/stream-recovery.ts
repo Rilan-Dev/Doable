@@ -5,7 +5,7 @@ import type { SSEStreamingApi } from "hono/streaming";
 import type { ChatStreamState } from "./types.js";
 import type { CopilotEngine } from "../../ai/providers/copilot.js";
 import { mapEventToSSE, ChannelTokenRouter } from "../../ai/sse-mapper.js";
-import { stripServerPaths } from "../../ai/tool-messages.js";
+import { sanitizeText } from "../../ai/tool-messages.js";
 import { recordToolEventForTrace } from "./tool-event-bookkeeping.js";
 
 const MAX_AUTO_CONTINUE = 6;
@@ -231,6 +231,14 @@ export async function handleAutoContinue(
       const continuePrompt = isVisualEdit
         ? "You have the selector and the user's intent. Make the edit NOW with edit_file — modify the JSX/HTML for that exact element only. Do not read any more files. Apply the change in a single edit_file call. Reply with one short sentence describing what you changed."
         : "You explored the project and installed packages but haven't created any files yet. Continue building NOW — create all the files the user asked for. Do NOT stop until the app is working in the preview.";
+      const continueRouter = new ChannelTokenRouter();
+      const forwardVisible = (chunk: { type: string; content: string }) => {
+        if (chunk.type === "text" && chunk.content) {
+          const visible = sanitizeText(chunk.content);
+          state.assistantContent += visible;
+          stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) }).catch(() => {});
+        } else if (chunk.type === "tool") state.sawToolDelta = true;
+      };
       await engine.sendMessage(
         sessionId,
         continuePrompt,
@@ -254,10 +262,7 @@ export async function handleAutoContinue(
           if (sseData.type === "error") return;
           if (sseData.type === "text_delta") {
             const cleaned = typeof sseData.data === "string" ? sseData.data : "";
-            if (cleaned) {
-              state.assistantContent += cleaned;
-              stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: cleaned }) }).catch(() => {});
-            }
+            for (const chunk of continueRouter.process(cleaned)) forwardVisible(chunk);
           } else if (sseData.type === "thinking") {
             const t = typeof sseData.data === "string" ? sseData.data : "";
             if (t) state.assistantThinking += t;
@@ -270,6 +275,7 @@ export async function handleAutoContinue(
           }
         },
       );
+      for (const chunk of continueRouter.flush()) forwardVisible(chunk);
       console.log(`[Chat][${projectId.slice(0, 8)}] auto-continue ${autoContinueCount} done`);
     } catch (err) {
       console.warn(`[Chat][${projectId.slice(0, 8)}] auto-continue ${autoContinueCount} failed:`, err instanceof Error ? err.message : err);
@@ -347,21 +353,16 @@ export async function handleEmptyResponseRetry(
           for (const chunk of retryRouter.process(rawDelta)) {
             if (!chunk.content) continue;
             if (chunk.type === "text") {
-              state.assistantContent += chunk.content;
-              stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: chunk.content }) }).catch(() => {});
-            } else if (chunk.type === "thinking") {
-              state.assistantThinking += chunk.content;
-              stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(chunk.content) }) }).catch(() => {});
-            } else {
+              const visible = sanitizeText(chunk.content);
+              state.assistantContent += visible;
+              stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) }).catch(() => {});
+            } else if (chunk.type === "tool") {
               state.sawToolDelta = true;
-              stream.writeSSE({ data: JSON.stringify({ type: "tool_delta", data: chunk.content }) }).catch(() => {});
             }
           }
         } else if (retrySseData?.type === "thinking") {
           state.lastRealEventAt = Date.now();
-          const td = typeof retrySseData.data === "string" ? retrySseData.data : "";
-          state.assistantThinking += td;
-          stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(td) }) }).catch(() => {});
+          // Private provider reasoning is not part of the public transcript.
         } else if (retrySseData && retrySseData.type !== "done" && retrySseData.type !== "error") {
           state.lastRealEventAt = Date.now();
           if (retrySseData.type === "tool_call" || retrySseData.type === "tool_result") state.hadToolCalls = true;
@@ -372,14 +373,11 @@ export async function handleEmptyResponseRetry(
     for (const chunk of retryRouter.flush()) {
       if (!chunk.content) continue;
       if (chunk.type === "text") {
-        state.assistantContent += chunk.content;
-        await stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: chunk.content }) });
-      } else if (chunk.type === "thinking") {
-        state.assistantThinking += chunk.content;
-        await stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(chunk.content) }) });
-      } else {
+        const visible = sanitizeText(chunk.content);
+        state.assistantContent += visible;
+        await stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) });
+      } else if (chunk.type === "tool") {
         state.sawToolDelta = true;
-        await stream.writeSSE({ data: JSON.stringify({ type: "tool_delta", data: chunk.content }) });
       }
     }
     console.log(`[Chat][${projectId.slice(0, 8)}] retry result — content: ${state.assistantContent.length}, thinking: ${state.assistantThinking.length}, tools: ${state.hadToolCalls}`);

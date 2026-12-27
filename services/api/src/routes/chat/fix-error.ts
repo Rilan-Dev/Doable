@@ -13,7 +13,8 @@ import { isGitRepo } from "../../git/init.js";
 import { autoCommit } from "../../git/commits.js";
 import { autoVersion } from "../../version-control/manager.js";
 import { resolveAiEngine } from "../../ai/engine-resolver.js";
-import { mapEventToSSE } from "../../ai/sse-mapper.js";
+import { ChannelTokenRouter, mapEventToSSE } from "../../ai/sse-mapper.js";
+import { sanitizeText } from "../../ai/tool-messages.js";
 import { detectPreviewError } from "../../ai/preview-errors.js";
 import { scheduleThumbnailCapture } from "../../ai/thumbnail.js";
 import { createPermissionHandler } from "../../ai/docore-bridge.js";
@@ -130,9 +131,19 @@ export function registerFixErrorRoute(app: Hono<AuthEnv>) {
           });
 
           const pendingToolNames: string[] = [];
+          const textRouter = new ChannelTokenRouter();
+          const forwardText = (chunk: { type: string; content: string }) => {
+            if (chunk.type === "text" && chunk.content) {
+              stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: sanitizeText(chunk.content) }) }).catch(() => {});
+            }
+          };
           await engine.sendMessage(sessionId, fixMessage, undefined, (event: import("@github/copilot-sdk").SessionEvent) => {
             const sseData = mapEventToSSE(event);
             if (sseData) {
+              if (sseData.type === "text_delta") {
+                for (const chunk of textRouter.process(String(sseData.data ?? ""))) forwardText(chunk);
+                return;
+              }
               if (sseData.type === "tool_call") {
                 const toolData = sseData.data as Record<string, unknown>;
                 if (toolData?.name) pendingToolNames.push(toolData.name as string);
@@ -147,6 +158,7 @@ export function registerFixErrorRoute(app: Hono<AuthEnv>) {
               stream.writeSSE({ data: JSON.stringify(sseData) }).catch(() => {});
             }
           });
+          for (const chunk of textRouter.flush()) forwardText(chunk);
 
           await stream.writeSSE({
             data: JSON.stringify({ type: "status", data: { phase: "verifying", message: "Verifying the fix..." } }),

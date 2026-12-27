@@ -5,6 +5,7 @@
 
 import { sanitizeText, stripServerPaths, friendlyToolResult } from "./tool-messages.js";
 import { toolResultSucceeded } from "./providers/tool-failure-guard.js";
+import { publicToolInput, publicToolOutput, redactToolText } from "./tool-display.js";
 
 export interface SSEEvent {
   type: string;
@@ -183,14 +184,16 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
     case "assistant.message_delta": {
       const delta = (data?.deltaContent ?? "") as string;
       if (!delta) return null;
-      return { type: "text_delta", data: sanitizeText(delta) };
+      // Parse channel markers before sanitizing. Removing tags here can expose
+      // their private contents when a provider splits a marker across deltas.
+      return { type: "text_delta", data: delta };
     }
 
     // ─── SDK v0.2.0 streaming delta (raw text chunks) ────
     case "assistant.streaming_delta": {
       const streamDelta = (data?.deltaContent ?? data?.content ?? data?.delta ?? "") as string;
       if (!streamDelta) return null;
-      return { type: "text_delta", data: sanitizeText(streamDelta) };
+      return { type: "text_delta", data: streamDelta };
     }
 
     // ─── Final complete message (sent after streaming ends) ─
@@ -200,14 +203,12 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
     // ─── Legacy / direct provider text events ─────────────
     case "text_delta": {
       const raw = (data?.content ?? data ?? "") as string;
-      return { type: "text_delta", data: sanitizeText(String(raw)) };
+      return { type: "text_delta", data: String(raw) };
     }
 
     // ─── Streaming reasoning deltas (token-by-token thinking) ──
     case "assistant.reasoning_delta": {
-      const reasoningDelta = (data?.deltaContent ?? "") as string;
-      if (!reasoningDelta) return null;
-      return { type: "thinking", data: stripServerPaths(reasoningDelta) };
+      return null;
     }
 
     // ─── Final reasoning block ────────────────────────────
@@ -216,7 +217,7 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
 
     // ─── Thinking / reasoning (legacy events) ─────────────
     case "assistant.thinking":
-      return { type: "thinking", data: stripServerPaths(String(data?.content ?? "")) };
+      return null;
 
     // ─── Tool calls (starting) ────────────────────────────
     case "tool.running":
@@ -237,17 +238,19 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
         data: {
           name: startToolName,
           ...(typeof data?.toolCallId === "string" ? { toolCallId: data.toolCallId } : {}),
-          ...(startArgs ? { arguments: startArgs } : {}),
-          ...(startPath ? { path: startPath } : {}),
+          ...(publicToolInput(startArgs) ? { arguments: publicToolInput(startArgs) } : {}),
+          ...(startPath ? { path: redactToolText(startPath, 1024) } : {}),
+          ...(typeof data?.serverName === "string" ? { serverName: redactToolText(data.serverName, 200) } : {}),
         },
       };
     }
 
     // ─── Tool results (completed) ─────────────────────────
     case "tool.completed":
-    case "tool.execution_complete": {
+    case "tool.execution_complete":
+    case "external_tool.completed": {
       const resultToolName = (data?.toolName ?? data?.name) as string;
-      const toolResult = data?.result as Record<string, unknown> | undefined;
+      const toolResult = (data?.result ?? data?.output) as Record<string, unknown> | undefined;
       const success = toolResultSucceeded(toolResult, data?.success);
       // Some SDK channels wrap the request args under .arguments
       // ({ toolName, arguments: {...real args...}, toolCallId }); unwrap so
@@ -268,17 +271,16 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
           friendlyMessage: friendlyToolResult(resultToolName, data?.result, success),
           // Pass through request args so the client can label cards with the
           // correct file name (BUG: "Reading file" instead of "Reading App.tsx").
-          ...(reqArgs ? { args: reqArgs } : {}),
+          ...(publicToolInput(reqArgs) ? { args: publicToolInput(reqArgs) } : {}),
+          ...(publicToolOutput(data?.result ?? data?.output) ? { output: publicToolOutput(data?.result ?? data?.output) } : {}),
+          ...(typeof data?.serverName === "string" ? { serverName: redactToolText(data.serverName, 200) } : {}),
           // Diff metadata for file-editing tools
-          path:         (toolResult?.path as string  | undefined) ?? reqPath,
+          path: typeof toolResult?.path === "string" ? redactToolText(toolResult.path, 1024) : reqPath ? redactToolText(reqPath, 1024) : undefined,
           linesAdded:   toolResult?.linesAdded   as number  | undefined,
           linesRemoved: toolResult?.linesRemoved as number  | undefined,
         },
       };
     }
-    case "external_tool.completed":
-      return null;
-
     // ─── Errors ───────────────────────────────────────────
     case "session.error": {
       const rawMsg = String(data?.message ?? data?.errorType ?? "Unknown error");

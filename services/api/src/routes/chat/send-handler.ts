@@ -26,7 +26,7 @@ import { buildProjectContextForMode, parseSkillInvocations } from "../../ai/cont
 import { materializeSkillsForSession } from "../../ai/skills-materializer.js";
 import { processAttachments } from "../../ai/attachments.js";
 import { ChannelTokenRouter } from "../../ai/sse-mapper.js";
-import { stripServerPaths } from "../../ai/tool-messages.js";
+import { sanitizeText } from "../../ai/tool-messages.js";
 import { broadcastToRoom } from "../../ai/yjs-bridge.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { createInitialState } from "./types.js";
@@ -362,7 +362,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
       const [streamClaim] = await sql`INSERT INTO ai_active_streams (project_id, message_id, user_id, heartbeat_at)
         VALUES (${projectId}, ${messageId}, ${userId}, now())
         ON CONFLICT (project_id) DO UPDATE SET message_id = EXCLUDED.message_id, user_id = EXCLUDED.user_id,
-          started_at = now(), heartbeat_at = now()
+          assistant_message_id = NULL, started_at = now(), heartbeat_at = now()
         WHERE ai_active_streams.heartbeat_at < now() - interval '2 minutes'
         RETURNING message_id`;
       if (!streamClaim) return c.json({ error: "An agent turn is already running for this project." }, 409);
@@ -429,7 +429,14 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
                   ts: Date.now(),
                 });
                 flushBuffer(false);
-                await timeline?.append(parsed.type, parsed.data);
+                const part = await timeline?.append(parsed.type, parsed.data);
+                if (part) {
+                  // Live rendering and saved history share the same public part.
+                  bufferSeq += 1;
+                  bufferedEvents.push({ seq: bufferSeq, type: "timeline_part", data: part, ts: Date.now() });
+                  flushBuffer(false);
+                  if (!clientDisconnected) await originalWriteSSE({ data: JSON.stringify({ type: "timeline_part", data: part }) });
+                }
               }
             }
           } catch {
@@ -695,6 +702,8 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           // before streamSSE opened, to close the refresh-race window.
           state.assistantMessageId = await preInsertAssistantMessage(dbSessionId);
           if (!state.assistantMessageId) throw new Error("Could not create the assistant message.");
+          await sql`UPDATE ai_active_streams SET assistant_message_id = ${state.assistantMessageId}
+            WHERE project_id = ${projectId} AND message_id = ${messageId} AND user_id = ${userId}`;
           await setAgentTurnStatus(state.assistantMessageId, "running");
           timeline = createMessageTimeline(state.assistantMessageId);
 
@@ -760,48 +769,11 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             for (const chunk of channelRouter.flush()) {
               if (!chunk.content) continue;
               if (chunk.type === "text") {
-                state.assistantContent += chunk.content;
-                await stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: chunk.content }) });
-              } else if (chunk.type === "thinking") {
-                state.assistantThinking += chunk.content;
-                await stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(chunk.content) }) });
-              } else {
+                const visible = sanitizeText(chunk.content);
+                state.assistantContent += visible;
+                await stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) });
+              } else if (chunk.type === "tool") {
                 state.sawToolDelta = true;
-                await stream.writeSSE({ data: JSON.stringify({ type: "tool_delta", data: chunk.content }) });
-              }
-            }
-
-            // ── Finalize leading-text buffer at stream end ──
-            // Post-tool text stays as thinking — tool results (file changes,
-            // build cards, MCP UI resources) provide all the visible UI the
-            // user needs. Converting the buffer to content leaks internal
-            // reasoning (BUG-119: MiniMax emits untagged reasoning as text).
-            // However, if no tool calls occurred AND no content was emitted,
-            // the buffer is the actual response (e.g. simple chat greeting).
-            if (state.leadingTextBuffer) {
-              const bufLen = state.leadingTextBuffer.length;
-              if (!state.hadToolCalls && state.assistantContent.length === 0) {
-                // No tool calls, no content — this IS the response, not reasoning
-                const buffered = state.leadingTextBuffer;
-                state.leadingTextBuffer = "";
-                state.leadingTextFlushed = true;
-                // Strip any <think>...</think> blocks that the channel router
-                // didn't catch during streaming (token boundary issue)
-                const visibleContent = buffered.replace(/<think>[\s\S]*?<\/think>\s*/gi, "").trim();
-                if (visibleContent) {
-                  // Move buffer from thinking to content (only the visible portion)
-                  state.assistantThinking = state.assistantThinking.slice(0, state.assistantThinking.length - buffered.length);
-                  state.assistantContent += visibleContent;
-                  console.log(`[Chat][${projectId.slice(0, 8)}] Flushing ${visibleContent.length} chars as content (stripped from ${bufLen} buffer, no tools)`);
-                  broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: visibleContent, messageId, isThinking: false }, userId).catch(() => {});
-                  await stream.writeSSE({ data: JSON.stringify({ type: "thinking_to_text", data: visibleContent }) });
-                } else {
-                  console.log(`[Chat][${projectId.slice(0, 8)}] Keeping ${bufLen} chars as thinking (all thinking, no visible content)`);
-                }
-              } else {
-                state.leadingTextBuffer = "";
-                state.leadingTextFlushed = true;
-                console.log(`[Chat][${projectId.slice(0, 8)}] Keeping ${bufLen} chars as thinking (stream end, hadTools=${state.hadToolCalls})`);
               }
             }
 

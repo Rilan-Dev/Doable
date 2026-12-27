@@ -7,7 +7,6 @@ import { sql } from "../../db/index.js";
 import { isMessageEncryptionEnabled } from "@orbin/db";
 import {
   friendlyToolMessage,
-  stripServerPaths,
   sanitizeText,
 } from "../../ai/tool-messages.js";
 import { parsePlanSteps } from "../../ai/plan-parser.js";
@@ -68,23 +67,26 @@ export function createProcessEvent(
       state.friendlyLastTool = friendlyToolMessage(toolEvt.toolName, toolEvt.toolArgs ?? {}) ?? toolEvt.toolName;
     }
 
-    // Multi-turn message ID tracking
+    // Track raw SDK lengths before channel parsing so final messages can
+    // supply missing deltas without re-emitting private reasoning.
     if (evtType === "assistant.message_delta" || evtType === "assistant.streaming_delta") {
       const deltaMessageId = evtData?.messageId as string | undefined;
       if (deltaMessageId && deltaMessageId !== state.lastCapturedMsgId) {
-        if (state.assistantContent && state.lastCapturedMsgId) {
-          const sep = "\n\n";
-          state.assistantContent += sep;
-          stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: sep }) }).catch(() => {});
-          broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: sep, messageId, isThinking: false }, userId).catch(() => {});
+        if (state.lastCapturedMsgId) {
+          if (state.assistantContent) {
+            const sep = "\n\n";
+            state.assistantContent += sep;
+            stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: sep }) }).catch(() => {});
+            broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: sep, messageId, isThinking: false }, userId).catch(() => {});
+          }
+          state.currentMessageDeltaLength = 0;
         }
         state.lastCapturedMsgId = deltaMessageId;
-        state.msgIdDeltaStart = state.assistantContent.length;
-        state.lastMsgIdSepEmitted = true;
       }
+      const delta = evtData?.deltaContent ?? evtData?.content ?? evtData?.delta;
+      if (typeof delta === "string") state.currentMessageDeltaLength += delta.length;
     }
 
-    // assistant.message catch-up (BUG-119)
     if (evtType === "assistant.message") {
       handleAssistantMessageCatchUp(stream, state, channelRouter, projectId, userId, messageId, evtData);
     }
@@ -97,6 +99,12 @@ export function createProcessEvent(
     // transient and the user needs to know why generation stopped.
     const sseData = mapEventToSSE(event);
     if (sseData) {
+      // Some SDK completion events carry only the call ID. Resolve it before
+      // falling back to a name queue, which is unsafe for concurrent calls.
+      if (sseData.type === "tool_result" && toolEvt.toolName && sseData.data && typeof sseData.data === "object") {
+        const result = sseData.data as Record<string, unknown>;
+        if (!result.name) result.name = toolEvt.toolName;
+      }
       if (evtType === "session.error" && sseData.type === "error") {
         const errMsg = typeof sseData.data === "string" ? sseData.data : "Unknown error";
         const isRateLimit = errMsg.toLowerCase().includes("rate limit") || errMsg.includes("429") || errMsg.toLowerCase().includes("quota");
@@ -134,66 +142,19 @@ function handleAssistantMessageCatchUp(
   evtData: Record<string, unknown> | undefined,
 ) {
   const msgId = evtData?.messageId as string | undefined;
-  const content = (evtData?.content ?? "") as string;
-  if (msgId && msgId !== state.lastCapturedMsgId) {
-    // Only emit separator if the delta handler didn't already emit one for this transition
-    if (state.assistantContent && state.lastCapturedMsgId && !state.lastMsgIdSepEmitted) {
-      const sep = "\n\n";
-      state.assistantContent += sep;
-      stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: sep }) }).catch(() => {});
-      broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: sep, messageId, isThinking: false }, userId).catch(() => {});
+  const content = typeof evtData?.content === "string" ? evtData.content : "";
+  if (msgId && state.lastCapturedMsgId && msgId !== state.lastCapturedMsgId) {
+    state.currentMessageDeltaLength = 0;
+    if (content && state.assistantContent) {
+      state.assistantContent += "\n\n";
+      stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: "\n\n" }) }).catch(() => {});
     }
-    state.lastCapturedMsgId = msgId;
-    state.msgIdDeltaStart = state.assistantContent.length;
   }
-  // Reset the flag after catch-up so the next transition works fresh
-  state.lastMsgIdSepEmitted = false;
-  if (!content) return;
-  const sanitizedContent = sanitizeText(content);
-  const deltasSoFar = state.assistantContent.slice(state.msgIdDeltaStart);
-  // Account for text we classified as thinking via the leading-text buffer.
-  // The SDK's assistant.message includes ALL text (reasoning + content), but
-  // our delta handler split it into assistantContent and assistantThinking.
-  // Without this, the catch-up would see thinking text as "missing" and
-  // re-emit it as text_delta, leaking reasoning into the chat.
-  const totalProcessed = deltasSoFar.length + state.assistantThinking.length;
-  if (sanitizedContent.length > totalProcessed) {
-    const missing = sanitizedContent.slice(totalProcessed);
-    console.log(`[Chat][${projectId.slice(0, 8)}] catch-up: msg=${sanitizedContent.length} processed=${totalProcessed} (content=${deltasSoFar.length} thinking=${state.assistantThinking.length}) missing=${missing.length}`);
-    let visibleText = "";
-    for (const chunk of channelRouter.process(missing)) {
-      if (!chunk.content) continue;
-      if (chunk.type === "text") {
-        visibleText += chunk.content;
-        stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: chunk.content }) }).catch(() => {});
-      } else if (chunk.type === "thinking") {
-        state.assistantThinking += chunk.content;
-        stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(chunk.content) }) }).catch(() => {});
-      } else if (chunk.type === "tool") {
-        state.sawToolDelta = true;
-        stream.writeSSE({ data: JSON.stringify({ type: "tool_delta", data: chunk.content }) }).catch(() => {});
-      }
-    }
-    if (visibleText) {
-      state.assistantContent = state.assistantContent.slice(0, state.msgIdDeltaStart) + deltasSoFar + visibleText;
-    }
-  } else if (!totalProcessed && !state.assistantContent) {
-    let visibleText = "";
-    for (const chunk of channelRouter.process(sanitizedContent)) {
-      if (!chunk.content) continue;
-      if (chunk.type === "text") {
-        visibleText += chunk.content;
-        stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: chunk.content }) }).catch(() => {});
-      } else if (chunk.type === "thinking") {
-        state.assistantThinking += chunk.content;
-        stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(chunk.content) }) }).catch(() => {});
-      } else if (chunk.type === "tool") {
-        state.sawToolDelta = true;
-        stream.writeSSE({ data: JSON.stringify({ type: "tool_delta", data: chunk.content }) }).catch(() => {});
-      }
-    }
-    state.assistantContent = visibleText;
-  }
+  if (msgId) state.lastCapturedMsgId = msgId;
+  const missing = content.slice(state.currentMessageDeltaLength);
+  state.currentMessageDeltaLength = Math.max(state.currentMessageDeltaLength, content.length);
+  if (missing) routeSseEvent(stream, state, channelRouter, { type: "text_delta", data: missing },
+    evtData, projectId, userId, messageId);
 }
 
 function routeSseEvent(
@@ -203,18 +164,6 @@ function routeSseEvent(
 ) {
   state.lastRealEventAt = Date.now();
 
-  // ── Helper: confirm leading-text buffer as thinking ──
-  // Models like MiniMax output untagged reasoning text before tool calls.
-  // The buffer has already been emitted as "thinking" SSE events. When a
-  // tool_call confirms the text was reasoning, we mark it flushed.
-  // After a tool_result, we RESET the buffer to capture inter-tool reasoning too.
-  const flushLeadingBufferAsThinking = () => {
-    if (!state.leadingTextBuffer) { state.leadingTextFlushed = true; return; }
-    const len = state.leadingTextBuffer.length;
-    state.leadingTextBuffer = "";
-    state.leadingTextFlushed = true;
-    console.log(`[Chat][${projectId.slice(0, 8)}] Confirmed ${len} chars of leading text as thinking (tool_call received)`);
-  };
 
   if (sseData.type === "tool_result") {
     state.hadToolCalls = true;
@@ -258,14 +207,6 @@ function routeSseEvent(
     }
     state.lastToolName = undefined;
     state.friendlyLastTool = undefined;
-    // Reset leading-text buffer after tool_result so inter-tool reasoning
-    // (text between tool_result and next tool_call) is also captured as thinking.
-    // Emit a block separator so the frontend can render distinct thinking sections.
-    if (state.assistantThinking) {
-      stream.writeSSE({ data: JSON.stringify({ type: "thinking_block_end" }) }).catch(() => {});
-    }
-    state.leadingTextFlushed = false;
-    state.leadingTextBuffer = "";
   }
 
   if (sseData.type === "text_delta") {
@@ -273,116 +214,29 @@ function routeSseEvent(
     for (const chunk of channelRouter.process(rawDelta)) {
       if (!chunk.content) continue;
       if (chunk.type === "text") {
-        // ── Leading-text buffer: hold back text before any tool call ──
-        // Models that don't use <think> tags (e.g. MiniMax) emit reasoning
-        // as plain text before calling a tool. We buffer this text and
-        // emit it directly as "thinking" so the frontend never shows it
-        // as main content. The buffer resets after each tool_result so
-        // inter-tool reasoning is also captured. If no tool call arrives
-        // after 8000 chars, we flush the buffer as regular text.
-        if (!state.leadingTextFlushed) {
-          state.leadingTextBuffer += chunk.content;
-          // Emit as thinking immediately — keeps the user informed
-          // without polluting the main chat content.
-          state.assistantThinking += chunk.content;
-          state.traceCollector?.onThinkingDelta(chunk.content);
-          if (state.leadingTextBuffer.length <= 20) {
-            console.log(`[Chat][${projectId.slice(0, 8)}] Buffer start: "${chunk.content.slice(0, 60)}…" (buf=${state.leadingTextBuffer.length})`);
-          }
-          broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: stripServerPaths(chunk.content), messageId, isThinking: true }, userId).catch(() => {});
-          stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(chunk.content) }) }).catch(() => {});
-          state.lastSseEmitAt = Date.now();
-          state.sseFrameCount++;
-          // Safety valve: if we've buffered 8000+ chars with no tool call,
-          // assume it's not reasoning — re-emit as text content.
-          if (state.leadingTextBuffer.length > 8000) {
-            const buffered = state.leadingTextBuffer;
-            state.leadingTextBuffer = "";
-            state.leadingTextFlushed = true;
-            // Move from thinking back to content
-            state.assistantThinking = state.assistantThinking.slice(0, state.assistantThinking.length - buffered.length);
-            state.assistantContent += buffered;
-            console.log(`[Chat][${projectId.slice(0, 8)}] Leading text buffer overflow (${buffered.length} chars) — flushing as content`);
-            broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: buffered, messageId, isThinking: false }, userId).catch(() => {});
-            stream.writeSSE({ data: JSON.stringify({ type: "thinking_to_text", data: buffered }) }).catch(() => {});
-            state.lastSseEmitAt = Date.now();
-            state.sseFrameCount++;
-          }
-          continue;
-        }
-        state.assistantContent += chunk.content;
-        // Incremental DB flush every ~500 chars so a crash mid-stream
-        // still leaves a useful partial transcript. Skip when app-layer
-        // encryption is on: we'd have to either pgp_sym_encrypt every
-        // 500 chars (costly) or write plaintext to `content` and break
-        // the XOR check from migration 072. The accumulated full value
-        // is encrypted once at finalSaveAssistantMessage.
-        if (
-          state.assistantMessageId &&
-          state.assistantContent.length - state.lastFlushLen > 500 &&
-          !isMessageEncryptionEnabled()
-        ) {
+        const visible = sanitizeText(chunk.content);
+        if (!visible) continue;
+        state.assistantContent += visible;
+        if (state.assistantMessageId && state.assistantContent.length - state.lastFlushLen > 500 &&
+          !isMessageEncryptionEnabled()) {
           state.lastFlushLen = state.assistantContent.length;
           sql`UPDATE ai_messages SET content = ${state.assistantContent} WHERE id = ${state.assistantMessageId}`.catch(() => {});
         }
-        broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: chunk.content, messageId, isThinking: false }, userId).catch(() => {});
-        state.traceCollector?.onTextDelta(chunk.content);
-        stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: chunk.content }) }).catch(() => {});
-        state.lastSseEmitAt = Date.now();
-        state.sseFrameCount++;
-      } else if (chunk.type === "thinking") {
-        state.assistantThinking += chunk.content;
-        state.traceCollector?.onThinkingDelta(chunk.content);
-        // Mirror the content-side incremental flush: agent-loop runs
-        // keep all visible reasoning in assistantThinking, so a crash /
-        // dropped connection before finalSave used to lose the entire
-        // turn (BUG-R18-CHAT-THINKING-NOT-PERSISTED). Skip when app-layer
-        // encryption is on for the same XOR-check reason content uses.
-        if (
-          state.assistantMessageId &&
-          state.assistantThinking.length - state.lastThinkingFlushLen > 500 &&
-          !isMessageEncryptionEnabled()
-        ) {
-          state.lastThinkingFlushLen = state.assistantThinking.length;
-          sql`UPDATE ai_messages SET thinking_content = ${state.assistantThinking} WHERE id = ${state.assistantMessageId}`.catch(() => {});
-        }
-        broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: stripServerPaths(chunk.content), messageId, isThinking: true }, userId).catch(() => {});
-        stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(chunk.content) }) }).catch(() => {});
+        broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: visible, messageId, isThinking: false }, userId).catch(() => {});
+        state.traceCollector?.onTextDelta(visible);
+        stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) }).catch(() => {});
         state.lastSseEmitAt = Date.now();
         state.sseFrameCount++;
       } else if (chunk.type === "tool") {
+        // Text resembling a tool call is not an executed tool event.
         state.sawToolDelta = true;
-        broadcastToRoom(projectId, { type: "ai:tool-delta", chunk: chunk.content, messageId }, userId).catch(() => {});
-        stream.writeSSE({ data: JSON.stringify({ type: "tool_delta", data: chunk.content }) }).catch(() => {});
-        state.lastSseEmitAt = Date.now();
-        state.sseFrameCount++;
       }
     }
   } else if (sseData.type === "thinking") {
-    const thinkingDelta = typeof sseData.data === "string" ? sseData.data : "";
-    state.assistantThinking += thinkingDelta;
-    state.traceCollector?.onThinkingDelta(thinkingDelta);
-    // Same incremental flush as the chunk-routed thinking branch above.
-    if (
-      state.assistantMessageId &&
-      state.assistantThinking.length - state.lastThinkingFlushLen > 500 &&
-      !isMessageEncryptionEnabled()
-    ) {
-      state.lastThinkingFlushLen = state.assistantThinking.length;
-      sql`UPDATE ai_messages SET thinking_content = ${state.assistantThinking} WHERE id = ${state.assistantMessageId}`.catch(() => {});
-    }
-    broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: thinkingDelta, messageId, isThinking: true }, userId).catch(() => {});
-    stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(thinkingDelta) }) }).catch(() => {});
-    state.lastSseEmitAt = Date.now();
-    state.sseFrameCount++;
+    // Provider reasoning is private and is never sent to the browser.
+    return;
   } else {
     state.traceCollector?.onSseEmit(sseData.type, sseData.data);
-    // ── Tool call trigger: reclassify leading text as thinking ──
-    // When the model calls a tool, any text it emitted BEFORE the tool call
-    // was reasoning, not user-facing content. Flush it as thinking.
-    if (sseData.type === "tool_call" && state.leadingTextBuffer && !state.leadingTextFlushed) {
-      flushLeadingBufferAsThinking();
-    }
     if (sseData.type === "tool_call" || sseData.type === "tool_result") {
       broadcastToRoom(projectId, { type: "ai:tool-event", messageId, event: sseData.type, data: (sseData.data ?? {}) as Record<string, unknown> }, userId).catch(() => {});
     }

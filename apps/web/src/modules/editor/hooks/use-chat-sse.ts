@@ -1,5 +1,6 @@
 import { useEditorStore, type ChatMessage } from "./use-editor-store";
 import type { AgentApproval } from "@orbin/shared/types/agent-timeline";
+import { isAgentTimelinePart, mergeAgentTimelinePart } from "@orbin/shared/agent-timeline-projection";
 import type { SupabaseProvisionRequest, PendingIntegrationRequest } from "./use-chat-types";
 import {
   inferPhaseFromTool,
@@ -44,10 +45,10 @@ export function dispatchSSEEvent(
   ctx: SSEContext,
 ): { textDelta?: string; thinkingDelta?: string; thinkingToText?: string } {
   const store = useEditorStore.getState();
-	  // DEBUG: log every non-delta SSE type so we can verify pipeline
-  if (parsed.type !== "text_delta" && parsed.type !== "thinking" && parsed.type !== "keep_alive") {
-     
-    console.warn("[SSE]", parsed.type, parsed.data);
+  if (parsed.type === "timeline_part" && isAgentTimelinePart(parsed.data)) {
+    const current = store.messages.find(m => m.id === ctx.assistantId)?.timeline ?? [];
+    ctx.updateMessageFields(ctx.assistantId, { timeline: mergeAgentTimelinePart(current, parsed.data) });
+    return {};
   }
   // ─── Text streaming ──────────────────────────────────────
   if (parsed.type === "text_delta") {
@@ -86,7 +87,8 @@ export function dispatchSSEEvent(
     const friendly: string =
       parsed.data?.friendlyMessage ?? parsed.data?.name ?? "Working on it";
     const phase: AgentPhase = inferPhaseFromTool(toolName);
-    const eventId = `${toolName}_${Date.now()}`;
+    const toolCallId = typeof parsed.data?.toolCallId === "string" ? parsed.data.toolCallId : undefined;
+    const eventId = toolCallId ?? `${toolName}_${crypto.randomUUID()}`;
 
     const progress = { phase, message: friendly, toolName, filePath };
 
@@ -135,10 +137,11 @@ export function dispatchSSEEvent(
     const msg = useEditorStore.getState().messages.find((m) => m.id === ctx.assistantId);
     const prevToolCalls = msg?.liveToolCalls ?? [];
 
-    // Find the most recent running entry for this tool and mark it complete
+    const toolCallId = typeof parsed.data?.toolCallId === "string" ? parsed.data.toolCallId : undefined;
+    // Match concurrent calls by ID. Legacy events may only have a name.
     let matched = false;
     const updatedToolCalls = prevToolCalls.map((tc) => {
-      if (!matched && tc.toolName === toolName && tc.status === "running") {
+      if (!matched && (toolCallId ? tc.id === toolCallId : tc.toolName === toolName) && tc.status === "running") {
         matched = true;
         return {
           ...tc,
@@ -156,7 +159,7 @@ export function dispatchSSEEvent(
     // add a completed entry so the tool still appears in the UI
     if (!matched && toolName) {
       updatedToolCalls.push({
-        id: `${toolName}_${Date.now()}`,
+        id: toolCallId ?? `${toolName}_${crypto.randomUUID()}`,
         toolName,
         filePath,
         friendlyMessage: friendly,
@@ -186,7 +189,7 @@ export function dispatchSSEEvent(
     // Complete the timeline event for this tool
     const timeline = store.agentTimeline;
     const last = [...timeline].reverse().find(
-      (e) => e.toolName === toolName && e.status === "running"
+      (e) => (toolCallId ? e.id === toolCallId : e.toolName === toolName) && e.status === "running"
     );
     if (last) {
       store.completeAgentTimelineEvent(last.id, success ? "completed" : "failed");
@@ -277,7 +280,9 @@ export function dispatchSSEEvent(
   // ─── Blocking user-input request (tool paused the turn) ──────
   if (parsed.type === "user_input_request") {
     const req = parsed.data;
-    if (req?.requestId && req?.prompt && ctx.addUserInputMessage) {
+    const timeline = store.messages.find(m => m.id === ctx.assistantId)?.timeline;
+    const alreadyInTimeline = timeline?.some(p => p.type === "user_input_request" && p.data.requestId === req?.requestId);
+    if (req?.requestId && req?.prompt && ctx.addUserInputMessage && !alreadyInTimeline) {
       ctx.addUserInputMessage({
         requestId: req.requestId,
         prompt: req.prompt,

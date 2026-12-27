@@ -89,12 +89,14 @@ export function ChatPanel() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
   const isUserNearBottomRef = useRef(true);
+  const [following, setFollowing] = useState(true);
   const isLoadingOlderRef = useRef(false);
 
   const virtualizer = useVirtualizer({
     count: messages.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 120,
+    getItemKey: (index) => messages[index]?.id ?? index,
     overscan: 5,
   });
 
@@ -103,6 +105,7 @@ export function ChatPanel() {
     if (!el) return;
     const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     isUserNearBottomRef.current = distFromBottom < 100;
+    setFollowing(isUserNearBottomRef.current);
 
     if (el.scrollTop < 200 && hasMore && !loadingMore && !isLoadingOlderRef.current) {
       isLoadingOlderRef.current = true;
@@ -121,6 +124,28 @@ export function ChatPanel() {
     }
     prevMessageCountRef.current = count;
   }, [messages.length, virtualizer]);
+
+  useEffect(() => {
+    if (!isStreaming || !isUserNearBottomRef.current || !messages.length) return;
+    const frame = requestAnimationFrame(() => {
+      if (isUserNearBottomRef.current) virtualizer.scrollToIndex(messages.length - 1, { align: "end" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [messages, isStreaming, virtualizer]);
+
+  const resumeFollowing = useCallback(() => {
+    isUserNearBottomRef.current = true;
+    setFollowing(true);
+    if (messages.length) virtualizer.scrollToIndex(messages.length - 1, { align: "end" });
+  }, [messages.length, virtualizer]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const pauseOnDisclosure = () => { isUserNearBottomRef.current = false; setFollowing(false); };
+    el.addEventListener("toggle", pauseOnDisclosure, true);
+    return () => el.removeEventListener("toggle", pauseOnDisclosure, true);
+  }, []);
 
   useEffect(() => {
     loadHistory();
@@ -312,6 +337,12 @@ export function ChatPanel() {
               </>
             )}
           </div>
+          {isStreaming && !following && (
+            <button type="button" onClick={resumeFollowing}
+              className="self-center rounded-full border border-border bg-background px-3 py-1.5 text-xs text-foreground shadow-sm hover:bg-muted">
+              Resume following
+            </button>
+          )}
         </div>
 
         {/* Activity feed side panel */}

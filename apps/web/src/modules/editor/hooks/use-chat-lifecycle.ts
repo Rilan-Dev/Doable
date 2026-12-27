@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEditorStore, type ChatMessage } from "./use-editor-store";
 import { API_BASE } from "./use-chat-types";
+import { isAgentTimelinePart, mergeAgentTimelinePart } from "@orbin/shared/agent-timeline-projection";
 
 /**
  * Extracted lifecycle functions for the chat hook: collab listener,
@@ -31,6 +32,86 @@ export function useChatLifecycle(opts: {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasMoreRef = useRef(false);
+  const resumeController = useRef<AbortController | null>(null);
+
+  useEffect(() => () => { resumeController.current?.abort(); }, [projectId]);
+
+  // Replay public events only. If the transport buffer is gone, reload the
+  // persisted history until the active lease ends. Neither path executes tools.
+  const resumeStream = useCallback((projId: string, streamId: string, initialAssistantId: string | undefined, headers: Record<string, string>) => {
+    resumeController.current?.abort();
+    const controller = new AbortController();
+    resumeController.current = controller;
+    const { signal } = controller;
+    const pause = () => new Promise<void>(resolve => setTimeout(resolve, 1500));
+    const read = (url: string) => fetch(url, { headers, signal });
+    let cursor = 0;
+    let assistantId: string | undefined = initialAssistantId;
+    const hydrate = async (streaming: boolean) => {
+      const res = await read(API_BASE + "/projects/" + projId + "/chat/history?limit=50");
+      if (!res.ok) return;
+      const history = await res.json();
+      const msg = Array.isArray(history.data) ? history.data.find((m: any) => m.id === assistantId) : undefined;
+      if (!msg || signal.aborted) return;
+      const fields: Partial<ChatMessage> = {
+        content: msg.content ?? "", timeline: msg.timeline, approvals: msg.approvals,
+        agentStatus: msg.agent_status, versionSha: msg.version_sha, isStreaming: streaming,
+        hadToolCalls: msg.had_tool_calls || undefined, liveStatus: streaming ? "AI is still working..." : undefined,
+      };
+      if (useEditorStore.getState().messages.some(m => m.id === msg.id)) updateMessageFields(msg.id, fields);
+      else addMessage({ id: msg.id, role: "assistant", timestamp: msg.created_at ?? new Date().toISOString(),
+        content: "", ...fields });
+    };
+    void (async () => {
+      useEditorStore.getState().setStreaming(true);
+      while (!signal.aborted) {
+        try {
+          const status = await read(API_BASE + "/projects/" + projId + "/chat/status");
+          if (!status.ok) break;
+          const active = await status.json();
+          if (!active.streaming || active.messageId !== streamId) {
+            await hydrate(false);
+            break;
+          }
+          assistantId = active.assistantMessageId ?? assistantId;
+          if (!assistantId) { await pause(); continue; }
+          await hydrate(true);
+          const response = await read(API_BASE + "/projects/" + projId +
+            "/chat/stream-resume?messageId=" + encodeURIComponent(streamId) + "&lastSeq=" + cursor);
+          if (!response.ok || !response.body) { await pause(); continue; }
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          while (!signal.aborted) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            buffer += decoder.decode(chunk.value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              let event: any;
+              try { event = JSON.parse(line.slice(6)); } catch { continue; }
+              if (event.type === "timeline_part" && isAgentTimelinePart(event.data)) {
+                const current = useEditorStore.getState().messages.find(m => m.id === assistantId)?.timeline ?? [];
+                const timeline = mergeAgentTimelinePart(current, event.data);
+                const content = timeline.flatMap(p => p.type === "text" ? [p.data] : []).join("");
+                updateMessageFields(assistantId, { timeline, content, isStreaming: true });
+              }
+              if (Number.isSafeInteger(event.seq)) cursor = Math.max(cursor, event.seq);
+            }
+          }
+        } catch {
+          if (signal.aborted) break;
+        }
+        if (!signal.aborted) await pause();
+      }
+      if (resumeController.current === controller) {
+        resumeController.current = null;
+        useEditorStore.getState().setStreaming(false);
+      }
+    })();
+  }, [addMessage, updateMessageFields]);
 
   // ─── Listen for WS collaboration events ─────────────────
   useEffect(() => {
@@ -123,54 +204,6 @@ export function useChatLifecycle(opts: {
     return unsub;
   }, [collabSubscribe, addMessage, updateMessage, updateMessageFields, ownMessageIds, remoteStreamMap]);
 
-  // Poll for active stream completion (used after page refresh)
-  const pollStreamStatus = useCallback(
-    (projId: string, assistantMsgId: string, headers: Record<string, string>) => {
-      const interval = setInterval(async () => {
-        try {
-          const res = await fetch(`${API_BASE}/projects/${projId}/chat/status`, { headers });
-          if (!res.ok) { clearInterval(interval); return; }
-          const data = await res.json();
-          if (!data.streaming) {
-            clearInterval(interval);
-            const histRes = await fetch(`${API_BASE}/projects/${projId}/chat/history`, { headers });
-            if (histRes.ok) {
-              const hist = await histRes.json();
-              if (Array.isArray(hist.data)) {
-                const lastMsg = [...hist.data].reverse().find((m: any) => m.role === "assistant");
-                if (lastMsg) {
-                  const toolCalls = lastMsg.tool_calls ?? lastMsg.toolCalls;
-                  const hadTools =
-                    lastMsg.had_tool_calls ??
-                    (Array.isArray(toolCalls) && toolCalls.length > 0);
-                  updateMessageFields(assistantMsgId, {
-                    content: lastMsg.content ?? "",
-                    isStreaming: false,
-                    liveStatus: undefined,
-                    versionSha: lastMsg.version_sha,
-                    hadToolCalls: hadTools || undefined,
-                    toolCallDetails: hadTools && Array.isArray(toolCalls) ? toolCalls : undefined,
-                    timeline: lastMsg.timeline,
-                    agentStatus: lastMsg.agent_status,
-                    approvals: lastMsg.approvals,
-                  });
-                  updateMessage(assistantMsgId, lastMsg.content ?? "");
-                }
-              }
-            } else {
-              updateMessageFields(assistantMsgId, { isStreaming: false, liveStatus: undefined });
-            }
-          }
-        } catch {
-          clearInterval(interval);
-          updateMessageFields(assistantMsgId, { isStreaming: false, liveStatus: undefined });
-        }
-      }, 3000);
-      setTimeout(() => clearInterval(interval), 5 * 60 * 1000);
-    },
-    [updateMessage, updateMessageFields],
-  );
-
   const loadHistory = useCallback(async () => {
     if (!projectId) return;
     try {
@@ -220,22 +253,22 @@ export function useChatLifecycle(opts: {
           addMessage(mapped);
         }
 
-        if (isActivelyStreaming) {
+        if (isActivelyStreaming && typeof statusData?.messageId === "string") {
           const msgs = useEditorStore.getState().messages;
-          const lastAssistant = [...msgs].reverse().find((m) => m.role === "assistant");
-          if (lastAssistant) {
-            updateMessageFields(lastAssistant.id, {
+          const assistant = msgs.find(m => m.id === statusData.assistantMessageId);
+          if (assistant) {
+            updateMessageFields(assistant.id, {
               isStreaming: true,
               liveStatus: "AI is still working...",
             });
-            pollStreamStatus(projectId, lastAssistant.id, headers);
           }
+          resumeStream(projectId, statusData.messageId, statusData.assistantMessageId ?? undefined, headers);
         }
       }
     } catch {
       // Silently fail on history load
     }
-  }, [projectId, clearMessages, addMessage, updateMessageFields, pollStreamStatus]);
+  }, [projectId, clearMessages, addMessage, updateMessageFields, resumeStream]);
 
   // Load older messages when user scrolls to top
   const loadMore = useCallback(async () => {

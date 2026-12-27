@@ -1,4 +1,5 @@
 import type { AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
+import { publicToolInput, publicToolOutput, redactToolText } from "../../ai/tool-display.js";
 
 function shortString(value: unknown, max = 1024): string | undefined {
   return typeof value === "string" && value.length ? value.slice(0, max) : undefined;
@@ -16,10 +17,15 @@ export function publicTimelinePart(
   if (type === "tool_call" || type === "tool_result") {
     const name = shortString(d.name, 200);
     if (!name) return undefined;
+    const input = publicToolInput(d.arguments ?? d.args ?? d.input);
+    const output = publicToolOutput(d.output);
     return { seq, at, type, data: {
       name,
       ...(shortString(d.toolCallId, 200) ? { toolCallId: shortString(d.toolCallId, 200) } : {}),
-      ...(shortString(d.path) ? { path: shortString(d.path) } : {}),
+      ...(shortString(d.path) ? { path: redactToolText(String(d.path), 1024) } : {}),
+      ...(input ? { input } : {}),
+      ...(output ? { output } : {}),
+      ...(shortString(d.serverName, 200) ? { serverName: redactToolText(String(d.serverName), 200) } : {}),
       ...(typeof d.success === "boolean" ? { success: d.success } : {}),
       ...(shortString(d.friendlyMessage, 500) ? { friendlyMessage: shortString(d.friendlyMessage, 500) } : {}),
       ...(Number.isFinite(d.linesAdded) ? { linesAdded: d.linesAdded as number } : {}),
@@ -66,15 +72,17 @@ export class TimelineWriter {
 
   constructor(private readonly persist: (batch: TimelineBatch) => Promise<void>) {}
 
-  append(type: string, data: unknown): Promise<void> {
-    if (this.failure) return Promise.resolve();
+  append(type: string, data: unknown): Promise<AgentTimelinePart | undefined> {
     const part = publicTimelinePart(type, data, this.seq + 1, Date.now());
-    if (!part) return Promise.resolve();
+    if (!part) return Promise.resolve(undefined);
     this.seq++;
+    // The live stream can still render after a persistence failure. finish()
+    // marks the transcript incomplete so history falls back to legacy content.
+    if (this.failure) return Promise.resolve(part);
     this.pending.push(part);
     const done = new Promise<void>((resolve) => this.waiters.push(resolve));
     if (!this.timer) this.timer = setTimeout(() => { void this.flush(); }, 25);
-    return done;
+    return done.then(() => part);
   }
 
   private flush(): Promise<void> {
@@ -86,8 +94,10 @@ export class TimelineWriter {
     const parts: AgentTimelinePart[] = [];
     for (const part of pending) {
       const prev = parts[parts.length - 1];
-      if (prev?.type === "text" && part.type === "text") prev.data += part.data;
-      else parts.push(part);
+      if (prev?.type === "text" && part.type === "text") {
+        prev.data += part.data;
+        prev.endSeq = part.endSeq ?? part.seq;
+      } else parts.push({ ...part });
     }
     const batch = { firstSeq: pending[0]!.seq, lastSeq: pending[pending.length - 1]!.seq, parts };
     this.chain = this.chain.then(async () => {

@@ -327,7 +327,7 @@ export function useChat(
                       } catch { /* ignore malformed */ }
                     }
                   }
-                  if (delta.trim()) {
+                  if (delta) {
                     accumulated += delta;
                     scheduleFlush();
                   }

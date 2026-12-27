@@ -27,7 +27,7 @@ interface HistoryMessage {
 }
 
 async function attachTimelines<T extends HistoryMessage>(messages: T[], projectId: string, userId: string) {
-  const ids = messages.filter(m => m.timeline_complete || m.agent_status === "running" || m.agent_status === "awaiting_approval").map(m => m.id);
+  const ids = messages.filter(m => m.timeline_complete || Boolean(m.agent_status)).map(m => m.id);
   const [timelines, approvals] = await Promise.all([
     readMessageTimelines(ids), listMessageApprovals(messages.map(m => m.id), projectId, userId),
   ]);
@@ -113,16 +113,27 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
   app.get("/projects/:id/chat/status", async (c) => {
     const projectId = c.req.param("id");
     try {
-      const [row] = await sql`SELECT message_id, started_at, heartbeat_at FROM ai_active_streams
+      const [row] = await sql`SELECT message_id, assistant_message_id, started_at, heartbeat_at FROM ai_active_streams
         WHERE project_id = ${projectId} AND user_id = ${c.get("userId")!}`;
       if (row) {
         const age = Date.now() - new Date(row.heartbeat_at).getTime();
         if (age > 2 * 60 * 1000) {
-          sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId} AND message_id = ${row.message_id}
-            AND heartbeat_at < now() - interval '2 minutes'`.catch(() => {});
-          return c.json({ streaming: false });
+          const [expired] = await sql`
+            WITH expired AS (
+              DELETE FROM ai_active_streams
+              WHERE project_id = ${projectId} AND user_id = ${c.get("userId")!}
+                AND message_id = ${row.message_id} AND heartbeat_at < now() - interval '2 minutes'
+              RETURNING message_id, assistant_message_id
+            ), stopped AS (
+              UPDATE ai_messages SET agent_status = 'blocked', timeline_complete = false
+              WHERE id IN (SELECT assistant_message_id FROM expired) AND agent_status = 'running'
+              RETURNING id
+            )
+            SELECT message_id FROM expired
+          `;
+          if (expired) return c.json({ streaming: false });
         }
-        return c.json({ streaming: true, messageId: row.message_id, startedAt: row.started_at });
+        return c.json({ streaming: true, messageId: row.message_id, assistantMessageId: row.assistant_message_id, startedAt: row.started_at });
       }
       return c.json({ streaming: false });
     } catch {
@@ -166,6 +177,7 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
       // upstream forgets to mark the buffer done.
       const MAX_WALL_MS = 10 * 60_000; // 10 min (matches ACTIVE_TTL_MS)
       const startedAt = Date.now();
+      let missingBufferSince: number | undefined;
 
       while (!clientGone) {
         if (Date.now() - startedAt > MAX_WALL_MS) {
@@ -194,8 +206,13 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
               LIMIT 1
             `;
             if (active) {
-              // Stream is registered but buffer not yet populated (race on
-              // first event) — wait briefly and retry.
+              // Allow the initial buffer write to settle. After a process
+              // restart the active row can outlive the in-memory buffer.
+              missingBufferSince ??= Date.now();
+              if (Date.now() - missingBufferSince > 2000) {
+                await stream.writeSSE({ data: JSON.stringify({ type: "no_buffer" }) });
+                return;
+              }
               await new Promise((r) => setTimeout(r, 150));
               continue;
             }
@@ -209,6 +226,7 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
           return;
         }
 
+        missingBufferSince = undefined;
         // Replay any new events with seq > cursor.
         for (const evt of buf.events) {
           if (evt.seq <= cursor) continue;

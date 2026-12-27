@@ -35,6 +35,7 @@ export function attachToolOutcome(state: ChatStreamState, name: string, data: Re
 const TOOL_START_EVENT_TYPES = new Set([
   "tool.execution_start",
   "tool.running",
+  "external_tool.requested",
 ]);
 
 /** SDK event types that signal a tool invocation has finished. */

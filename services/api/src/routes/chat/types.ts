@@ -16,8 +16,8 @@ export interface ChatStreamState {
   pendingToolNames: string[];
   toolCallIdMap: Map<string, string>;
   lastCapturedMsgId: string | undefined;
-  lastMsgIdSepEmitted: boolean;
-  msgIdDeltaStart: number;
+  /** Raw SDK delta length for the current message, including private markers. */
+  currentMessageDeltaLength: number;
   assistantMessageId: string | undefined;
   lastFlushLen: number;
   /** Track last thinking_content flush length — mirrors lastFlushLen so a
@@ -59,10 +59,6 @@ export interface ChatStreamState {
   awaitingIntegrationConnect: boolean;
   /** Artifacts produced by a tool, keyed by toolName, awaiting attachment to the next tool_result for that tool. */
   pendingArtifacts: Map<string, Array<{ url: string; fileName: string; mimeType: string; sizeBytes: number }>>;
-  /** Buffer for detecting untagged reasoning at the start of model output. */
-  leadingTextBuffer: string;
-  /** Whether the leading-text reasoning check has completed (tool call seen or clear text emitted). */
-  leadingTextFlushed: boolean;
 }
 
 /** Resolved AI configuration passed to stream phases. */
@@ -107,8 +103,7 @@ export function createInitialState(): ChatStreamState {
     pendingToolNames: [],
     toolCallIdMap: new Map(),
     lastCapturedMsgId: undefined,
-    lastMsgIdSepEmitted: false,
-    msgIdDeltaStart: 0,
+    currentMessageDeltaLength: 0,
     assistantMessageId: undefined,
     lastFlushLen: 0,
     lastThinkingFlushLen: 0,
@@ -125,7 +120,5 @@ export function createInitialState(): ChatStreamState {
     awaitingSupabaseProvision: false,
     awaitingIntegrationConnect: false,
     pendingArtifacts: new Map(),
-    leadingTextBuffer: "",
-    leadingTextFlushed: false,
   };
 }

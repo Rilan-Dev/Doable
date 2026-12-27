@@ -1,9 +1,10 @@
-/** Public, replayable chat parts. Provider metadata and tool arguments are excluded. */
+/** Public, replayable chat parts. Private provider metadata is excluded. */
 export type AgentTimelinePart =
-  | { seq: number; at: number; type: "text"; data: string }
+  | { seq: number; endSeq?: number; at: number; type: "text"; data: string }
   | { seq: number; at: number; type: "tool_call" | "tool_result"; data: {
       name: string; toolCallId?: string; path?: string; success?: boolean;
       friendlyMessage?: string; linesAdded?: number; linesRemoved?: number;
+      input?: Record<string, unknown>; output?: string; serverName?: string;
     } }
   | { seq: number; at: number; type: "user_input_request"; data: {
       requestId: string; prompt: string; kind?: string;
