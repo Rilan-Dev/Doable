@@ -157,7 +157,10 @@ COPY --from=build --chown=node:node /app .
 # trap — pre-create it node-owned so the orbin_sites volume initialises
 # writable by USER node.
 RUN mkdir -p /app/services/api/projects /app/services/api/thumbnails /data/sites \
+    /home/node/.copilot/session-state \
   && chown -R node:node /app/services/api/projects /app/services/api/thumbnails /data/sites \
+    /home/node/.copilot \
+  && chmod 700 /home/node/.copilot /home/node/.copilot/session-state \
   && ln -sf services/api/projects /app/projects \
   && ln -sf services/api/thumbnails /app/thumbnails \
   && chown -h node:node /app/projects /app/thumbnails
@@ -174,6 +177,7 @@ RUN mkdir -p /app/services/api/projects /app/services/api/thumbnails /data/sites
 # base image already creates and owns. Runtime container inherits the same
 # path because the api service also runs as USER node.
 USER node
+ENV COPILOT_HOME=/home/node/.copilot
 ENV PUPPETEER_CACHE_DIR=/home/node/.cache/puppeteer
 # Point Puppeteer at the apt-installed `chromium` so puppeteer.launch()
 # always uses a native-arch binary (see the chrome-arch comment above the

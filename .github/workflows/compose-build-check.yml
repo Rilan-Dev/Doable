@@ -55,6 +55,15 @@ jobs:
       - name: Exercise web image promotion and rollback
         working-directory: deployment/docker
         run: bash verify-compose-web-rollback.sh "$RUNNER_TEMP/orbin-compose.env"
+      - name: Verify Copilot continuation after API recreation
+        working-directory: deployment/docker
+        shell: bash
+        run: |
+          id=$(node -p "require('node:crypto').randomUUID()")
+          compose=(docker compose --env-file "$RUNNER_TEMP/orbin-compose.env")
+          "${compose[@]}" exec -T -e ORBIN_SESSION_TEST_ID="$id" api node --input-type=module - create < verify-copilot-session.mjs
+          "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 300 api
+          "${compose[@]}" exec -T -e ORBIN_SESSION_TEST_ID="$id" api node --input-type=module - resume < verify-copilot-session.mjs
       - name: Remove the isolated Compose release
         if: always()
         working-directory: deployment/docker

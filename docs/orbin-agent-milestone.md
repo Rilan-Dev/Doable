@@ -13,6 +13,10 @@ The DUR comparison uses the server snapshot `9cc32d20bf08f926c643f1ee9e90b1d3e47
 
 Approval coverage currently applies to the Supabase migration tool. Other integrations and the separate user-input registry still require a durable policy and recovery design. Provider continuation relies on the SDK's stored session state. An interrupted external action with an expired execution lease becomes uncertain and is never automatically repeated.
 
+The Compose API image sets `COPILOT_HOME` and mounts a node-owned `copilot_session_state` volume at its `session-state` directory. This retains the SDK's continuation data across API container replacement. The volume contains sensitive conversation data and must be access-controlled and backed up. See [GitHub's session persistence guidance](https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/session-persistence).
+
+Existing installations without this volume must first back up the current API container's `/home/node/.copilot/session-state` and restore it into the new volume with ownership `1000:1000` and restricted permissions. Quiesce active agent turns during the copy. Without the copy, existing SDK sessions cannot resume and Orbin starts a new session. The production bind-mounted deployment has not been migrated to this volume.
+
 ## Business workflows
 
 | DUR workflow | Orbin implementation | Remaining work |
@@ -43,6 +47,8 @@ The dashboard controls also passed a Chromium interaction and reload test agains
 ### Build and deployment evidence
 
 GitHub Actions [run 12](https://github.com/Rilan-Dev/Doable/actions/runs/52117421636) at `bd1e17f` passed the clean Compose build, fresh database migrations, API, web and WebSocket health checks, and static release snapshot tests on an isolated runner. The commit after `ec739f3` changes only the verification workflow. Static snapshot rollback is covered by tests. Production Compose recreation and rollback have not been verified.
+
+GitHub Actions [run 13](https://github.com/Rilan-Dev/Doable/actions/runs/52119534942) at `0aaa7d8` also passed a real Compose web-image promotion and rollback on the isolated runner. The candidate uses the same application image with a distinct marker. The check verifies the image identity and HTTP health before promotion, after promotion and after rollback. It exercises container recreation and image selection. It does not simulate a database downgrade or a production rollback.
 
 The production host experienced containerd shim and XFS I/O stalls during web-container replacement. A temporary web process inside the API container and a Caddy route restored service during the stall. Once Docker responded, the original `orbin-web` container started successfully with the `ec739f3` bind-mounted build. The recovery watchdog removed the Caddy override and exited. The temporary process and the unused recovery container were removed. The isolated QA database container is also absent. Public `/login` and `/api/health` returned HTTP 200 after the normal web service resumed.
 

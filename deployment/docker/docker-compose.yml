@@ -250,6 +250,9 @@ services:
     volumes:
       - api_projects:/app/services/api/projects
       - api_thumbnails:/app/services/api/thumbnails
+      # SDK session history and provider continuation state must survive API
+      # container replacement. Restrict access and include this in backups.
+      - copilot_session_state:/home/node/.copilot/session-state
       # Published static sites — written here by the deploy adapters, served
       # read-only by caddy from /srv/sites (path topology).
       - orbin_sites:/data/sites
@@ -407,6 +410,7 @@ volumes:
   postgres_data:
   api_projects:
   api_thumbnails:
+  copilot_session_state:
   ws_projects:
   caddy_data:
   caddy_config:
