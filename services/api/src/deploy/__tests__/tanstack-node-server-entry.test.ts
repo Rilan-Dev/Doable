@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { test } from "node:test";
+import assert from "node:assert/strict";
 import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,8 +16,7 @@ import { TANSTACK_NODE_SERVER_ENTRY } from "../tanstack-node-server-entry.js";
  *   3. serves dist/client/* static assets (200),
  *   4. honours the PORT/HOST env from the runtime adapter.
  */
-describe("TANSTACK_NODE_SERVER_ENTRY (deploy node server)", () => {
-  it("serves SSR and static client assets, listening on PORT/HOST", async () => {
+test("TanStack Node entry serves SSR and static assets on PORT/HOST", { timeout: 25_000 }, async () => {
     const dir = await mkdtemp(join(tmpdir(), "orbin-ts-shim-"));
     let proc: ChildProcess | undefined;
     try {
@@ -54,21 +54,20 @@ export { server as default };
       await waitForListen(proc!);
 
       const root = await fetch(`http://127.0.0.1:${port}/`);
-      expect(root.status).toBe(200);
-      expect(await root.text()).toContain("SSR-OK");
+      assert.equal(root.status, 200);
+      assert.ok((await root.text()).includes("SSR-OK"));
 
       const asset = await fetch(`http://127.0.0.1:${port}/app.js`);
-      expect(asset.status).toBe(200);
-      expect(await asset.text()).toContain("export const x");
+      assert.equal(asset.status, 200);
+      assert.ok((await asset.text()).includes("export const x"));
 
       const echo = await fetch(`http://127.0.0.1:${port}/echo`, { method: "POST" });
-      expect(echo.status).toBe(200);
-      expect(await echo.json()).toEqual({ method: "POST" });
+      assert.equal(echo.status, 200);
+      assert.deepEqual(await echo.json(), { method: "POST" });
     } finally {
       proc?.kill("SIGKILL");
       await rm(dir, { recursive: true, force: true });
     }
-  }, 25_000);
 });
 
 function waitForListen(proc: ChildProcess): Promise<void> {

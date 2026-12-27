@@ -457,9 +457,8 @@ export function getStorageNamespaceSnippet(projectId: string): string {
 }
 
 /**
- * Error capture + HMR detection script — captures uncaught errors,
- * unhandled promise rejections, console.error calls, Vite error overlays,
- * and detects HMR activity.
+ * Capture uncaught errors, unhandled promise rejections, console errors
+ * and Vite error overlays without controlling application navigation.
  */
 export const ERROR_CAPTURE_SNIPPET = `<script>
 (function() {
@@ -512,15 +511,6 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
   // real application 404 is never matched. This mirrors the HMR_WS / CONNECTOR_AUTH
   // drops above. See orbininfo/Lovable_import_preview_error_fix.md.
   var TANSTACK_DEV_ENTRY_RE = /virtual:tanstack-start-(?:dev-client|server)-entry|tanstack-start-dev-client-entry/i;
-  function appMounted() {
-    try {
-      var root = document.getElementById('root');
-      if (root && root.children && root.children.length > 0) return true;
-      var bodyText = (document.body && document.body.innerText) ? document.body.innerText : '';
-      return bodyText.replace(/\\s+/g, '').length > 0;
-    } catch (e) { return false; }
-  }
-
   function captureError(msg, source, line, col, stack) {
     if (msg && (msg.includes('ResizeObserver') || msg.includes('Script error') && !source)) return;
     if (msg && HMR_WS_RE.test(String(msg))) return;
@@ -578,129 +568,15 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
   observer.observe(document.documentElement, { childList: true, subtree: true });
 
   window.addEventListener('message', function(e) {
-    if (e.data && e.data.type === 'orbin-refresh') {
+    if (e.data && (e.data.type === 'orbin-refresh' || e.data.type === 'doable-refresh')) {
       window.location.reload();
     }
   });
 
-  // ─── Self-heal: reload once the dev server recovers ───────────
-  // After a build, the per-project Vite dev server is restarted ("Deploy
-  // preview"). The iframe can be left showing stale content (the scaffold
-  // splash or an older build) because Vite's own client cannot resync its
-  // module graph across a full server restart — so the user sees a frozen
-  // loading/scaffold preview and thinks NOTHING was built. When the HMR
-  // socket closes we poll this same URL; as soon as the proxy serves a real
-  // 200 (server back + final app), we force ONE reload so the iframe always
-  // lands on the finished app. A short per-window guard prevents reload loops.
-  var __orbinReloadArmed = false;
-  function __orbinArmReloadOnRecover() {
-    if (__orbinReloadArmed) return;
-    __orbinReloadArmed = true;
-    var tries = 0;
-    var iv = setInterval(function() {
-      tries++;
-      if (tries > 45) { clearInterval(iv); return; } // ~90s safety cap
-      try {
-        fetch(window.location.href, { method: 'GET', cache: 'no-store' })
-          .then(function(r) {
-            if (!r || !r.ok) return; // 503 retry page / server still warming
-            clearInterval(iv);
-            var now = Date.now();
-            var last = 0;
-            try { last = +(sessionStorage.getItem('__orbin_reload_at') || 0); } catch (e) {}
-            if (now - last > 8000) {
-              try { sessionStorage.setItem('__orbin_reload_at', String(now)); } catch (e) {}
-              window.location.reload();
-            } else {
-              __orbinReloadArmed = false;
-            }
-          })
-          .catch(function() {});
-      } catch (e) {}
-    }, 2000);
-  }
-
-  // ─── HMR detection ─────────────────────────────────────────
-  if (window.__vite_plugin_react_preamble_installed__ !== undefined || true) {
-    var hmrSocket = null;
-    var origWS = window.WebSocket;
-    window.WebSocket = function(url, protocols) {
-      var ws = protocols ? new origWS(url, protocols) : new origWS(url);
-      if (url && (url.includes('/__vite') || url.includes('/_next/webpack-hmr') || url.includes('ws') || url.includes(':' + location.port))) {
-        hmrSocket = ws;
-        ws.addEventListener('message', function(e) {
-          try {
-            var data = JSON.parse(e.data);
-            if (data.type === 'update' || data.type === 'full-reload') {
-              window.parent.postMessage({
-                type: 'orbin-hmr-update',
-                updateType: data.type,
-                timestamp: Date.now()
-              }, '*');
-            }
-            if (data.type === 'connected') {
-              window.parent.postMessage({
-                type: 'orbin-hmr-connected',
-                timestamp: Date.now()
-              }, '*');
-            }
-          } catch(ex) {}
-        });
-        ws.addEventListener('open', function() {
-          window.parent.postMessage({
-            type: 'orbin-hmr-connected',
-            timestamp: Date.now()
-          }, '*');
-        });
-        ws.addEventListener('close', function() {
-          // Dev server went away (restart after a build, or idle recycle).
-          // Recover by reloading once it answers again, so a stale/scaffold
-          // preview never gets stuck.
-          __orbinArmReloadOnRecover();
-        });
-      }
-      return ws;
-    };
-    window.WebSocket.prototype = origWS.prototype;
-    window.WebSocket.CONNECTING = origWS.CONNECTING;
-    window.WebSocket.OPEN = origWS.OPEN;
-    window.WebSocket.CLOSING = origWS.CLOSING;
-    window.WebSocket.CLOSED = origWS.CLOSED;
-  }
-
+  // Build completion controls automatic reloads. Error capture never
+  // replaces WebSocket or reloads a blank page on its own.
   window.addEventListener('load', function() {
     window.parent.postMessage({ type: 'orbin-preview-loaded' }, '*');
-    // ─── Blank-mount self-heal (first-compile recovery) ──────────
-    // A freshly-generated app can paint a blank #root on its very first
-    // compile — Vite's optimizeDeps cache isn't warm yet, or the
-    // react-refresh preamble loses a startup race — even though the dev
-    // server is UP and never drops its HMR socket. The HMR-close recovery
-    // above only fires on a server restart, so this case leaves the user
-    // staring at a white preview until they manually reload. Give the app
-    // a grace window to mount; if #root is still empty AND the body has no
-    // text, force ONE reload. A sessionStorage stamp caps it to a single
-    // self-heal per 30s so a genuinely-empty/erroring app never loops.
-    setTimeout(function() {
-      try {
-        if (appMounted()) {
-          // Mounted — clear the counter so a LATER blank (e.g. after a deploy)
-          // gets a fresh set of recovery reloads.
-          try { sessionStorage.removeItem('__orbin_blank_reloads'); } catch (e) {}
-          return;
-        }
-        // Bounded auto-recovery. A freshly-generated app can stay blank for the
-        // first few seconds while Vite finishes optimizing heavy deps (e.g.
-        // recharts) and serves transient 504s on the dep request — the import
-        // throws, nothing mounts. Reload a few times to ride that window out;
-        // cap at 3 so a genuinely-erroring app never loops forever.
-        var n = 0;
-        try { n = +(sessionStorage.getItem('__orbin_blank_reloads') || 0); } catch (e) {}
-        if (n < 3) {
-          try { sessionStorage.setItem('__orbin_blank_reloads', String(n + 1)); } catch (e) {}
-          setTimeout(function() { window.location.reload(); }, 1500);
-        }
-      } catch (e) {}
-    }, 4000);
   });
 })();
 </script>`;

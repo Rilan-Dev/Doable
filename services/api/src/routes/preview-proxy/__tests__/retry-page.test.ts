@@ -51,3 +51,30 @@ test("error capture leaves WebSocket lifecycle and navigation to the application
   assert.equal((ERROR_CAPTURE_SNIPPET.match(/window\.location\.reload\(/g) ?? []).length, 1);
   assert.match(ERROR_CAPTURE_SNIPPET, /doable-refresh/);
 });
+
+test("loading a preview never schedules a reload or replaces WebSocket", () => {
+  const handlers: Record<string, (event?: unknown) => void> = {};
+  const timers: unknown[] = [];
+  let reloads = 0;
+  const websocket = function WebSocket() {};
+  const window = {
+    WebSocket: websocket,
+    location: { reload: () => reloads++ },
+    parent: { postMessage() {} },
+    addEventListener: (name: string, handler: (event?: unknown) => void) => { handlers[name] = handler; },
+  };
+  runInNewContext(script(ERROR_CAPTURE_SNIPPET), {
+    window,
+    document: { documentElement: {} },
+    console: { error() {} },
+    MutationObserver: class { observe() {} },
+    setTimeout: (fn: unknown) => timers.push(fn),
+    clearTimeout() {},
+  });
+  handlers.load();
+  assert.equal(window.WebSocket, websocket);
+  assert.equal(timers.length, 0);
+  assert.equal(reloads, 0);
+  handlers.message({ data: { type: "orbin-refresh" } });
+  assert.equal(reloads, 1);
+});
