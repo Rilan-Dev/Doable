@@ -46,9 +46,11 @@ The dashboard controls also passed a Chromium interaction and reload test agains
 
 ### Build and deployment evidence
 
-GitHub Actions [run 12](https://github.com/Rilan-Dev/Doable/actions/runs/52117421636) at `bd1e17f` passed the clean Compose build, fresh database migrations, API, web and WebSocket health checks, and static release snapshot tests on an isolated runner. The commit after `ec739f3` changes only the verification workflow. Static snapshot rollback is covered by tests. Production Compose recreation and rollback have not been verified.
+GitHub Actions [run 12](https://github.com/Rilan-Dev/Doable/actions/runs/52117421636) at `bd1e17f` passed the clean Compose build, fresh database migrations, API, web and WebSocket health checks, and static release snapshot tests on an isolated runner. That commit changes only the verification workflow after the application code at `ec739f3`. Static snapshot rollback is covered by tests. Production Compose recreation and rollback have not been verified.
 
 GitHub Actions [run 13](https://github.com/Rilan-Dev/Doable/actions/runs/52119534942) at `0aaa7d8` also passed a real Compose web-image promotion and rollback on the isolated runner. The candidate uses the same application image with a distinct marker. The check verifies the image identity and HTTP health before promotion, after promotion and after rollback. It exercises container recreation and image selection. It does not simulate a database downgrade or a production rollback.
+
+GitHub Actions [run 14](https://github.com/Rilan-Dev/Doable/actions/runs/52121423914) at `419c378` passed the clean build, web promotion and rollback, and Copilot continuation across API container recreation. A local test provider checked that the resumed request included the previous turn. The real provider's internal state format remains managed by the SDK.
 
 The production host experienced containerd shim and XFS I/O stalls during web-container replacement. A temporary web process inside the API container and a Caddy route restored service during the stall. Once Docker responded, the original `orbin-web` container started successfully with the `ec739f3` bind-mounted build. The recovery watchdog removed the Caddy override and exited. The temporary process and the unused recovery container were removed. The isolated QA database container is also absent. Public `/login` and `/api/health` returned HTTP 200 after the normal web service resumed.
 
