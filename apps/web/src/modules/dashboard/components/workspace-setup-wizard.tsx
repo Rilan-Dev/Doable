@@ -20,7 +20,7 @@ import { apiFetch } from "@/lib/api";
 const COLOR_OPTIONS = [
   { value: "blue", class: "bg-blue-500" },
   { value: "green", class: "bg-green-500" },
-  { value: "purple", class: "bg-purple-500" },
+  { value: "purple", class: "bg-brand-500" },
   { value: "orange", class: "bg-orange-500" },
   { value: "pink", class: "bg-pink-500" },
   { value: "yellow", class: "bg-yellow-500" },

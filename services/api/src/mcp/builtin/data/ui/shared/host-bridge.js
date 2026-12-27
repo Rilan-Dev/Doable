@@ -8,25 +8,25 @@
  * Message shapes (from PRD 06-mcp-integration.md §postMessage protocol):
  *
  *   iframe → host:
- *     { type: "doable.data.request", id: "rpc-1", op: "query",
+ *     { type: "orbin.data.request", id: "rpc-1", op: "query",
  *       body: { sql: "SELECT ...", params: [], row_cap: 50 } }
  *
  *   host → iframe (success):
- *     { type: "doable.data.response", id: "rpc-1",
+ *     { type: "orbin.data.response", id: "rpc-1",
  *       body: { ok: true, rows: [...], rowCount: 12, fields: [...], elapsed_ms: 7 } }
  *
  *   host → iframe (error):
- *     { type: "doable.data.response", id: "rpc-1",
+ *     { type: "orbin.data.response", id: "rpc-1",
  *       body: { ok: false, error: { code: "RLS_DENIED", message: "..." } } }
  *
  *   host → iframe (initial handshake):
- *     { type: "doable.data.ready", token: "eyJ...", projectId: "...", workspaceId: "..." }
+ *     { type: "orbin.data.ready", token: "eyJ...", projectId: "...", workspaceId: "..." }
  */
 
 let _rpcCounter = 0;
 const _pending = new Map(); // id → { resolve, reject }
 
-/** Populated once the host sends doable.data.ready */
+/** Populated once the host sends orbin.data.ready */
 export const context = {
   token: null,
   projectId: null,
@@ -55,7 +55,7 @@ export function request(op, body, timeoutMs = 15000) {
     const id = "rpc-" + (++_rpcCounter);
     let timer = setTimeout(() => {
       _pending.delete(id);
-      reject(new Error("doable.data.request timeout: " + op));
+      reject(new Error("orbin.data.request timeout: " + op));
     }, timeoutMs);
 
     _pending.set(id, {
@@ -64,7 +64,7 @@ export function request(op, body, timeoutMs = 15000) {
     });
 
     window.parent.postMessage(
-      { type: "doable.data.request", id, op, body },
+      { type: "orbin.data.request", id, op, body },
       "*",
     );
   });
@@ -96,7 +96,7 @@ window.addEventListener("message", (event) => {
   const msg = event.data;
   if (!msg || typeof msg !== "object") return;
 
-  if (msg.type === "doable.data.ready") {
+  if (msg.type === "orbin.data.ready") {
     context.token       = msg.token       ?? null;
     context.projectId   = msg.projectId   ?? null;
     context.workspaceId = msg.workspaceId ?? null;
@@ -108,7 +108,7 @@ window.addEventListener("message", (event) => {
     return;
   }
 
-  if (msg.type === "doable.data.response") {
+  if (msg.type === "orbin.data.response") {
     const handler = _pending.get(msg.id);
     if (!handler) return;
     _pending.delete(msg.id);

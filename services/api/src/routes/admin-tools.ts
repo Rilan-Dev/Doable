@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { sql } from "../db/index.js";
-import { modeToolQueries } from "@doable/db";
+import { modeToolQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
 
@@ -12,20 +12,20 @@ export const adminToolsRoutes = new Hono<AuthEnv>({ strict: false });
 adminToolsRoutes.use("*", authMiddleware);
 adminToolsRoutes.use("*", platformAdminMiddleware);
 
-// All known tools (Doable + SDK built-in)
+// All known tools (Orbin + SDK built-in)
 const KNOWN_TOOLS = [
-  { name: "create_file", category: "doable", description: "Create a new file with content" },
-  { name: "edit_file", category: "doable", description: "Replace entire file content" },
-  { name: "read_file", category: "doable", description: "Read full file contents" },
-  { name: "list_files", category: "doable", description: "List all files in project" },
-  { name: "install_package", category: "doable", description: "Run npm install for packages" },
-  { name: "deploy_preview", category: "doable", description: "Deploy to preview URL" },
-  { name: "ask_clarification", category: "doable", description: "Ask user clarifying questions" },
-  { name: "create_plan", category: "doable", description: "Create step-by-step plan" },
-  { name: "mark_step_complete", category: "doable", description: "Mark a plan step as completed" },
-  { name: "provision_supabase", category: "doable", description: "Provision Supabase project" },
-  { name: "request_integration", category: "doable", description: "Request third-party integration" },
-  { name: "search_files", category: "doable", description: "Search for files by pattern" },
+  { name: "create_file", category: "orbin", description: "Create a new file with content" },
+  { name: "edit_file", category: "orbin", description: "Replace entire file content" },
+  { name: "read_file", category: "orbin", description: "Read full file contents" },
+  { name: "list_files", category: "orbin", description: "List all files in project" },
+  { name: "install_package", category: "orbin", description: "Run npm install for packages" },
+  { name: "deploy_preview", category: "orbin", description: "Deploy to preview URL" },
+  { name: "ask_clarification", category: "orbin", description: "Ask user clarifying questions" },
+  { name: "create_plan", category: "orbin", description: "Create step-by-step plan" },
+  { name: "mark_step_complete", category: "orbin", description: "Mark a plan step as completed" },
+  { name: "provision_supabase", category: "orbin", description: "Provision Supabase project" },
+  { name: "request_integration", category: "orbin", description: "Request third-party integration" },
+  { name: "search_files", category: "orbin", description: "Search for files by pattern" },
   { name: "view", category: "sdk", description: "SDK: View file contents" },
   { name: "grep", category: "sdk", description: "SDK: Search file contents" },
   { name: "glob", category: "sdk", description: "SDK: Find files by glob pattern" },

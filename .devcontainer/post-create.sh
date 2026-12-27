@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Post-create script for Doable Codespaces / Dev Container.
+# Post-create script for Orbin Codespaces / Dev Container.
 # Spec: .devcontainer/devcontainer.json + deployment/docker/docker-compose.dev.yml
 set -euo pipefail
 

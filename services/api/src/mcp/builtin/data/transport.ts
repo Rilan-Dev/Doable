@@ -1,5 +1,5 @@
 /**
- * In-process MCP transport for the builtin `doable.data` control plane
+ * In-process MCP transport for the builtin `orbin.data` control plane
  * (PRD per-app-db 06-mcp-integration). Satisfies the same McpTransport interface
  * as the HTTP/stdio transports so ConnectorManager treats it identically
  * (listTools / callTool / eviction / audit), but instead of JSON-RPC over a
@@ -19,7 +19,7 @@ import { sql } from "../../../db/index.js";
 import { runOnProject } from "../../../data-worker/pool.js";
 import { introspectSchema, inspectTable } from "../../../data-worker/schema.js";
 import { applyMigration } from "../../../data-worker/migrate.js";
-import { DOABLE_APP_DB_ROW_CAP, DOABLE_APP_DB_QUERY_TIMEOUT_MS, DOABLE_APP_DB_EXEC_TIMEOUT_MS } from "../../../data-worker/config.js";
+import { ORBIN_APP_DB_ROW_CAP, ORBIN_APP_DB_QUERY_TIMEOUT_MS, ORBIN_APP_DB_EXEC_TIMEOUT_MS } from "../../../data-worker/config.js";
 import type { WorkerRequest, WorkerResponse } from "../../../data-worker/types.js";
 
 /** The five tool descriptions the AI sees (matches 06 §"Tool definitions"). */
@@ -50,7 +50,7 @@ export const DATA_TOOL_DEFS = [
   },
   {
     name: "data.migrate",
-    description: "Apply a named migration. Idempotent: replaying the same migration_id is a no-op. Recorded in _doable_migrations.",
+    description: "Apply a named migration. Idempotent: replaying the same migration_id is a no-op. Recorded in _orbin_migrations.",
     inputSchema: {
       type: "object",
       properties: { migration_id: { type: "string", pattern: "^[a-z0-9_-]{1,80}$" }, sql: { type: "string", maxLength: 65536 } },
@@ -61,7 +61,7 @@ export const DATA_TOOL_DEFS = [
     name: "data.schema",
     description: "List tables, columns, indexes, and RLS policies. Read-only; safe anytime. Use it to self-verify migrations.",
     inputSchema: { type: "object", properties: {} },
-    _meta: { ui: { resourceUri: "ui://doable.data/schema-inspector", permissions: ["read"], csp: ["default-src 'self'", "script-src 'self'"] } },
+    _meta: { ui: { resourceUri: "ui://orbin.data/schema-inspector", permissions: ["read"], csp: ["default-src 'self'", "script-src 'self'"] } },
   },
   {
     name: "data.inspect",
@@ -77,7 +77,7 @@ export const DATA_TOOL_DEFS = [
       },
       required: ["table"],
     },
-    _meta: { ui: { resourceUri: "ui://doable.data/table-inspector?table={table}", permissions: ["read"], csp: ["default-src 'self'", "script-src 'self'"] } },
+    _meta: { ui: { resourceUri: "ui://orbin.data/table-inspector?table={table}", permissions: ["read"], csp: ["default-src 'self'", "script-src 'self'"] } },
   },
 ] as const;
 
@@ -110,7 +110,7 @@ export class DataBuiltinTransport implements McpTransport {
         return {
           protocolVersion: "2024-11-05",
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "doable.data", version: "1.0.0" },
+          serverInfo: { name: "orbin.data", version: "1.0.0" },
         };
       case "tools/list":
         return { tools: DATA_TOOL_DEFS };
@@ -131,7 +131,7 @@ export class DataBuiltinTransport implements McpTransport {
    * Cached project-owner id used as the DEFAULT app.user_id for the AI's
    * build-time data writes. `undefined` = unresolved, `null` = none found.
    *
-   * The AI's data.* tool calls carry no end-user (`x-doable-app-user`) header,
+   * The AI's data.* tool calls carry no end-user (`x-orbin-app-user`) header,
    * so before this they defaulted to app_user_id="" — the self-stamping
    * `created_by` DEFAULT then resolved to the all-zero anon UUID. Owner-scoped
    * RLS (`created_by = current_setting('app.user_id')`) subsequently hid every
@@ -185,8 +185,8 @@ export class DataBuiltinTransport implements McpTransport {
           sql: String(args.sql ?? ""),
           params: Array.isArray(args.params) ? args.params : [],
           app_user_id: typeof args.app_user_id === "string" ? args.app_user_id : await this.resolveOwnerUserId(),
-          row_cap: typeof args.row_cap === "number" ? args.row_cap : DOABLE_APP_DB_ROW_CAP,
-          timeout_ms: DOABLE_APP_DB_QUERY_TIMEOUT_MS,
+          row_cap: typeof args.row_cap === "number" ? args.row_cap : ORBIN_APP_DB_ROW_CAP,
+          timeout_ms: ORBIN_APP_DB_QUERY_TIMEOUT_MS,
         });
         return this.toContent(this.envelope(resp), !resp.ok);
       }
@@ -198,7 +198,7 @@ export class DataBuiltinTransport implements McpTransport {
           // Default seed/DML inside an exec body to the owner too (see
           // resolveOwnerUserId); falls back to null when no owner is resolvable.
           app_user_id: typeof args.app_user_id === "string" ? args.app_user_id : ((await this.resolveOwnerUserId()) || null),
-          timeout_ms: DOABLE_APP_DB_EXEC_TIMEOUT_MS,
+          timeout_ms: ORBIN_APP_DB_EXEC_TIMEOUT_MS,
         });
         return this.toContent(this.envelope(resp), !resp.ok);
       }

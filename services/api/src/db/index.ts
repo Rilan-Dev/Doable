@@ -21,14 +21,14 @@ const dbDebug = (
   _parameters: unknown[],
   _paramTypes: unknown[],
 ): void => {
-  if (process.env.DOABLE_DB_DEBUG === "1") {
+  if (process.env.ORBIN_DB_DEBUG === "1") {
     const normalized = query.replace(/\s+/g, " ").trim().slice(0, 200);
     console.log(`[DB:debug] ${normalized}`);
   }
 };
 
 // Widen the type to `postgres.Sql` (= Sql<{}>) so the client is structurally
-// compatible with the `@doable/db` query functions, which all declare their
+// compatible with the `@orbin/db` query functions, which all declare their
 // parameter as `postgres.Sql`. The `types: { bigint }` runtime option still
 // runs — big integers still come back as native `bigint` — we just don't
 // advertise that in the exported TYPE, which would otherwise force every
@@ -85,7 +85,7 @@ export const sql: postgres.Sql = new Proxy(realSql, {
     const tx = txAls.getStore();
     // postgres.js transaction objects do not expose `.begin` — nested
     // transactions inside an existing tx are spelled `.savepoint(fn)`.
-    // Library code (e.g. @doable/db's workspaceQueries.create) calls
+    // Library code (e.g. @orbin/db's workspaceQueries.create) calls
     // `sql.begin(fn)` defensively when no explicit tx is passed. Under
     // `authMiddlewareWithRls` that runs inside the request's outer tx,
     // so we transparently translate `.begin` → `.savepoint`, preserving

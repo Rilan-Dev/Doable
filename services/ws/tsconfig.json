@@ -8,8 +8,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@doable/shared": ["../../packages/shared/src"],
-      "@doable/shared/*": ["../../packages/shared/src/*"]
+      "@orbin/shared": ["../../packages/shared/src"],
+      "@orbin/shared/*": ["../../packages/shared/src/*"]
     }
   },
   "include": ["src/**/*.ts", "../../packages/shared/src/**/*.ts"],

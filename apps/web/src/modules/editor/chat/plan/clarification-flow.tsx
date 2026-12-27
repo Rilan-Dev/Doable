@@ -2,7 +2,7 @@
 
 import { memo, useState, useCallback } from "react";
 import { HelpCircle, Check, ChevronRight } from "lucide-react";
-import type { ClarificationQuestion } from "@doable/shared/types/ai";
+import type { ClarificationQuestion } from "@orbin/shared/types/ai";
 import { ClarificationCard } from "./clarification-card";
 
 interface ClarificationFlowProps {

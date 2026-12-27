@@ -24,8 +24,8 @@ import { resolveImport } from "../resolve-import";
 
 declare global {
   interface Window {
-    __DOABLE_RUNTIME_NONCE__?: string;
-    __DOABLE_PARENT_ORIGIN__?: string;
+    __ORBIN_RUNTIME_NONCE__?: string;
+    __ORBIN_PARENT_ORIGIN__?: string;
     Babel?: { transform(code: string, opts: Record<string, unknown>): { code?: string | null } };
     Recharts?: Record<string, unknown>;
     React?: unknown;
@@ -34,12 +34,12 @@ declare global {
   }
 }
 
-const nonce = window.__DOABLE_RUNTIME_NONCE__ ?? "";
+const nonce = window.__ORBIN_RUNTIME_NONCE__ ?? "";
 // Baked into the srcdoc by the editor from its own location.origin. This
 // frame's origin is opaque, but the PARENT's is known, so messages go to
 // that exact origin rather than "*": error text can carry Babel code frames
 // of the user's source, which must not reach any other embedder.
-const parentOrigin = window.__DOABLE_PARENT_ORIGIN__ ?? "";
+const parentOrigin = window.__ORBIN_PARENT_ORIGIN__ ?? "";
 
 function post(msg: SandboxMessage): void {
   if (!parentOrigin) return; // not embedded by the editor — stay silent
@@ -141,10 +141,10 @@ function applyProjectCss(files: Record<string, string>): void {
     .filter(([p]) => p.endsWith(".css"))
     .map(([, src]) => src.replace(/@import\s+["']tailwindcss(?:\/[^"']*)?["']\s*;?/g, ""))
     .join("\n");
-  let el = document.getElementById("doable-project-css");
+  let el = document.getElementById("orbin-project-css");
   if (!el) {
     el = document.createElement("style");
-    el.id = "doable-project-css";
+    el.id = "orbin-project-css";
     el.setAttribute("type", "text/tailwindcss");
     document.head.appendChild(el);
   }

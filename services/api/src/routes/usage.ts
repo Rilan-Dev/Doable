@@ -2,10 +2,10 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../db/index.js";
-import { workspaceQueries } from "@doable/db";
+import { workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { usageService } from "../services/usage-service.js";
-import type { WorkspaceRole } from "@doable/shared";
+import type { WorkspaceRole } from "@orbin/shared";
 
 const workspaces = workspaceQueries(sql);
 

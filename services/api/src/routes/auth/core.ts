@@ -2,11 +2,11 @@ import { Hono } from "hono";
 import * as argon2 from "argon2";
 import { randomBytes, createHash } from "node:crypto";
 import { sql } from "../../db/index.js";
-import { authQueries } from "@doable/db/queries/auth.js";
-import { userQueries } from "@doable/db/queries/users.js";
-import { securityQueries } from "@doable/db/queries/security.js";
-import { mfaQueries } from "@doable/db/queries/mfa.js";
-import { signupApprovalQueries } from "@doable/db/queries/signup-approval.js";
+import { authQueries } from "@orbin/db/queries/auth.js";
+import { userQueries } from "@orbin/db/queries/users.js";
+import { securityQueries } from "@orbin/db/queries/security.js";
+import { mfaQueries } from "@orbin/db/queries/mfa.js";
+import { signupApprovalQueries } from "@orbin/db/queries/signup-approval.js";
 import { verifyRefreshToken, signAccessToken, signRefreshToken } from "../../lib/jwt.js";
 import { authMiddleware } from "../../middleware/auth.js";
 import { sendTemplatedEmail } from "../../lib/email.js";
@@ -238,7 +238,7 @@ coreAuthRoutes.get("/me", authMiddleware, async (c) => {
 // Update the authenticated user's own profile. Only display_name is editable
 // here; email changes go through a separate verification flow. The settings
 // page called this endpoint but no handler existed, so every save returned a
-// silent 404 and the edit was discarded (see doableinfo/display_name.md).
+// silent 404 and the edit was discarded (see orbininfo/display_name.md).
 coreAuthRoutes.patch("/me", authMiddleware, async (c) => {
   const userId = c.get("userId" as never) as string;
   const body = await c.req.json().catch(() => ({}));
@@ -303,7 +303,7 @@ async function processForgotPassword(emailInput: unknown): Promise<{ ok: true } 
     // registered and break the enumeration guard. But DO capture the
     // enqueue result and emit a structured log ops can alert on, instead of
     // fire-and-forget: a silently dropped reset email is exactly the failure
-    // reported in doableinfo/forgot_password.md. The client still gets the
+    // reported in orbininfo/forgot_password.md. The client still gets the
     // generic 200 either way, so the enumeration guard is preserved.
     const emailHash = createHash("sha256").update(user.email).digest("hex");
     const enqueued = await sendTemplatedEmail(user.email, "password-reset", {

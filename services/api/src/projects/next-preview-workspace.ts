@@ -2,9 +2,9 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { join, resolve, relative, isAbsolute, dirname } from "node:path";
 import { createRequire } from "node:module";
 
-const mirrorName = ".doable-next-preview";
+const mirrorName = ".orbin-next-preview";
 const configs = ["next.config.mjs","next.config.js","next.config.cjs","next.config.ts"];
-const excluded = new Set([mirrorName,".next",".git",".doable","node_modules",...configs]);
+const excluded = new Set([mirrorName,".next",".git",".orbin","node_modules",...configs]);
 function info(p: string) { try { return lstatSync(p); } catch { return null; } }
 function ensureDirectory(p: string) {
   const st = info(p);

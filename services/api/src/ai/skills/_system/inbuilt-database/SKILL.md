@@ -5,13 +5,13 @@ description: "Built-in per-project PGlite database — no external DB needed. Tr
 
 # Inbuilt Database
 
-Every Doable project has a built-in PGlite (PostgreSQL-compatible) database that is per-project and isolated. You do **not** need Supabase, localStorage, an external API, or any third-party database service — the database is already there.
+Every Orbin project has a built-in PGlite (PostgreSQL-compatible) database that is per-project and isolated. You do **not** need Supabase, localStorage, an external API, or any third-party database service — the database is already there.
 
 ## Core rules
 
-1. **The inbuilt DB is the ONLY persistence layer.** Whenever the user wants to store, save, persist, or retrieve data, you MUST use the inbuilt database: create the schema with `data.migrate` at build time, and read/write it from app code via `import { db } from "@doable/data"`.
+1. **The inbuilt DB is the ONLY persistence layer.** Whenever the user wants to store, save, persist, or retrieve data, you MUST use the inbuilt database: create the schema with `data.migrate` at build time, and read/write it from app code via `import { db } from "@orbin/data"`.
 2. **🚫 localStorage / sessionStorage / IndexedDB / in-memory arrays are FORBIDDEN as the data store.** Never fall back to them to persist user records (tasks, leads, posts, notes, etc.). They are acceptable ONLY for trivial ephemeral UI state (e.g. "dark mode on", "sidebar collapsed", a draft being typed) — never as the place real data lives.
-3. **`@doable/data` is PRE-LINKED, not missing.** It is deliberately absent from `package.json` yet fully resolvable — the platform links it into `node_modules` of every project. Just `import { db } from "@doable/data"`. NEVER add it to `package.json` and NEVER run install_package for it. Its absence from the dependency list does NOT mean it is unavailable, and is NOT a reason to fall back to localStorage.
+3. **`@orbin/data` is PRE-LINKED, not missing.** It is deliberately absent from `package.json` yet fully resolvable — the platform links it into `node_modules` of every project. Just `import { db } from "@orbin/data"`. NEVER add it to `package.json` and NEVER run install_package for it. Its absence from the dependency list does NOT mean it is unavailable, and is NOT a reason to fall back to localStorage.
 4. **Never suggest an external database.** You do not need Supabase or any third-party DB — the inbuilt one is already there.
 5. **Always check `data.schema` first** before writing app code that references a table. Never invent table or column names without verification.
 6. **⛔ SCHEMA-FIRST HARD GATE.** Create every table with `data.migrate` (use `CREATE TABLE IF NOT EXISTS`) BEFORE writing the app code that queries it. The runtime `db.query` path only accepts `SELECT/INSERT/UPDATE/DELETE` — it rejects `CREATE TABLE`, and `db.exec` throws in app code. A table you reference from `db.query` but never migrated does not exist, so every query fails silently and the app shows no data. Order: (1) `data.migrate` → (2) `data.schema` to verify → (3) write app code.
@@ -69,18 +69,18 @@ Add `workspace_id uuid NOT NULL` and a second RLS policy that joins through a wo
 
 ## Runtime: generated app code
 
-In generated TypeScript/React code, import the pre-linked `@doable/data` package (do NOT add it to package.json, do NOT install_package it — it is already resolvable):
+In generated TypeScript/React code, import the pre-linked `@orbin/data` package (do NOT add it to package.json, do NOT install_package it — it is already resolvable):
 
 ```ts
-import { db } from "@doable/data";
+import { db } from "@orbin/data";
 ```
 
-The user's identity token is injected automatically by the preview runtime (`globalThis.__DOABLE_DATA_TOKEN`) — you do not need to pass it manually.
+The user's identity token is injected automatically by the preview runtime (`globalThis.__ORBIN_DATA_TOKEN`) — you do not need to pass it manually.
 
 Every call returns a `{ ok, rows, rowCount, error }` result — it does NOT throw on a SQL error. Always check `ok` before using `rows`:
 
 ```ts
-import { db } from "@doable/data";
+import { db } from "@orbin/data";
 
 const r = await db.query<{ id: string; title: string }>(
   "SELECT id, title FROM tasks ORDER BY created_at DESC LIMIT $1",
@@ -96,7 +96,7 @@ const tasks = r.rows; // typed rows
 ### Query pattern (always parameterised)
 
 ```ts
-import { db } from "@doable/data";
+import { db } from "@orbin/data";
 
 // SELECT
 const result = await db.query<{ id: string; title: string }>(

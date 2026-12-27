@@ -8,7 +8,7 @@
 import type { EmailProvider, EmailMessage, EmailSendResult } from "./provider.js";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const EMAIL_FROM = process.env.EMAIL_FROM ?? "Doable <noreply@doable.me>";
+const EMAIL_FROM = process.env.EMAIL_FROM ?? "Orbin <noreply@orbin.example>";
 const RESEND_API_URL = "https://api.resend.com/emails";
 
 export function createResendProvider(): EmailProvider | null {

@@ -1,7 +1,7 @@
 /**
  * ensureDataConnectorForProject
  *
- * Idempotently provisions the built-in `doable.data` MCP connector row and
+ * Idempotently provisions the built-in `orbin.data` MCP connector row and
  * its five default tool-override rows for a single project.
  *
  * Called:
@@ -12,7 +12,7 @@
  * but scoped to project-level rows (scope = 'project').
  */
 
-import { connectorQueries } from "@doable/db";
+import { connectorQueries } from "@orbin/db";
 import { sql } from "../../../db/index.js";
 import { BUILTIN_DATA_TOOLS, buildCapabilitiesCache } from "./connector-spec.js";
 
@@ -48,7 +48,7 @@ export async function ensureDataConnectorForProject(
       projectId,
       createdBy: ownerUserId,
       scope: "project",
-      name: "Doable Per-App Database",
+      name: "Orbin Per-App Database",
       description:
         "Built-in: per-project PGlite. Use data.query for runtime DML, data.migrate for schema.",
       transportType: "stdio",
@@ -67,7 +67,7 @@ export async function ensureDataConnectorForProject(
 
     connectorId = row.id;
     console.log(
-      `[builtin-data] Provisioned doable.data connector ${connectorId} for project ${projectId}`,
+      `[builtin-data] Provisioned orbin.data connector ${connectorId} for project ${projectId}`,
     );
   }
 

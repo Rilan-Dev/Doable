@@ -2,7 +2,7 @@
 
 This is Remotion's signature use case: generate one video per row of a dataset (certificates, year-in-review recaps, personalized invites, invoice explainer clips) by feeding different `props` into the same composition.
 
-> **In a Doable build session, sections 1–2 apply; sections 3–4 do not run there.** The props-driven composition and `calculateMetadata` are just component code — build them normally, and preview a representative row by passing its props to `<Player>`.
+> **In a Orbin build session, sections 1–2 apply; sections 3–4 do not run there.** The props-driven composition and `calculateMetadata` are just component code — build them normally, and preview a representative row by passing its props to `<Player>`.
 >
 > To let the user actually export a row as video, render it **in the browser** with `@remotion/web-renderer`: pass that row's data as **`inputProps`, a top-level sibling of `composition`** — not as the composition's `defaultProps`, which is a type error for any component that takes props. A per-row "Export video" button works well, and looping it over a handful of selected rows client-side is fine for small batches:
 >

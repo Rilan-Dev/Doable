@@ -101,7 +101,7 @@ export function McpPanel({ workspaceId }: McpPanelProps) {
       const top = window.screenY + (window.outerHeight - height) / 2;
       const popup = window.open(
         authorizationUrl,
-        "doable-mcp-oauth",
+        "orbin-mcp-oauth",
         `width=${width},height=${height},left=${left},top=${top},popup=1`,
       );
       if (!popup) {
@@ -111,7 +111,7 @@ export function McpPanel({ workspaceId }: McpPanelProps) {
       let pollTimer: ReturnType<typeof setInterval> | undefined;
       const messageHandler = (ev: MessageEvent) => {
         const data = ev.data;
-        if (!data || typeof data !== "object" || data.type !== "doable:mcp-oauth-complete") return;
+        if (!data || typeof data !== "object" || data.type !== "orbin:mcp-oauth-complete") return;
         window.removeEventListener("message", messageHandler);
         if (pollTimer) clearInterval(pollTimer);
         void refresh();

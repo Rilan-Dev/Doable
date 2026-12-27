@@ -12,7 +12,7 @@ export const BRAND_THEMES: { value: BrandTheme; label: string; preview: string }
   { value: "rose", label: "Rose", preview: "#E11D48" },
 ];
 
-const STORAGE_KEY = "doable_brand_theme";
+const STORAGE_KEY = "orbin_brand_theme";
 
 function applyBrandTheme(theme: BrandTheme) {
   document.documentElement.setAttribute("data-brand", theme);
@@ -20,8 +20,9 @@ function applyBrandTheme(theme: BrandTheme) {
 
 export function useBrandTheme() {
   const [brandTheme, setBrandTheme] = useState<BrandTheme>(() => {
-    if (typeof window === "undefined") return "purple";
-    return (localStorage.getItem(STORAGE_KEY) as BrandTheme) ?? "purple";
+    if (typeof window === "undefined") return "emerald";
+    const saved = localStorage.getItem(STORAGE_KEY) as BrandTheme | null;
+    return saved && saved !== "purple" && BRAND_THEMES.some((theme) => theme.value === saved) ? saved : "emerald";
   });
 
   useEffect(() => {

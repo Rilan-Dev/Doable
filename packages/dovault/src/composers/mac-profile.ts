@@ -11,7 +11,7 @@ import type {
 
 const APPARMOR_PROFILES_PATH = "/sys/kernel/security/apparmor/profiles";
 const SELINUX_ENFORCE_PATH = "/sys/fs/selinux/enforce";
-const APPARMOR_PROFILE_FILE = "/etc/apparmor.d/doable-ai-bash";
+const APPARMOR_PROFILE_FILE = "/etc/apparmor.d/orbin-ai-bash";
 
 async function pathExists(p: string): Promise<boolean> {
   try {
@@ -57,7 +57,7 @@ export const macProfile: Composer = {
           const hasSelinux = await pathExists(SELINUX_ENFORCE_PATH);
 
           if (hasApparmor) {
-            // Prefer AppArmor (Doable default on Ubuntu/Debian).
+            // Prefer AppArmor (Orbin default on Ubuntu/Debian).
             const profileExists = await pathExists(APPARMOR_PROFILE_FILE);
             if (!profileExists) {
               console.warn(
@@ -75,21 +75,21 @@ export const macProfile: Composer = {
           }
 
           if (hasSelinux) {
-            // TODO: load Doable SELinux module via `semodule -i doable.pp`
+            // TODO: load Orbin SELinux module via `semodule -i orbin.pp`
             console.warn(
-              `[mac-profile] SELinux detected but not yet wired — skipping (TODO: semodule -i doable.pp)`,
+              `[mac-profile] SELinux detected but not yet wired — skipping (TODO: semodule -i orbin.pp)`,
             );
             return;
           }
 
           // Neither MAC system available.
-          const allowNoMac = process.env.DOABLE_ALLOW_NO_MAC === "1";
-          const hardening = process.env.DOABLE_HARDENING_LEVEL ?? "";
+          const allowNoMac = process.env.ORBIN_ALLOW_NO_MAC === "1";
+          const hardening = process.env.ORBIN_HARDENING_LEVEL ?? "";
           const isHardenedEnv = hardening === "staging" || hardening === "prod";
           if (isHardenedEnv && !allowNoMac) {
             throw new ComposerError(
               "mac-profile",
-              `no MAC system (AppArmor/SELinux) present in DOABLE_HARDENING_LEVEL=${hardening}; set DOABLE_ALLOW_NO_MAC=1 to override`,
+              `no MAC system (AppArmor/SELinux) present in ORBIN_HARDENING_LEVEL=${hardening}; set ORBIN_ALLOW_NO_MAC=1 to override`,
             );
           }
           console.warn(`[mac-profile] no MAC system present; relying on user-mode jail only`);

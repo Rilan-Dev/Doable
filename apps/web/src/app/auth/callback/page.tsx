@@ -115,7 +115,7 @@ function CallbackHandler() {
             res.user.email,
           avatarUrl: res.user.avatarUrl,
         };
-        localStorage.setItem("doable_auth_user", JSON.stringify(user));
+        localStorage.setItem("orbin_auth_user", JSON.stringify(user));
         setStatus(safeReturnTo ? "Redirecting..." : "Redirecting to dashboard...");
         router.replace(redirectTarget);
       })
@@ -131,7 +131,7 @@ function CallbackHandler() {
             displayName: payload.email?.split("@")[0] ?? "User",
             avatarUrl: null,
           };
-          localStorage.setItem("doable_auth_user", JSON.stringify(user));
+          localStorage.setItem("orbin_auth_user", JSON.stringify(user));
         } catch {
           // If JWT decode also fails, the AuthProvider will call /auth/me on mount
         }
@@ -164,7 +164,7 @@ function CallbackHandler() {
           res.user.email,
         avatarUrl: res.user.avatarUrl,
       };
-      localStorage.setItem("doable_auth_user", JSON.stringify(user));
+      localStorage.setItem("orbin_auth_user", JSON.stringify(user));
       router.replace(mfaRedirect);
     } catch (err: unknown) {
       let msg = "Verification failed. Please try again.";

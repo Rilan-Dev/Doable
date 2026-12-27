@@ -20,7 +20,7 @@
  *   const manager = new DoCoreUserManager({
  *     maxConcurrent: 30,
  *     idleTimeoutMs: 10 * 60 * 1000,  // 10 min
- *     baseDir: "/srv/doable/users",
+ *     baseDir: "/srv/orbin/users",
  *   });
  *
  *   const engine = await manager.acquire("user-123", {

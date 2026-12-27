@@ -20,7 +20,7 @@ import { randomUUID } from "node:crypto";
 
 // Cold initdb on a Windows dev volume can take ~20s — give the handshake room.
 // On Linux/prod this is sub-second and the PRD's 5s default applies.
-process.env.DOABLE_APP_DB_READY_MS = process.env.DOABLE_APP_DB_READY_MS ?? "60000";
+process.env.ORBIN_APP_DB_READY_MS = process.env.ORBIN_APP_DB_READY_MS ?? "60000";
 
 const pool = await import("../../pool.js");
 const { acquireWorker, sendToWorker, shutdownDataPool, sweepIdleWorkers, getDataPoolSnapshot } = pool;
@@ -30,7 +30,7 @@ type WorkerErrResponse = import("../../types.js").WorkerErrResponse;
 let tmp: string;
 
 before(async () => {
-  tmp = await mkdtemp(path.join(tmpdir(), "doable-appdb-"));
+  tmp = await mkdtemp(path.join(tmpdir(), "orbin-appdb-"));
 });
 after(async () => {
   await shutdownDataPool();
@@ -39,7 +39,7 @@ after(async () => {
 
 function endpointFor(projectId: string, dir: string): string {
   return process.platform === "win32"
-    ? `\\\\.\\pipe\\doable-db-test-${projectId}`
+    ? `\\\\.\\pipe\\orbin-db-test-${projectId}`
     : path.join(dir, "db.sock");
 }
 

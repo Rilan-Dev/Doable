@@ -8,7 +8,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../db/index.js";
-import { workspaceQueries } from "@doable/db";
+import { workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 
 const workspaces = workspaceQueries(sql);

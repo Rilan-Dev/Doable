@@ -12,7 +12,7 @@
  */
 import { Hono } from "hono";
 import { sql } from "../db/index.js";
-import { selectMessageContent } from "@doable/db";
+import { selectMessageContent } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
 import { recordAdminAction } from "./audit-log.js";

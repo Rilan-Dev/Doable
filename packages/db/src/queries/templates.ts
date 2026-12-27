@@ -72,21 +72,21 @@ export function templateQueries(sql: postgres.Sql) {
       description?: string;
       category?: string;
       codeFiles?: Record<string, unknown>;
-      doableContext?: Record<string, unknown>;
+      orbinContext?: Record<string, unknown>;
       previewImageUrl?: string;
       createdBy: string;
     }): Promise<TemplateRow> {
       const [template] = await sql<TemplateRow[]>`
         INSERT INTO templates (
           name, description, category, code_files,
-          doable_context, preview_image_url, is_official, created_by
+          orbin_context, preview_image_url, is_official, created_by
         )
         VALUES (
           ${data.name},
           ${data.description ?? null},
           ${data.category ?? null},
           ${data.codeFiles ? sql.json(data.codeFiles as postgres.JSONValue) : null},
-          ${data.doableContext ? sql.json(data.doableContext as postgres.JSONValue) : null},
+          ${data.orbinContext ? sql.json(data.orbinContext as postgres.JSONValue) : null},
           ${data.previewImageUrl ?? null},
           false,
           ${data.createdBy}

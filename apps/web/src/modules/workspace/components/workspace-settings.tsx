@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { WORKSPACE_ROLES, type Workspace } from "@doable/shared";
+import { WORKSPACE_ROLES, type Workspace } from "@orbin/shared";
 import { MembersPage } from "./members-page";
 
 // ─── Types ──────────────────────────────────────────────────

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="Doable" width="80" />
+  <img src="docs/assets/logo.svg" alt="Orbin" width="80" />
 </p>
 
-<h1 align="center">Doable</h1>
+<h1 align="center">Orbin</h1>
 
 <p align="center">
   <strong>The self-hosted AI app builder for teams.</strong>
@@ -10,7 +10,7 @@
 
 <p align="center">
   Your infrastructure. Your data. Your AI.<br/>
-  Describe what you want. Doable builds it, deploys it, and hosts it on hardware <em>you</em> control.
+  Describe what you want. Orbin builds it, deploys it, and hosts it on hardware <em>you</em> control.
 </p>
 
 <p align="center">
@@ -19,11 +19,11 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
-  <a href="https://github.com/doable-me/doable/stargazers"><img src="https://img.shields.io/github/stars/doable-me/doable?style=social" alt="GitHub stars" /></a>
+  <a href="https://github.com/Rilan-Dev/Doable/stargazers"><img src="https://img.shields.io/github/stars/Rilan-Dev/Doable?style=social" alt="GitHub stars" /></a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/demo.gif" alt="Doable in action" width="800" />
+  <img src="docs/assets/demo.gif" alt="Orbin in action" width="800" />
 </p>
 
 ---
@@ -36,7 +36,7 @@ Choose your path:
 
 ```bash
 # Try it locally in 60 seconds (Docker, no domain, no API keys required to boot)
-git clone https://github.com/doable-me/doable.git && cd doable && ./deployment/docker/setup.sh
+git clone https://github.com/Rilan-Dev/Doable.git orbin && cd orbin && ./deployment/docker/setup.sh
 
 # Local dev (Node 22, pnpm, Postgres 16)
 pnpm install && cp .env.example .env && pnpm db:migrate && pnpm dev
@@ -49,7 +49,7 @@ pnpm install && cp .env.example .env && pnpm db:migrate && pnpm dev
 
 ```powershell
 # Try it locally in 60 seconds (Docker Desktop required)
-git clone https://github.com/doable-me/doable.git ; cd doable ; .\deployment\docker\setup.ps1
+git clone https://github.com/Rilan-Dev/Doable.git orbin ; cd orbin ; .\deployment\docker\setup.ps1
 
 # Local dev (Node 22, pnpm, Postgres 16)
 pnpm install ; Copy-Item .env.example .env ; pnpm db:migrate ; pnpm dev
@@ -67,12 +67,12 @@ Open http://localhost, sign up. The first account becomes the platform owner aut
 
 ## Deploy in one click
 
-Doable ships with manifests for every major full-stack PaaS. Pick the one that matches where you already host things. The same prebuilt images from `ghcr.io/doable-me/doable-*` back every path, so the deploy is ~30s once secrets are filled in.
+Orbin ships with manifests for every major full-stack PaaS. Pick the one that matches where you already host things. The same prebuilt images from `ghcr.io/orbin-me/orbin-*` back every path, so the deploy is ~30s once secrets are filled in.
 
-[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/doable-me/doable/tree/main)
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/doable-me/doable)
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template?template=https://github.com/doable-me/doable)
-[![Deploy](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy?template=https://github.com/doable-me/doable)
+[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/Rilan-Dev/Doable/tree/main)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Rilan-Dev/Doable)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template?template=https://github.com/Rilan-Dev/Doable)
+[![Deploy](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy?template=https://github.com/Rilan-Dev/Doable)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/doable-me/doable?quickstart=1)
 
 Self-hosting? [Coolify](deployment/docker/coolify.md), [Fly.io](deployment/platforms/fly/DEPLOY.md), and [Kubernetes](deployment/platforms/k8s/README.md) are supported too.
@@ -85,21 +85,21 @@ Self-hosting? [Coolify](deployment/docker/coolify.md), [Fly.io](deployment/platf
 <tr>
 <td width="50%">
 <img src="screenshots/onlylandingpage.png" alt="01 · Landing & dashboard" /><br/>
-<sub><b>Landing & dashboard</b> — describe the app you want from the home screen and Doable routes you straight into your dashboard where all your generated apps live, each with its own in-process backend and Doable AI already wired in.</sub>
+<sub><b>Landing & dashboard</b> — describe the app you want from the home screen and Orbin routes you straight into your dashboard where all your generated apps live, each with its own in-process backend and Orbin AI already wired in.</sub>
 </td>
 <td width="50%">
 <img src="screenshots/ai-chat.png" alt="02 · AI chat & build" /><br/>
-<sub><b>AI chat & build</b> — describe what you want and Doable generates a fully working app — frontend, in-process backend, and database — in real time. Ask for a chatbot and it's wired up automatically, powered by Doable AI. No boilerplate, no backend setup, no model config.</sub>
+<sub><b>AI chat & build</b> — describe what you want and Orbin generates a fully working app — frontend, in-process backend, and database — in real time. Ask for a chatbot and it's wired up automatically, powered by Orbin AI. No boilerplate, no backend setup, no model config.</sub>
 </td>
 </tr>
 <tr>
 <td width="50%">
 <img src="screenshots/live-preview.png" alt="03 · Live preview" /><br/>
-<sub><b>Live preview</b> — see your generated app running instantly, including any AI chatbots inside it. The in-process backend and Doable AI are live in the preview — interact with the chatbot, test data flow, and refine with follow-up prompts, all without leaving the builder.</sub>
+<sub><b>Live preview</b> — see your generated app running instantly, including any AI chatbots inside it. The in-process backend and Orbin AI are live in the preview — interact with the chatbot, test data flow, and refine with follow-up prompts, all without leaving the builder.</sub>
 </td>
 <td width="50%">
 <img src="screenshots/Live-code-editor.png" alt="04 · Code editor" /><br/>
-<sub><b>Code editor</b> — full Monaco-powered editor with AI inline edits. Every generated app includes its in-process backend and Doable AI integration in the source — readable, editable, and exportable as a ZIP or pushed to GitHub at any point.</sub>
+<sub><b>Code editor</b> — full Monaco-powered editor with AI inline edits. Every generated app includes its in-process backend and Orbin AI integration in the source — readable, editable, and exportable as a ZIP or pushed to GitHub at any point.</sub>
 </td>
 </tr>
 <tr>
@@ -118,8 +118,8 @@ Self-hosting? [Coolify](deployment/docker/coolify.md), [Fly.io](deployment/platf
 <sub><b>One-click deploy</b> — publish to a live <code>*.yourdomain</code> URL instantly, or point a custom domain. SSL, CDN, and sandbox isolation are all handled automatically on your own infrastructure.</sub>
 </td>
 <td width="50%">
-<img src="screenshots/personalization.png" alt="08 · Doable AI personalization" /><br/>
-<sub><b>Doable AI personalization</b> — tune the AI to match your workflow and style. Set workspace-wide defaults (thinking visibility, default system prompt) that apply to every new project, then layer personal overrides on top for your own preferences — all without touching config files or env vars.</sub>
+<img src="screenshots/personalization.png" alt="08 · Orbin AI personalization" /><br/>
+<sub><b>Orbin AI personalization</b> — tune the AI to match your workflow and style. Set workspace-wide defaults (thinking visibility, default system prompt) that apply to every new project, then layer personal overrides on top for your own preferences — all without touching config files or env vars.</sub>
 </td>
 </tr>
 </table>
@@ -128,13 +128,13 @@ Self-hosting? [Coolify](deployment/docker/coolify.md), [Fly.io](deployment/platf
 
 ## Features Demo
 
-Everything Doable ships in the box — AI-powered app generation with built-in chatbots, in-process backends with RLS, skills, MCP servers, and platform capabilities like PWA. Each card below is a feature you can use today.
+Everything Orbin ships in the box — AI-powered app generation with built-in chatbots, in-process backends with RLS, skills, MCP servers, and platform capabilities like PWA. Each card below is a feature you can use today.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="screenshots/chatbotidoableai.png"><img src="screenshots/chatbotidoableai.png" alt="Doable AI — AI Chatbot Generation" width="100%" height="280" style="object-fit:cover;display:block;" /></a><br/>
-<sub><b>Doable AI — AI Chatbot Generation</b> · <i>platform feature</i><br/>Describe the chatbot you need and Doable generates the complete app — powered by Doable AI. It handles the model, context, conversation memory, and RAG pipeline automatically. No API keys, no model config, no backend wiring. Just describe it and get a live, working chatbot with the in-process backend storing all data securely with RLS.</sub>
+<a href="screenshots/chatbotiorbinai.png"><img src="screenshots/chatbotiorbinai.png" alt="Orbin AI — AI Chatbot Generation" width="100%" height="280" style="object-fit:cover;display:block;" /></a><br/>
+<sub><b>Orbin AI — AI Chatbot Generation</b> · <i>platform feature</i><br/>Describe the chatbot you need and Orbin generates the complete app — powered by Orbin AI. It handles the model, context, conversation memory, and RAG pipeline automatically. No API keys, no model config, no backend wiring. Just describe it and get a live, working chatbot with the in-process backend storing all data securely with RLS.</sub>
 </td>
 <td width="50%" valign="top">
 <a href="screenshots/collaboration.png"><img src="screenshots/collaboration.png" alt="Real-Time Collaboration" width="100%" height="280" style="object-fit:cover;display:block;" /></a><br/>
@@ -148,7 +148,7 @@ Everything Doable ships in the box — AI-powered app generation with built-in c
 </td>
 <td width="50%" valign="top">
 <a href="screenshots/pwa_app.png"><img src="screenshots/pwa_app.png" alt="PWA — Progressive Web App" width="100%" height="280" style="object-fit:cover;display:block;" /></a><br/>
-<sub><b>PWA — Progressive Web App</b> · <i>platform feature</i><br/>Every app Doable builds can be shipped as a fully installable Progressive Web App. Service worker, offline support, app manifest, and home-screen install — generated automatically so your users get a native-feeling experience without an app store.</sub>
+<sub><b>PWA — Progressive Web App</b> · <i>platform feature</i><br/>Every app Orbin builds can be shipped as a fully installable Progressive Web App. Service worker, offline support, app manifest, and home-screen install — generated automatically so your users get a native-feeling experience without an app store.</sub>
 </td>
 </tr>
 <tr>
@@ -197,8 +197,8 @@ Everything Doable ships in the box — AI-powered app generation with built-in c
 <sub><b>Markdown Builder</b> · <i>MCP server · built-in</i><br/>Let the AI generate structured Markdown documents — docs, runbooks, changelogs, READMEs — and write them directly to disk inside your project. Available to every project in the workspace automatically.</sub>
 </td>
 <td width="50%" valign="top">
-<a href="screenshots/CRM.png"><img src="screenshots/CRM.png" alt="Doable Per-App Database MCP" width="100%" height="280" style="object-fit:cover;display:block;" /></a><br/>
-<sub><b>Doable Per-App Database</b> · <i>MCP server · built-in</i><br/>Workspace-scoped database access available to all projects. The AI can create schemas, query records, and manage migrations through the MCP protocol — no external database configuration required.</sub>
+<a href="screenshots/CRM.png"><img src="screenshots/CRM.png" alt="Orbin Per-App Database MCP" width="100%" height="280" style="object-fit:cover;display:block;" /></a><br/>
+<sub><b>Orbin Per-App Database</b> · <i>MCP server · built-in</i><br/>Workspace-scoped database access available to all projects. The AI can create schemas, query records, and manage migrations through the MCP protocol — no external database configuration required.</sub>
 </td>
 </tr>
 </table>
@@ -207,7 +207,7 @@ Everything Doable ships in the box — AI-powered app generation with built-in c
 
 ## Built for Teams
 
-Doable is the only AI app builder you can actually **own**. Run one deployment, host unlimited isolated workspaces for your team, your clients, or your internal users, with audit logs, MFA, sandboxed code execution, and RBAC built in.
+Orbin is the only AI app builder you can actually **own**. Run one deployment, host unlimited isolated workspaces for your team, your clients, or your internal users, with audit logs, MFA, sandboxed code execution, and RBAC built in.
 
 | Capability | What it means |
 |---|---|
@@ -224,11 +224,11 @@ Doable is the only AI app builder you can actually **own**. Run one deployment, 
 
 ---
 
-## Why Doable?
+## Why Orbin?
 
-Most AI app builders give you the magic but keep the keys. They run on someone else's cloud, they meter your tokens, and they own your data. Doable inverts that.
+Most AI app builders give you the magic but keep the keys. They run on someone else's cloud, they meter your tokens, and they own your data. Orbin inverts that.
 
-| Hosted AI builders | Doable |
+| Hosted AI builders | Orbin |
 |--------------------|--------|
 | Your code lives on someone else's cloud | Your code lives on your servers |
 | Per-seat or per-token pricing scales with use | One install. Unlimited workspaces. Unlimited users. |
@@ -237,11 +237,11 @@ Most AI app builders give you the magic but keep the keys. They run on someone e
 | Data may train provider models (opt-out costs extra) | Air-gappable. Bring your own models. Nothing leaves your VPC. |
 | AI-generated code runs in shared sandboxes | Per-project Linux UIDs, seccomp, egress firewall, on by default |
 
-**Doable is for creators, designers, founders, agencies, and platform teams.** If you can describe it, Doable can build it, and you own the result.
+**Orbin is for creators, designers, founders, agencies, and platform teams.** If you can describe it, Orbin can build it, and you own the result.
 
 ---
 
-## Who is Doable for?
+## Who is Orbin for?
 
 - **Agencies & consultancies**: one deployment, an isolated workspace per client, no linear per-seat cloud bill
 - **Regulated industries** (health, fintech, gov): air-gapped, audit-logged, sandboxed code execution; data never leaves your jurisdiction
@@ -286,7 +286,7 @@ Multiple users can work together in real time on the same project, and each team
 
 ### Air Gapped and Local Deployment
 
-Doable itself (minus third party integrations) can be deployed and used completely air gapped. Run it locally with local models within your intranet where security and data residency require it.
+Orbin itself (minus third party integrations) can be deployed and used completely air gapped. Run it locally with local models within your intranet where security and data residency require it.
 
 ```bash
 # Linux / macOS, private network / air gapped
@@ -294,8 +294,8 @@ HOST=192.168.1.50 ./deployment/docker/setup.sh
 ```
 
 ```powershell
-# Windows, same idea (-DoableHost because $Host is reserved in PowerShell)
-.\deployment\docker\setup.ps1 -DoableHost 192.168.1.50 -InstallTrust
+# Windows, same idea (-OrbinHost because $Host is reserved in PowerShell)
+.\deployment\docker\setup.ps1 -OrbinHost 192.168.1.50 -InstallTrust
 ```
 
 Uses self signed SSL. All services stay on `127.0.0.1`. Point it at Ollama, LM Studio, vLLM, or any local model server and you have a fully private AI app builder with zero internet dependency.
@@ -324,7 +324,7 @@ Any OpenAI-compatible endpoint works: set a base URL and key and you're done. Th
 Monorepo managed with [pnpm](https://pnpm.io) workspaces + [Turborepo](https://turbo.build).
 
 <p align="center">
-  <img src="docs/assets/architecture.png" alt="Doable architecture" width="800" />
+  <img src="docs/assets/architecture.png" alt="Orbin architecture" width="800" />
 </p>
 
 | Service | Port | Stack |
@@ -336,22 +336,22 @@ Monorepo managed with [pnpm](https://pnpm.io) workspaces + [Turborepo](https://t
 
 ---
 
-## doable CLI
+## orbin CLI
 
-`doable` is a single-binary Rust TUI for operators. Install a fresh server or manage an existing one (local or remote over SSH) without leaving the terminal. It streams `setup-server-v3.sh` over SSH and shows every phase (Postgres, Caddy, Puppeteer, tunnel, …) live in a 15-step sidebar.
+`orbin` is a single-binary Rust TUI for operators. Install a fresh server or manage an existing one (local or remote over SSH) without leaving the terminal. It streams `setup-server-v3.sh` over SSH and shows every phase (Postgres, Caddy, Puppeteer, tunnel, …) live in a 15-step sidebar.
 
 ```bash
 # Provision a fresh Ubuntu box
-cd doable-cli && cargo run --release -- \
+cd orbin-cli && cargo run --release -- \
   --host 203.0.113.10 --user ubuntu --env-name myorg \
   --ssh-key ~/.ssh/id_ed25519
 
 # Or unattended (CI / scripted)
-DOABLE_HOST=… DOABLE_USER=… DOABLE_ENV_NAME=… DOABLE_SSH_KEY=… \
-  DOABLE_NON_INTERACTIVE=1 cargo run --release
+ORBIN_HOST=… ORBIN_USER=… ORBIN_ENV_NAME=… ORBIN_SSH_KEY=… \
+  ORBIN_NON_INTERACTIVE=1 cargo run --release
 ```
 
-Once a server is up, the same binary doubles as a platform-admin TUI: manage users & admins, workspace members & roles, feature flags, AI provider keys, credits & plans, sandbox / system rules, and server config, all over SSH. See [`doable-cli/README.md`](doable-cli/README.md).
+Once a server is up, the same binary doubles as a platform-admin TUI: manage users & admins, workspace members & roles, feature flags, AI provider keys, credits & plans, sandbox / system rules, and server config, all over SSH. See [`orbin-cli/README.md`](orbin-cli/README.md).
 
 ---
 
@@ -368,7 +368,7 @@ Once a server is up, the same binary doubles as a platform-admin TUI: manage use
 
 ## Security
 
-Doable runs untrusted AI-generated code safely on shared infrastructure. The sandbox is layered and **on by default**: `deployment/server-setup.sh` and `docker-compose.secure.yml` provision every primitive automatically.
+Orbin runs untrusted AI-generated code safely on shared infrastructure. The sandbox is layered and **on by default**: `deployment/server-setup.sh` and `docker-compose.secure.yml` provision every primitive automatically.
 
 **Runtime isolation:**
 
@@ -410,10 +410,10 @@ pnpm install && pnpm dev
 
 ## Community
 
-- [Discord](https://discord.gg/doable) for chat with the team and community
-- [GitHub Issues](https://github.com/doable-me/doable/issues) for bug reports and feature requests
-- [GitHub Discussions](https://github.com/doable-me/doable/discussions) for questions and ideas
-- [Documentation](https://docs.doable.me) for full docs
+- [Discord](https://discord.gg/orbin) for chat with the team and community
+- [GitHub Issues](https://github.com/Rilan-Dev/Doable/issues) for bug reports and feature requests
+- [GitHub Discussions](https://github.com/Rilan-Dev/Doable/discussions) for questions and ideas
+- [Documentation](https://docs.orbin.example) for full docs
 
 ---
 

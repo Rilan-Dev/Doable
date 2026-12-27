@@ -175,7 +175,7 @@ export function createTraceCollector(ctx: TraceCollectorContext) {
   // ── OTel root span for this chat turn ──
   // When TRACING_LEVEL=off this becomes a non-recording no-op and the
   // ids resolve to the all-zero context — harmless to record.
-  const otelTracer = getTracer("doable-api/ai-chat");
+  const otelTracer = getTracer("orbin-api/ai-chat");
   const otelTurnSpan: Span = otelTracer.startSpan("ai.chat.turn", {
     kind: SpanKind.INTERNAL,
     attributes: {

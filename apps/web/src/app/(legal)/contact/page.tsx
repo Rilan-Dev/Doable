@@ -2,47 +2,47 @@ import type { Metadata } from "next";
 import { Mail, Shield, AlertTriangle, FileText, Building2, MessageSquare } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Contact Us | Doable",
-  description: "Get in touch with Doable Works LLC.",
+  title: "Contact Us | Orbin",
+  description: "Get in touch with Orbin Works LLC.",
 };
 
 const contacts = [
   {
     icon: MessageSquare,
     label: "General & support",
-    email: "support@doable.me",
+    email: "support@orbin.example",
     description: "Questions about the Service, billing, or your account.",
   },
   {
     icon: Shield,
     label: "Security",
-    email: "security@doable.me",
+    email: "security@orbin.example",
     description:
       "Report a security vulnerability. We respond within 48 hours and credit responsible disclosures.",
   },
   {
     icon: AlertTriangle,
     label: "Abuse",
-    email: "abuse@doable.me",
+    email: "abuse@orbin.example",
     description: "Report violations of our Acceptable Use Policy.",
   },
   {
     icon: FileText,
     label: "Legal & DMCA",
-    email: "legal@doable.me",
+    email: "legal@orbin.example",
     description: "Legal notices, contracts, and copyright matters.",
   },
   {
     icon: Building2,
     label: "Privacy",
-    email: "privacy@doable.me",
+    email: "privacy@orbin.example",
     description:
       "Privacy questions, data access, deletion, and GDPR/CCPA requests.",
   },
   {
     icon: Mail,
     label: "Press & partnerships",
-    email: "hello@doable.me",
+    email: "hello@orbin.example",
     description: "Media inquiries, partnership opportunities, and everything else.",
   },
 ];
@@ -79,9 +79,9 @@ export default function ContactPage() {
 
       <h2>Company</h2>
       <p>
-        <strong>Doable Works LLC</strong>
+        <strong>Orbin Works LLC</strong>
         <br />
-        Operator of doable.me and dev.doable.me
+        Operator of orbin.example and dev.orbin.example
       </p>
 
       <h2>Open source</h2>
@@ -89,7 +89,7 @@ export default function ContactPage() {
         For bugs, feature requests, or contributions to the open-source
         codebase, please use{" "}
         <a
-          href="https://github.com/doable-me/doable"
+          href="https://github.com/Rilan-Dev/Doable"
           target="_blank"
           rel="noopener noreferrer"
         >

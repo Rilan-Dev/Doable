@@ -2,7 +2,7 @@
   "name": "markdown-builder-mcp",
   "version": "0.1.0",
   "license": "MIT",
-  "description": "Built-in Doable MCP App: AI-narrated markdown document builder with live preview + .md download.",
+  "description": "Built-in Orbin MCP App: AI-narrated markdown document builder with live preview + .md download.",
   "type": "module",
   "bin": {
     "markdown-builder-mcp": "./index.mjs"

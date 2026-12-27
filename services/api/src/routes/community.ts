@@ -5,9 +5,9 @@ import type { AuthEnv } from "../middleware/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
 import { sql } from "../db/index.js";
-import { communityQueries } from "@doable/db/queries/community";
-import { marketplaceFeaturedQueries } from "@doable/db/queries/marketplace-featured";
-import { getKVStore } from "@doable/shared/kv-store";
+import { communityQueries } from "@orbin/db/queries/community";
+import { marketplaceFeaturedQueries } from "@orbin/db/queries/marketplace-featured";
+import { getKVStore } from "@orbin/shared/kv-store";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { getProjectPath } from "../ai/project-files.js";
@@ -78,7 +78,7 @@ const REMIX_MAX_FILE_SIZE = 1024 * 1024;
  * extensions, and enforces a per-file size cap so binary bytes never reach
  * the project_files.content TEXT column (a NUL byte would 500 the whole
  * transaction with "invalid byte sequence for encoding UTF8: 0x00").
- * See doableinfo/discover-remix.md.
+ * See orbininfo/discover-remix.md.
  */
 async function readSourceFiles(
   sourceProjectId: string
@@ -341,7 +341,7 @@ communityRoutes.post(
 
     // Get source project files — disk-first (the live source of truth for
     // chat-built projects), falling back to project_files for template-only
-    // projects. See doableinfo/discover-remix.md.
+    // projects. See orbininfo/discover-remix.md.
     const sourceFiles = await readSourceFiles(sourceProjectId!);
 
     if (sourceFiles.length === 0) {

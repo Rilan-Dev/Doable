@@ -105,7 +105,7 @@ export function ConnectFlow({
     setError(null);
     await runOAuthPopup({
       getUrl: () => onGetAuthorizationUrl(item.id),
-      windowName: "doable-oauth",
+      windowName: "orbin-oauth",
       itemName: item.displayName,
       onDone: () => { setLoading(false); onOpenChange(false); },
       onError: (msg) => { setError(msg); setLoading(false); },

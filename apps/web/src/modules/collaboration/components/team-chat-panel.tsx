@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, type KeyboardEvent } from "react";
 import { Send, Users } from "lucide-react";
-import type { PresenceUser } from "@doable/shared";
+import type { PresenceUser } from "@orbin/shared";
 
 interface ChatMessage {
   id: string;

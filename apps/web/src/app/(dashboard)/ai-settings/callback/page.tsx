@@ -10,14 +10,14 @@ import {
 import { Loader2, CheckCircle, XCircle } from "lucide-react";
 
 interface CopilotConnectedMessage {
-  type: "doable:copilot-connected";
+  type: "orbin:copilot-connected";
   ok: true;
   accountId?: string;
   githubLogin: string;
 }
 
 interface CopilotErrorMessage {
-  type: "doable:copilot-error";
+  type: "orbin:copilot-error";
   ok: false;
   error: string;
 }
@@ -26,7 +26,7 @@ interface CopilotErrorMessage {
 // event when this key is written, so the wizard tab can react even when
 // postMessage fails (window.opener cleared by COOP) AND when polling-by-
 // new-id misses the account (because it already existed in baseline).
-const COPILOT_SIGNAL_KEY = "doable:copilot-recent";
+const COPILOT_SIGNAL_KEY = "orbin:copilot-recent";
 
 function broadcastConnected(accountId: string, githubLogin: string): void {
   if (typeof window === "undefined") return;
@@ -89,7 +89,7 @@ function CopilotOAuthCallbackInner() {
       setStatus("error");
       setError(msg);
       if (popup) {
-        const errMsg: CopilotErrorMessage = { type: "doable:copilot-error", ok: false, error: msg };
+        const errMsg: CopilotErrorMessage = { type: "orbin:copilot-error", ok: false, error: msg };
         window.opener?.postMessage(errMsg, window.location.origin);
       }
       return;
@@ -135,7 +135,7 @@ function CopilotOAuthCallbackInner() {
         //    polling pick up the slack either way.
         if (popup) {
           const okMsg: CopilotConnectedMessage = {
-            type: "doable:copilot-connected",
+            type: "orbin:copilot-connected",
             ok: true,
             accountId,
             githubLogin,
@@ -159,7 +159,7 @@ function CopilotOAuthCallbackInner() {
         setStatus("error");
         setError(msg);
         if (popup) {
-          const errMsg: CopilotErrorMessage = { type: "doable:copilot-error", ok: false, error: msg };
+          const errMsg: CopilotErrorMessage = { type: "orbin:copilot-error", ok: false, error: msg };
           window.opener?.postMessage(errMsg, window.location.origin);
         }
       });

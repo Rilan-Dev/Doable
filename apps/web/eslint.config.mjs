@@ -3,7 +3,7 @@ import tsPlugin from "@typescript-eslint/eslint-plugin";
 import reactHooks from "eslint-plugin-react-hooks";
 
 /**
- * Minimal ESLint flat config for @doable/web.
+ * Minimal ESLint flat config for @orbin/web.
  *
  * ESLint 9 dropped the legacy .eslintrc format and there was no flat
  * config in this repo, so `pnpm lint` was crashing in CI. This config

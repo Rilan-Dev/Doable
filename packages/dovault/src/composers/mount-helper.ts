@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { access } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 
-const WRAPPER_PATH = "/opt/doable/bin/sandbox-mount";
+const WRAPPER_PATH = "/opt/orbin/bin/sandbox-mount";
 
 /**
  * Run a command via child_process.spawn. Resolves on exit 0, rejects on
@@ -44,7 +44,7 @@ async function sudoAvailable(): Promise<boolean> {
 
 /**
  * Bind-mount `src` onto `dst`. On Linux, prefers the setuid wrapper
- * installed at /opt/doable/bin/sandbox-mount; falls back to `sudo -n mount`.
+ * installed at /opt/orbin/bin/sandbox-mount; falls back to `sudo -n mount`.
  * If neither is available, logs a warning and returns without throwing —
  * composers must degrade gracefully so the synthetic file still exists as
  * a debug artifact.

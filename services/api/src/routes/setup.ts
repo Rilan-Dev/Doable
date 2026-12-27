@@ -26,7 +26,7 @@ import {
 import { recordAdminAction } from "../admin/audit-log.js";
 import { sql } from "../db/index.js";
 import { ENCRYPTION_KEY } from "../lib/secrets.js";
-import { DOABLE_APP_AI_DEFAULT_EMBED_DIMS } from "../ai/runtime-config.js";
+import { ORBIN_APP_AI_DEFAULT_EMBED_DIMS } from "../ai/runtime-config.js";
 
 export const setupRoutes = new Hono<AuthEnv>({ strict: false });
 
@@ -428,7 +428,7 @@ async function probeEmbeddingEndpoint(
     // indexes (2000-dim limit) valid even when a model defaults higher
     // (e.g. gemini-embedding-001 → 3072). Retry without the param for models
     // that don't support output-dimension reduction.
-    const requestedDims = DOABLE_APP_AI_DEFAULT_EMBED_DIMS;
+    const requestedDims = ORBIN_APP_AI_DEFAULT_EMBED_DIMS;
     const probe = (includeDims: boolean) =>
       fetch(url, {
         method: "POST",
@@ -438,8 +438,8 @@ async function probeEmbeddingEndpoint(
         },
         body: JSON.stringify(
           includeDims && requestedDims > 0
-            ? { model, input: "doable embedding self-test", dimensions: requestedDims }
-            : { model, input: "doable embedding self-test" },
+            ? { model, input: "orbin embedding self-test", dimensions: requestedDims }
+            : { model, input: "orbin embedding self-test" },
         ),
         signal: AbortSignal.timeout(10_000),
       });
@@ -480,7 +480,7 @@ export async function savePlatformEmbeddingProvider(opts: {
   }
 
   // 1) Persist the platform-config fallback (encrypted key, plain everything
-  // else). embedding-resolver.ts reads these on every /__doable/ai/embed call
+  // else). embedding-resolver.ts reads these on every /__orbin/ai/embed call
   // when no workspace/project override exists.
   await setConfig("setup.embedding_provider", opts.provider, { updatedBy: opts.userId });
   await setConfig("setup.embedding_base_url", opts.baseUrl, { updatedBy: opts.userId });
@@ -637,7 +637,7 @@ setupRoutes.post("/oauth/github", async (c) => {
 
 // ─── POST /api/setup/oauth/supabase ──────────────────────────────────────
 // Admin pastes Supabase OAuth APP credentials (client_id + client_secret) so
-// end users get a mid-build "Authorize Doable to provision Supabase" consent
+// end users get a mid-build "Authorize Orbin to provision Supabase" consent
 // prompt. Saves to both platform_config (so /setup/status surfaces it) and
 // oauth_apps with workspace_id=NULL (platform-wide) so the existing
 // integrations-oauth.ts flow at oauthApps.get() picks it up for every
@@ -855,12 +855,12 @@ setupRoutes.get("/cloudflare/status", async (c) => {
   //      any client-supplied copy, so its presence proves the request really
   //      arrived through Cloudflare. Same trust model rate-limit.ts already
   //      applies to cf-connecting-ip.
-  //   2. DOABLE_CLOUDFLARE_TUNNEL=1 — an explicit operator declaration, for
+  //   2. ORBIN_CLOUDFLARE_TUNNEL=1 — an explicit operator declaration, for
   //      headless installs where the wizard is reached over a private path.
   const viaCloudflare = Boolean(c.req.header("cf-ray"));
   const declaredTunnel =
-    process.env.DOABLE_CLOUDFLARE_TUNNEL === "1" ||
-    process.env.DOABLE_CLOUDFLARE_TUNNEL === "true";
+    process.env.ORBIN_CLOUDFLARE_TUNNEL === "1" ||
+    process.env.ORBIN_CLOUDFLARE_TUNNEL === "true";
   const hostServiceReady = binaryInstalled && configExists && serviceActive;
   const tunnelActive = hostServiceReady || viaCloudflare || declaredTunnel;
 

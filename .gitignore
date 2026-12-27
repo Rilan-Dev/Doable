@@ -74,7 +74,7 @@ packages/db/_users.mjs
 # Data (user-created projects, published sites, thumbnails, AI session state)
 /data/
 /sites/
-.doable-data/
+.orbin-data/
 services/api/projects/
 services/api/thumbnails/
 services/api/services/
@@ -84,7 +84,7 @@ services/ws/projects/
 *.log
 npm-debug.log*
 
-# Rust build artifacts (doable-cli)
+# Rust build artifacts (orbin-cli)
 **/target/
 Cargo.lock
 
@@ -126,7 +126,7 @@ services/api/data/
 prd.json
 progress.txt
 
-# Test cases (moved to doablechore)
+# Test cases (moved to orbinchore)
 testcases/
 
 # Secrets / tokens / internal state

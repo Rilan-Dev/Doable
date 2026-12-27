@@ -1,7 +1,7 @@
 /**
  * Publish topology resolution.
  *
- * Doable supports two ways to host a published app:
+ * Orbin supports two ways to host a published app:
  *
  *   - "subdomain" (recommended): each app gets `https://<slug>.<domain>`.
  *     Requires wildcard DNS + wildcard TLS, which in practice means a
@@ -22,7 +22,7 @@
  * across both topologies so the build (`--base`), the deploy adapter, the
  * Caddy serving route, and teardown all agree.
  */
-import { computeSitePublishLocation, SITES_DIR } from "./adapters/doable-cloud.js";
+import { computeSitePublishLocation, SITES_DIR } from "./adapters/orbin-cloud.js";
 
 export type PublishTopology = "subdomain" | "path";
 
@@ -88,21 +88,21 @@ function pathPrefix(): string {
 /**
  * Public origin for path-based publish URLs (no trailing slash). Published
  * sites are served from the SAME origin as the app, under the path prefix.
- * Precedence: PUBLISH_BASE_URL > NEXT_PUBLIC_APP_URL > https://<DOABLE_DOMAIN>.
+ * Precedence: PUBLISH_BASE_URL > NEXT_PUBLIC_APP_URL > https://<ORBIN_DOMAIN>.
  */
 function publicOrigin(): string {
   const raw =
     process.env.PUBLISH_BASE_URL ||
     process.env.NEXT_PUBLIC_APP_URL ||
-    `https://${process.env.DOABLE_DOMAIN ?? "doable.me"}`;
+    `https://${process.env.ORBIN_DOMAIN ?? "orbin.example"}`;
   return raw.replace(/\/+$/, "");
 }
 
 /**
  * Compute the publish location for a given subdomain + environment under the
  * chosen topology. Mirrors the on-disk layout each adapter writes:
- *   - subdomain → SITES_DIR/<siteSubdomain>/live/  (DoableCloudAdapter)
- *   - path      → SITES_DIR/<dirKey>/              (DoablePathAdapter)
+ *   - subdomain → SITES_DIR/<siteSubdomain>/live/  (OrbinCloudAdapter)
+ *   - path      → SITES_DIR/<dirKey>/              (OrbinPathAdapter)
  */
 export function computePublishLocation(
   subdomain: string,

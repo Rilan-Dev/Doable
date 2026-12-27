@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { sql } from "../db/index.js";
-import { workspaceQueries } from "@doable/db";
+import { workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 
 const workspaces = workspaceQueries(sql);

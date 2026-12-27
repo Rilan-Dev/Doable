@@ -3,12 +3,12 @@
 import { useState, useEffect, useCallback } from "react";
 
 /**
- * Theme hook backed by the canonical `doable_theme` key
+ * Theme hook backed by the canonical `orbin_theme` key
  * (values: "dark" | "light" | "system"). Toggling cycles
- * between dark and light. The legacy `doable_dark_mode` key
+ * between dark and light. The legacy `orbin_dark_mode` key
  * is no longer written, but old values are migrated on read.
  */
-const THEME_KEY = "doable_theme";
+const THEME_KEY = "orbin_theme";
 
 function resolveTheme(): "dark" | "light" {
   if (typeof window === "undefined") return "dark";
@@ -19,7 +19,7 @@ function resolveTheme(): "dark" | "light" {
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
   // Legacy fallback
-  const legacy = localStorage.getItem("doable_dark_mode");
+  const legacy = localStorage.getItem("orbin_dark_mode");
   if (legacy === "false") return "light";
   return "dark";
 }

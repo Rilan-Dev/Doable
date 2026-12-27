@@ -6,7 +6,7 @@
  */
 
 import { sql } from "../db/index.js";
-import { aiSettingsQueries, platformAiDefaultsQueries } from "@doable/db";
+import { aiSettingsQueries, platformAiDefaultsQueries } from "@orbin/db";
 import type { ByokProviderConfig } from "./providers/copilot.js";
 import { ENCRYPTION_KEY } from "../lib/secrets.js";
 import { applyPlatformAiDefault } from "../routes/auth/platform-ai-bootstrap.js";
@@ -163,7 +163,7 @@ export async function resolveAiEngine(
   //
   // Provision / point at the platform-configured provider on demand so app
   // generation works out of the box on EVERY install method (docker /
-  // baremetal / doable-cli): applyPlatformAiDefault sources the key from
+  // baremetal / orbin-cli): applyPlatformAiDefault sources the key from
   // platform_config, which is env-seeded by seedAiProviderFromEnv and/or the
   // setup wizard. Nothing here is host-specific. Idempotent and self-limiting:
   // once the workspace has a usable default, the normal tiers resolve and this

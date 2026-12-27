@@ -6,7 +6,7 @@
  *   b) /home/<user>/...           -> <REDACTED:path>
  *   c) C:\Users\<user>\...        -> <REDACTED:path>
  *   d) /root/...                  -> <REDACTED:path>
- *      (excludes /root/doable/projects/ which is the prod app dir)
+ *      (excludes /root/orbin/projects/ which is the prod app dir)
  *   e) /Users/<mac-user>/...      -> <REDACTED:path>
  */
 
@@ -17,7 +17,7 @@ const PATH_TOKEN = "<REDACTED:path>";
 const HOME_LINUX = /\/home\/[^/\s]+\/[^\s)]*/g;
 const WINDOWS_USERS = /[A-Z]:\\Users\\[^\\]+\\[^\s)]*/gi;
 // Negative lookahead skips the prod app's project dir.
-const ROOT_DIR = /\/root\/(?!doable\/projects\/)[^\s)]*/g;
+const ROOT_DIR = /\/root\/(?!orbin\/projects\/)[^\s)]*/g;
 const MAC_USERS = /\/Users\/[^/\s]+\/[^\s)]*/g;
 
 function escapeRegExp(s: string): string {

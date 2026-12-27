@@ -12,7 +12,7 @@
  */
 
 import { sql } from "../../db/index.js";
-import { aiSettingsQueries, platformAiDefaultsQueries } from "@doable/db";
+import { aiSettingsQueries, platformAiDefaultsQueries } from "@orbin/db";
 import { ENCRYPTION_KEY } from "../../lib/secrets.js";
 import { getConfig, getEncryptedConfig } from "../../lib/platformConfig.js";
 

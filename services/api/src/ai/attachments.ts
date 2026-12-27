@@ -60,7 +60,7 @@ const CODE_MIME_TYPES = new Set([
 
 // ─── Temp directory for attachment files ─────────────────
 
-const TEMP_DIR = join(tmpdir(), "doable-attachments");
+const TEMP_DIR = join(tmpdir(), "orbin-attachments");
 
 function ensureTempDir(): void {
   if (!existsSync(TEMP_DIR)) {

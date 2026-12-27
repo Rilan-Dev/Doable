@@ -33,7 +33,7 @@ export function marketplaceFeaturedQueries(sql: postgres.Sql) {
     async listFeaturedListings(limit = 12): Promise<MarketplaceListingWithPublisher[]> {
       // Hide empty bundles from the featured strip. Same rationale as
       // browseListings — installing an empty bundle is a no-op that users
-      // perceive as broken. See doableinfo/marketplace_bug.md.
+      // perceive as broken. See orbininfo/marketplace_bug.md.
       return sql<MarketplaceListingWithPublisher[]>`
         SELECT * FROM mv_marketplace_featured
         WHERE (skill_count + rule_count + knowledge_count + connector_count) > 0

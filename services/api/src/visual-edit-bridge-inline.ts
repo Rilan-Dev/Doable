@@ -11,16 +11,16 @@ export const VISUAL_EDIT_BRIDGE_INLINE = `
   if (window.__visualEditBridge) return;
   window.__visualEditBridge = true;
 
-  // ─── Doable theme sync ──────────────────────────────────────
-  // Parent (Doable editor) posts {type:"doable-theme", theme:"dark"|"light"}
+  // ─── Orbin theme sync ──────────────────────────────────────
+  // Parent (Orbin editor) posts {type:"orbin-theme", theme:"dark"|"light"}
   // on iframe load and whenever the user toggles theme. Mirror it onto the
   // preview's <html> so Tailwind \`dark:\` classes resolve correctly and the
   // user-agent canvas color matches.
-  var __doableTheme = null; // "dark" | "light" once parent has told us
+  var __orbinTheme = null; // "dark" | "light" once parent has told us
   var __mqlListeners = []; // { mql, listener }
 
   // Patch window.matchMedia so any code reading "prefers-color-scheme" sees
-  // Doable's theme rather than the OS preference. This rescues legacy
+  // Orbin's theme rather than the OS preference. This rescues legacy
   // scaffolds that embed the OS query in inline styles or one-shot reads.
   try {
     var origMatchMedia = window.matchMedia.bind(window);
@@ -33,7 +33,7 @@ export const VISUAL_EDIT_BRIDGE_INLINE = `
         var nativeMatchesDesc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(mql), "matches");
         var nativeMatches = nativeMatchesDesc && nativeMatchesDesc.get;
         var compute = function() {
-          if (__doableTheme) return __doableTheme === wants;
+          if (__orbinTheme) return __orbinTheme === wants;
           return nativeMatches ? nativeMatches.call(mql) : false;
         };
         var lastValue = compute();
@@ -57,7 +57,7 @@ export const VISUAL_EDIT_BRIDGE_INLINE = `
   function fireMatchMediaChanges() {
     for (var i = 0; i < __mqlListeners.length; i++) {
       var entry = __mqlListeners[i];
-      var newVal = __doableTheme === entry.wants;
+      var newVal = __orbinTheme === entry.wants;
       if (newVal !== entry.last) {
         entry.last = newVal;
         try { entry.cb({ matches: newVal, media: entry.mql.media }); } catch (e) { /* ignore */ }
@@ -65,13 +65,13 @@ export const VISUAL_EDIT_BRIDGE_INLINE = `
     }
   }
 
-  function applyDoableTheme(/* theme */) {
+  function applyOrbinTheme(/* theme */) {
     // The preview must render identical to the standalone-window case: no
     // .dark class, no data-theme, no inline color-scheme. The editor's
     // chrome theme is separate from the user's app preview, and forcing it
     // breaks AI-scaffolded apps whose CSS partially handles .dark (text
     // flipped to white but background unchanged → invisible text).
-    __doableTheme = "light";
+    __orbinTheme = "light";
     var root = document.documentElement;
     root.classList.remove("dark");
     root.removeAttribute("data-theme");
@@ -88,7 +88,7 @@ export const VISUAL_EDIT_BRIDGE_INLINE = `
   function ensureDarkShim() {
     try {
       var sheets = Array.from(document.styleSheets || []);
-      if (sheets.length === darkShimAppliedFor && document.getElementById("__doable-dark-shim")) {
+      if (sheets.length === darkShimAppliedFor && document.getElementById("__orbin-dark-shim")) {
         return;
       }
       var pieces = [];
@@ -119,11 +119,11 @@ export const VISUAL_EDIT_BRIDGE_INLINE = `
           }
         }
       }
-      var existing = document.getElementById("__doable-dark-shim");
+      var existing = document.getElementById("__orbin-dark-shim");
       if (existing) existing.remove();
       if (pieces.length) {
         var style = document.createElement("style");
-        style.id = "__doable-dark-shim";
+        style.id = "__orbin-dark-shim";
         style.textContent = pieces.join("\\n");
         document.head.appendChild(style);
       }
@@ -132,8 +132,8 @@ export const VISUAL_EDIT_BRIDGE_INLINE = `
   }
 
   window.addEventListener("message", function(e) {
-    if (!e.data || e.data.type !== "doable-theme") return;
-    applyDoableTheme(e.data.theme);
+    if (!e.data || e.data.type !== "orbin-theme") return;
+    applyOrbinTheme(e.data.theme);
   });
   // Run shim setup on load (after stylesheets finish loading) and periodically
   // for HMR-added stylesheets.
@@ -143,7 +143,7 @@ export const VISUAL_EDIT_BRIDGE_INLINE = `
   setInterval(ensureDarkShim, 1500);
   // Tell parent we're ready to receive a theme so it can push the current one.
   try {
-    window.parent.postMessage({ type: "doable-theme-ready" }, "*");
+    window.parent.postMessage({ type: "orbin-theme-ready" }, "*");
   } catch (e) {}
 
   var selectionEnabled = false;
@@ -326,11 +326,11 @@ export const VISUAL_EDIT_BRIDGE_INLINE = `
     if (!msg || !msg.type || typeof msg.type !== 'string') return;
 
     // Handle element rect queries for collaborative selection overlays
-    if (msg.type === '__doable_get_element_rect') {
+    if (msg.type === '__orbin_get_element_rect') {
       var el = msg.selector ? document.querySelector(msg.selector) : null;
       var rect = el ? el.getBoundingClientRect() : null;
       window.parent.postMessage({
-        type: '__doable_element_rect_response',
+        type: '__orbin_element_rect_response',
         userId: msg.userId,
         rect: rect ? { x: rect.left, y: rect.top, width: rect.width, height: rect.height } : null
       }, '*');

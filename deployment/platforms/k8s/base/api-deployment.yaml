@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: api
-  namespace: doable
+  namespace: orbin
 spec:
   replicas: 1
   selector:
@@ -17,20 +17,20 @@ spec:
         # Runs database migrations before the api container starts.
         # Idempotent — safe to run on every pod start / rolling update.
         - name: migrate
-          image: ghcr.io/doable-me/doable-migrate:latest
+          image: ghcr.io/orbin-me/orbin-migrate:latest
           envFrom:
             - secretRef:
-                name: doable-secrets
+                name: orbin-secrets
       containers:
         - name: api
-          image: ghcr.io/doable-me/doable-api:latest
+          image: ghcr.io/orbin-me/orbin-api:latest
           ports:
             - containerPort: 4000
           envFrom:
             - configMapRef:
-                name: doable-config
+                name: orbin-config
             - secretRef:
-                name: doable-secrets
+                name: orbin-secrets
           resources:
             requests:
               cpu: 200m

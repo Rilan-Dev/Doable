@@ -1,4 +1,4 @@
-# pdf-builder — Doable built-in MCP App
+# pdf-builder — Orbin built-in MCP App
 
 A standards-compliant MCP App that produces a real PDF from a
 print-ready HTML document via headless Chrome (puppeteer). The

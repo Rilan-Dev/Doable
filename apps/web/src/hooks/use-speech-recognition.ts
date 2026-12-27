@@ -36,7 +36,7 @@ function getSpeechRecognitionConstructor(): (new () => SpeechRecognitionInstance
 // Map a SpeechRecognitionErrorEvent.error code to an actionable, user-facing
 // message. Returning null means "don't surface anything" (e.g. the user just
 // cancelled). Previously every error was swallowed silently, so any failure
-// looked to the user like a dead button (see doableinfo/microphone_bug.md).
+// looked to the user like a dead button (see orbininfo/microphone_bug.md).
 function messageForError(error: string): string | null {
   switch (error) {
     case "not-allowed":

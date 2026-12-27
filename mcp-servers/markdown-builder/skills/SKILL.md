@@ -1,11 +1,11 @@
 ---
 name: markdown
-description: Comprehensive Markdown document creation. Used by Doable's markdown-builder MCP App to produce well-structured .md files with frontmatter, hierarchical headings, lists, tables, blockquotes, and code blocks. Ensures GitHub-flavored markdown that renders cleanly across viewers.
+description: Comprehensive Markdown document creation. Used by Orbin's markdown-builder MCP App to produce well-structured .md files with frontmatter, hierarchical headings, lists, tables, blockquotes, and code blocks. Ensures GitHub-flavored markdown that renders cleanly across viewers.
 ---
 
 # Markdown writing guide
 
-Adapted for Doable's `markdown-builder` MCP App. The LLM does NOT
+Adapted for Orbin's `markdown-builder` MCP App. The LLM does NOT
 ingest this whole file at runtime — it lives here as a developer
 reference and to mirror the structure of `presentation-builder/skills`.
 
@@ -31,7 +31,7 @@ When emitting frontmatter via `frontmatter` arg, it becomes:
 ---
 title: "Quantum Computing in 2026"
 date: "2026-05-01"
-author: "Doable"
+author: "Orbin"
 tags:
   - "quantum"
   - "research"

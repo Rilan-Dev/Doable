@@ -262,7 +262,7 @@ export default function DashboardPage() {
           d.activeFolderId && !d.searchQuery && d.statusFilter === "all" && !d.starredFilter ? (
             /* Folder-empty state: offer real actions instead of a decorative
                plus icon and copy that points at a hidden chatbox.
-               See doableinfo/folder_plus_button.md. */
+               See orbininfo/folder_plus_button.md. */
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <div className="h-16 w-16 rounded-2xl bg-secondary flex items-center justify-center mb-4">
                 <FolderPlus className="h-8 w-8 text-muted-foreground" />
@@ -387,7 +387,7 @@ export default function DashboardPage() {
         onOpenChange={setCreateOpen}
         onCreate={async (input) => {
           const activeWsId = typeof window !== "undefined"
-            ? localStorage.getItem("doable_active_workspace_id") ?? undefined
+            ? localStorage.getItem("orbin_active_workspace_id") ?? undefined
             : undefined;
           const res = await apiCreateProject({
             name: input.name,
@@ -400,7 +400,7 @@ export default function DashboardPage() {
             // When a folder is active, route the new project into it. The
             // backend already accepts folderId; the frontend just never sent
             // it, so folder-scoped creates silently landed in the workspace
-            // root. See doableinfo/folder_plus_button.md.
+            // root. See orbininfo/folder_plus_button.md.
             folderId: d.activeFolderId ?? undefined,
           });
           d.router.push(`/editor/${res.data.id}`);
@@ -412,7 +412,7 @@ export default function DashboardPage() {
         onOpenChange={setAddExistingOpen}
         folderId={d.activeFolderId}
         folderName={d.activeFolderName}
-        workspaceId={typeof window !== "undefined" ? localStorage.getItem("doable_active_workspace_id") ?? undefined : undefined}
+        workspaceId={typeof window !== "undefined" ? localStorage.getItem("orbin_active_workspace_id") ?? undefined : undefined}
         onAdd={async (ids) => {
           await Promise.all(ids.map((id) => d.handleMoveToFolder(id, d.activeFolderId)));
           d.fetchProjects();

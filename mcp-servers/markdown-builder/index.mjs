@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Markdown Builder — a Doable built-in MCP App.
+ * Markdown Builder — a Orbin built-in MCP App.
  * --------------------------------------------------------
  * Standards-compliant per modelcontextprotocol.io/extensions/apps:
  * tools return UIResource cards rendered as sandboxed iframes by the
- * Doable host (and any other MCP-Apps-compatible host).
+ * Orbin host (and any other MCP-Apps-compatible host).
  *
  *   1. `create_markdown({ topic, audience?, tone?, length? })`
  *        Returns a status card that postMessages a BUILD_MARKDOWN

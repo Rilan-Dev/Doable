@@ -1,6 +1,6 @@
 name: Sync fork with upstream
 
-# Keeps this fork current with doable-me/Doable.
+# Keeps this fork current with orbin-me/Orbin.
 #
 #   main    - pristine mirror of upstream. Fast-forwarded only; never commit here.
 #   develop - our work. Upstream changes arrive via a PR this workflow opens,
@@ -67,7 +67,7 @@ jobs:
           printf '%s\n' \
             'Automated by `.github/workflows/sync-upstream.yml`.' \
             '' \
-            '`main` was fast-forwarded to the latest `doable-me/Doable`.' \
+            '`main` was fast-forwarded to the latest `orbin-me/Orbin`.' \
             'Review and merge to bring those changes into `develop`,' \
             'resolving conflicts with our self-hosting patches as needed.' \
             > /tmp/pr-body.md

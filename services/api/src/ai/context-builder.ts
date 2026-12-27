@@ -6,7 +6,7 @@ import {
 } from "../projects/file-manager.js";
 import { contextManager } from "../context/manager.js";
 import { buildContextPrompt } from "../context/injector.js";
-import { environmentQueries, marketplaceQueries, skillsQueries } from "@doable/db";
+import { environmentQueries, marketplaceQueries, skillsQueries } from "@orbin/db";
 
 const ctxManager = contextManager(sql);
 const envDb = environmentQueries(sql);
@@ -16,7 +16,7 @@ const skillsDb = skillsQueries(sql);
 export async function buildProjectContext(projectId: string): Promise<string> {
   let context = "";
 
-  // ── .doable/ context files (always load, even before scaffold) ──
+  // ── .orbin/ context files (always load, even before scaffold) ──
   try {
     const contextFiles = await ctxManager.initializeContext(projectId);
     if (contextFiles.length > 0) {
@@ -27,7 +27,7 @@ export async function buildProjectContext(projectId: string): Promise<string> {
       }
     }
   } catch (err) {
-    console.warn("[Chat] Failed to load .doable/ context files:", err);
+    console.warn("[Chat] Failed to load .orbin/ context files:", err);
   }
 
   // ── File listing and package info ──
@@ -62,16 +62,16 @@ export async function buildProjectContext(projectId: string): Promise<string> {
 
 /**
  * Surfaces the pre-linked workspace packages so the AI does not conclude they
- * are "not installed" and bail to localStorage. link-sdk.ts copies @doable/sdk
- * into every project, and (when the per-app DB feature is on) @doable/data too.
+ * are "not installed" and bail to localStorage. link-sdk.ts copies @orbin/sdk
+ * into every project, and (when the per-app DB feature is on) @orbin/data too.
  * These are deliberately absent from package.json — they are resolvable by Vite
  * but must NEVER be installed via npm or added to package.json. Returns "" when
  * nothing is pre-linked so the surfaced deps list is unchanged in that case.
  */
 function preInstalledDepsLine(): string {
-  const pre = ["@doable/sdk"];
-  if (process.env["DOABLE_APP_DB_ENABLED"] !== "0") pre.push("@doable/data");
-  if (process.env["DOABLE_APP_AI_ENABLED"] !== "0") pre.push("@doable/ai");
+  const pre = ["@orbin/sdk"];
+  if (process.env["ORBIN_APP_DB_ENABLED"] !== "0") pre.push("@orbin/data");
+  if (process.env["ORBIN_APP_AI_ENABLED"] !== "0") pre.push("@orbin/ai");
   return `\nPre-installed (do NOT install, do NOT add to package.json): ${pre.join(", ")}`;
 }
 
@@ -103,7 +103,7 @@ export async function buildProjectContextForMode(
   // Map visual-edit to agent mode for context purposes
   const contextMode = mode === "visual-edit" ? "agent" : mode;
 
-  // ── .doable/ context files (multi-scope if workspace/user available) ──
+  // ── .orbin/ context files (multi-scope if workspace/user available) ──
   try {
     if (workspaceId && userId) {
       // Multi-scope: workspace > project > user
@@ -124,7 +124,7 @@ export async function buildProjectContextForMode(
       }
     }
   } catch (err) {
-    console.warn("[Chat] Failed to load .doable/ context files:", err);
+    console.warn("[Chat] Failed to load .orbin/ context files:", err);
   }
 
   // ── Skills (progressive loading), Rules, Knowledge & Instructions ──
@@ -204,7 +204,7 @@ export async function buildProjectContextForMode(
 
   // ── Connected MCP servers (user-added connectors) ──
   // Surface user-connected MCP servers so the agent wires their tools INTO the
-  // generated app at runtime via @doable/sdk, instead of calling them in chat
+  // generated app at runtime via @orbin/sdk, instead of calling them in chat
   // and dumping the result (the "empty dashboard" failure).
   if (workspaceId) {
     try {
@@ -221,7 +221,7 @@ export async function buildProjectContextForMode(
     // ── Built-in MCP App: NotebookLM user identity ──
     // NotebookLM MCP tools require a user_token to route requests to the
     // correct user's Google cookies. The token equals the calling user's
-    // Doable user ID — always pass it in every NotebookLM tool call.
+    // Orbin user ID — always pass it in every NotebookLM tool call.
     if (userId) {
       context += `\n\nNotebookLM MCP: always pass \`user_token: "${userId}"\` in every call to generate_summary, ask_question, list_sources, generate_infographic, and check_infographic_status. Never omit it.`;
       console.log(`[Chat] NotebookLM user_token injected for user ${userId.slice(0, 8)}`);
@@ -231,7 +231,7 @@ export async function buildProjectContextForMode(
   // ── Per-app database prompt addendum ──
   // Injected right after the connected-integrations manifest so the AI sees
   // data.* tools in the same context block as other connectors.
-  if (process.env["DOABLE_APP_DB_ENABLED"] !== "0") {
+  if (process.env["ORBIN_APP_DB_ENABLED"] !== "0") {
     const { buildAppDbContext } = await import("./app-db-prompt.js");
     const appDbBlock = buildAppDbContext();
     if (appDbBlock) {
@@ -240,15 +240,15 @@ export async function buildProjectContextForMode(
     }
   }
 
-  // Per-app Doable AI prompt block (chat / embed / RAG recipes). Mirrors the
-  // per-app DB pattern above. When DOABLE_APP_AI_ENABLED is on, the block is
+  // Per-app Orbin AI prompt block (chat / embed / RAG recipes). Mirrors the
+  // per-app DB pattern above. When ORBIN_APP_AI_ENABLED is on, the block is
   // appended after the DB block so the AI knows about both SDKs and can
-  // emit RAG recipes that combine @doable/ai + @doable/data.
-  if (process.env["DOABLE_APP_AI_ENABLED"] !== "0") {
+  // emit RAG recipes that combine @orbin/ai + @orbin/data.
+  if (process.env["ORBIN_APP_AI_ENABLED"] !== "0") {
     const { buildAppAiContext } = await import("./app-ai-prompt.js");
     const appAiBlock = buildAppAiContext();
     if (appAiBlock) {
-      console.log("[Chat] Per-app Doable AI prompt block injected");
+      console.log("[Chat] Per-app Orbin AI prompt block injected");
       context += `\n\n${appAiBlock}`;
     }
   }

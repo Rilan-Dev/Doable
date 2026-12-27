@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "../db/index.js";
-import { githubQueries } from "@doable/db/queries/github.js";
+import { githubQueries } from "@orbin/db/queries/github.js";
 import { gitFetch } from "./git-ops.js";
 import { isGitRepo } from "../git/init.js";
 import { getProjectPath } from "../projects/file-manager.js";

@@ -1,23 +1,23 @@
 import path from "node:path";
 import { sql } from "../db/index.js";
-import { deploymentQueries } from "@doable/db/queries/deployments";
-import { projectQueries } from "@doable/db/queries/projects";
-import { workspaceQueries } from "@doable/db/queries/workspaces";
+import { deploymentQueries } from "@orbin/db/queries/deployments";
+import { projectQueries } from "@orbin/db/queries/projects";
+import { workspaceQueries } from "@orbin/db/queries/workspaces";
 import {
   platformSettingQueries,
   PLATFORM_SETTING_KEYS,
   parseDnsMode,
-} from "@doable/db";
+} from "@orbin/db";
 import { runBuild, type BuildLogCallback, type BuildErrorCode } from "./builder.js";
 import type { DeployAdapter } from "./adapter.js";
 import {
-  DoableCloudAdapter,
+  OrbinCloudAdapter,
   generateSubdomain,
   getPublishedSiteDir,
   registerCloudflareDns,
   SitesDirUnwritableError,
-} from "./adapters/doable-cloud.js";
-import { DoablePathAdapter } from "./adapters/doable-path.js";
+} from "./adapters/orbin-cloud.js";
+import { OrbinPathAdapter } from "./adapters/orbin-path.js";
 import {
   resolvePublishTopology,
   computePublishLocation,
@@ -35,7 +35,7 @@ import type { RuntimeAdapter, RuntimeContext } from "../runtime/types.js";
 import { getProjectPath } from "../ai/project-files.js";
 import { detectTanStackStart } from "../projects/detect-tanstack-start.js";
 import { ensurePublishKey, injectDataToken } from "./auto-api-key.js";
-import { linkDoableSdk } from "../projects/link-sdk.js";
+import { linkOrbinSdk } from "../projects/link-sdk.js";
 
 const deployments = deploymentQueries(sql);
 const projects = projectQueries(sql);
@@ -54,8 +54,8 @@ async function getDnsMode(): Promise<"per_publish" | "wildcard"> {
 
 // ─── Adapter Registry ──────────────────────────────────────
 const adapters: Record<string, DeployAdapter> = {
-  "doable-cloud": new DoableCloudAdapter(),
-  "doable-path": new DoablePathAdapter(),
+  "doable-cloud": new OrbinCloudAdapter(),
+  "doable-path": new OrbinPathAdapter(),
 };
 
 export function getAdapter(name: string): DeployAdapter {
@@ -209,14 +209,14 @@ export async function runPipeline(
 
   try {
     // ── 2b. Ensure publish key + capture data token BEFORE build ─────
-    // The @doable/data SDK in the built app authenticates to /__doable/data/*
-    // with a client-tier key it reads from globalThis.__DOABLE_DATA_TOKEN. We
+    // The @orbin/data SDK in the built app authenticates to /__orbin/data/*
+    // with a client-tier key it reads from globalThis.__ORBIN_DATA_TOKEN. We
     // provision (first publish) or recover (subsequent) that key here — binding
     // the current publish origin so the key isn't origin-rejected when the app
     // moves between topologies — and inject it into the built index.html after
     // the build (see injectDataToken below). Doing this platform-side means a
     // published app reaches its own database even when the generated app didn't
-    // wire VITE_DOABLE_PROJECT_KEY itself. Non-fatal: a failure here just leaves
+    // wire VITE_ORBIN_PROJECT_KEY itself. Non-fatal: a failure here just leaves
     // the published app without DB access, it doesn't block the deploy.
     let publishDataToken: string | null = null;
     try {
@@ -241,7 +241,7 @@ export async function runPipeline(
     // their ISP will have already resolved the hostname.
     //
     // Skipped when the platform admin has configured DNS_MODE=wildcard:
-    // an admin-managed wildcard CNAME (e.g. *.doable.me) is expected to
+    // an admin-managed wildcard CNAME (e.g. *.orbin.example) is expected to
     // already cover the published hostname, so no per-publish API call
     // is needed (and the CF API token may not even be set). Also skipped
     // entirely under the path topology — there are no per-publish hostnames.
@@ -275,7 +275,7 @@ export async function runPipeline(
     const projectDir = getProjectPath(projectId);
 
     // Ensure latest SDK is linked before build
-    try { await linkDoableSdk(projectDir); } catch { /* non-fatal */ }
+    try { await linkOrbinSdk(projectDir); } catch { /* non-fatal */ }
 
     // Compute publish URL & base path BEFORE build so Vite emits assets
     // with the correct base href when path-based hosting is enabled.
@@ -317,7 +317,7 @@ export async function runPipeline(
     // per-project uid, so dist/index.html is owned by that sandbox uid and is
     // NOT writable by the API process user — writeFile throws EACCES and the
     // error was silently swallowed, so every published app shipped without its
-    // token and 401'd on /__doable/* calls. The injection now runs at 4a, on
+    // token and 401'd on /__orbin/* calls. The injection now runs at 4a, on
     // the adapter's served copy (which the API user owns), so it works across
     // every topology and install type.
 
@@ -336,8 +336,8 @@ export async function runPipeline(
       basePath: publishLoc.basePath,
       skipDnsRegistration: dnsMode === "wildcard",
       // Per-app client token: process-kind adapters stage it beside the runtime
-      // so the SSR server injects window.__DOABLE_DATA_TOKEN (static publishes
-      // bake it into index.html at 4a below). Same key as VITE_DOABLE_PROJECT_KEY.
+      // so the SSR server injects window.__ORBIN_DATA_TOKEN (static publishes
+      // bake it into index.html at 4a below). Same key as VITE_ORBIN_PROJECT_KEY.
       dataToken: publishDataToken,
     });
     const deployTimeMs = Date.now() - deployStart;
@@ -349,9 +349,9 @@ export async function runPipeline(
     // process user (writeFile → EACCES). The adapter's copy re-creates the file
     // owned by the API user, so injecting here — on the served copy — succeeds
     // across every topology (path + subdomain) and install type (docker
-    // standard/secure, baremetal, doable-cli). Sets window.__DOABLE_DATA_TOKEN
-    // so the @doable/data + @doable/ai SDKs in the published app authenticate
-    // their /__doable/* calls. No-op for non-SPA output (SSR/process-kind has
+    // standard/secure, baremetal, orbin-cli). Sets window.__ORBIN_DATA_TOKEN
+    // so the @orbin/data + @orbin/ai SDKs in the published app authenticate
+    // their /__orbin/* calls. No-op for non-SPA output (SSR/process-kind has
     // no static index.html) or when no token is available. The served dir comes
     // from the adapter result (metadata.targetDir) — never a hardcoded path.
     const servedDir = (deployResult.metadata as { targetDir?: string } | undefined)
@@ -398,10 +398,10 @@ export async function runPipeline(
         projectId,
         projectSlug: subdomain,
         workspaceSlug: workspace.slug,
-        // Must match the directory doable-cloud actually wrote to:
+        // Must match the directory orbin-cloud actually wrote to:
         // `${SITES_DIR}/${PUBLISH_SUBDOMAIN_PREFIX}${envPrefix}${subdomain}/live/`.
         // Recomputing the join here (with the raw subdomain and a preview/live
-        // switch that doesn't exist in doable-cloud) desyncs whenever
+        // switch that doesn't exist in orbin-cloud) desyncs whenever
         // PUBLISH_SUBDOMAIN_PREFIX is set, so the static-files runtime start()
         // throws "siteDir missing or empty" and marks the deploy failed even
         // though the adapter wrote the files.
@@ -549,7 +549,7 @@ async function registerRuntimeForDeploy(input: RegisterRuntimeInput): Promise<vo
   // proven Vite dev runtime is reused for preview — see
   // projects/detect-tanstack-start.ts), so the framework adapter reports no
   // long-lived-process capability. But their build is SSR (a web-fetch
-  // handler wrapped into a Node server by the doable-cloud staging step), so
+  // handler wrapped into a Node server by the orbin-cloud staging step), so
   // they MUST be hosted as a process via node-standalone + Caddy reverse_proxy
   // rather than served statically. Detect from disk and force the process
   // path. Plain vite-react SPAs are unaffected (detection returns false).
@@ -622,7 +622,7 @@ async function registerRuntimeForDeploy(input: RegisterRuntimeInput): Promise<vo
           `RUNTIME_UPSTREAM_DEAD: ${input.frameworkId} runtime claimed to start ` +
             `for ${input.projectSlug} but nothing is listening on ` +
             `${allocatedPort.host}:${allocatedPort.port}. The child process ` +
-            `probably exited before binding — check dist-server/.doable-server.log.`,
+            `probably exited before binding — check dist-server/.orbin-server.log.`,
         );
       }
     }

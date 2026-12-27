@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { sql } from "../db/index.js";
-import { aiSettingsQueries, platformAiDefaultsQueries } from "@doable/db";
+import { aiSettingsQueries, platformAiDefaultsQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
 import { ENCRYPTION_KEY } from "../lib/secrets.js";
@@ -440,7 +440,7 @@ const applyExistingSchema = z.object({
 // Set once during /setup, editable any time afterwards from /admin. Every
 // workspace inherits it silently (resolveEmbeddingEngine() walks project →
 // workspace → platform-default). End users never see embeddings config —
-// they just say "build me a chatbot with my docs" and Doable does the rest.
+// they just say "build me a chatbot with my docs" and Orbin does the rest.
 
 adminAiRoutes.get("/embedding-provider", async (c) => {
   const [provider, baseUrl, model, apiKey] = await Promise.all([

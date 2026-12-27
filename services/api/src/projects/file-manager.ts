@@ -3,7 +3,7 @@ import { resolveRuntimeProject } from "./resolve-runtime-project.js";
  * Project File Manager
  *
  * Scaffolds Vite+React+TypeScript projects on the server filesystem
- * and provides file CRUD operations. This is the core of how Doable's
+ * and provides file CRUD operations. This is the core of how Orbin's
  * live preview works — files written here are served by the Vite dev server.
  */
 
@@ -26,7 +26,7 @@ import { getTemplate } from "../templates/registry.js";
 import { initRepo } from "../git/init.js";
 import { defaultRegistry } from "../frameworks/registry.js";
 import { FrameworkAdapterError, type FrameworkContext } from "../frameworks/types.js";
-import { linkDoableSdk } from "./link-sdk.js";
+import { linkOrbinSdk } from "./link-sdk.js";
 import { isSandboxWrapperAvailable } from "../runtime/dev-uid-allocator.js";
 
 // Re-export for convenience
@@ -275,11 +275,11 @@ async function doCreateProject(
     );
   }
 
-  // Pre-link @doable/sdk so generated apps can import it without npm publish
+  // Pre-link @orbin/sdk so generated apps can import it without npm publish
   if (adapter.family === "node") try {
-    await linkDoableSdk(projectPath);
+    await linkOrbinSdk(projectPath);
   } catch (err) {
-    console.warn(`[FileManager] Failed to link @doable/sdk for project ${projectId}:`, err);
+    console.warn(`[FileManager] Failed to link @orbin/sdk for project ${projectId}:`, err);
   }
 
   // Initialize git repo for the new project
@@ -412,9 +412,9 @@ export async function ensureDependencies(projectId: string): Promise<void> {
   }
   clearInstallFailures(projectId);
 
-  // Ensure @doable/sdk is available after install
+  // Ensure @orbin/sdk is available after install
   try {
-    await linkDoableSdk(projectPath);
+    await linkOrbinSdk(projectPath);
   } catch {
     // Non-critical
   }
@@ -470,7 +470,7 @@ export async function forceReinstallDependencies(projectId: string): Promise<voi
   clearInstallFailures(projectId);
 
   try {
-    await linkDoableSdk(projectPath);
+    await linkOrbinSdk(projectPath);
   } catch {
     // Non-critical
   }

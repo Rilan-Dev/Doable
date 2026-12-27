@@ -97,7 +97,7 @@ scaffoldRoutes.post("/projects/:id/scaffold", async (c) => {
         const dbFiles = await sql<{ file_path: string; content: string }[]>`
           SELECT file_path, content FROM project_files
           WHERE project_id = ${projectId}
-            AND file_path NOT LIKE '.doable/%'
+            AND file_path NOT LIKE '.orbin/%'
         `;
         if (dbFiles.length > 0) {
           templateFiles = {};

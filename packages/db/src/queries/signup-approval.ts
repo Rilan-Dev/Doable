@@ -7,7 +7,7 @@ export interface SignupApprovalConfig {
 }
 
 export const DEFAULT_PENDING_MESSAGE =
-  "Doable is invite-only right now. You have successfully signed up to be on the list and you will receive your surprise to enjoy it very soon.";
+  "Orbin is invite-only right now. You have successfully signed up to be on the list and you will receive your surprise to enjoy it very soon.";
 
 export interface PendingSignupRow {
   id: string;

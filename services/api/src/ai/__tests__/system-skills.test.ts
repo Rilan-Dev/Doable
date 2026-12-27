@@ -48,9 +48,9 @@ describe("inbuilt-database SKILL.md", () => {
     assert.ok(content.includes("data.migrate"), 'SKILL.md must mention "data.migrate"');
   });
 
-  it("body mentions @doable/data import", () => {
+  it("body mentions @orbin/data import", () => {
     const content = readFileSync(SKILL_MD_PATH, "utf-8");
-    assert.ok(content.includes("@doable/data"), 'SKILL.md must mention "@doable/data"');
+    assert.ok(content.includes("@orbin/data"), 'SKILL.md must mention "@orbin/data"');
   });
 });
 
@@ -75,7 +75,7 @@ describe("getSystemSkillDirs()", () => {
   });
 });
 
-// Master skills shipped from DoableSkills — every install/workspace gets these
+// Master skills shipped from OrbinSkills — every install/workspace gets these
 // by default. The slug must match the _system/<slug>/ folder name.
 const SHIPPED_SKILL_SLUGS = [
   "business-card-maker",

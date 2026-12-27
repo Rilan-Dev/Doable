@@ -10,7 +10,7 @@ import {
   WORKSPACE_ROLES,
   PLAN_LABELS,
   ROLE_LABELS,
-} from "@doable/shared";
+} from "@orbin/shared";
 import type { ApiGitHubCopilotAccount, ApiAiProvider } from "@/lib/api";
 import { ApiError } from "@/lib/api";
 

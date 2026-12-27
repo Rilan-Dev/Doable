@@ -2,11 +2,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../db/index.js";
-import { marketplaceQueries, environmentQueries, workspaceQueries } from "@doable/db";
+import { marketplaceQueries, environmentQueries, workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { bundleService } from "../services/bundle-service.js";
-import { JSON_V1_FORMAT, STANDARDS_ZIP_FORMAT } from "@doable/marketplace-bundle";
-import { getKVStore } from "@doable/shared/kv-store";
+import { JSON_V1_FORMAT, STANDARDS_ZIP_FORMAT } from "@orbin/marketplace-bundle";
+import { getKVStore } from "@orbin/shared/kv-store";
 
 const kv = getKVStore();
 const CATEGORIES_CACHE_KEY = "marketplace:categories:v1";
@@ -258,7 +258,7 @@ authedRoutes.post("/marketplace/listings/:id/install", async (c) => {
   // bypass the client-side disabled button. Symmetric with the publish gate
   // below: installing zero-of-everything materialises an empty environment
   // that changes nothing, which users perceive as a broken install.
-  // See doableinfo/marketplace_bug.md.
+  // See orbininfo/marketplace_bug.md.
   const totalItems =
     (listing.skill_count ?? 0) +
     (listing.rule_count ?? 0) +
@@ -509,7 +509,7 @@ authedRoutes.post("/marketplace/listings/:id/publish", async (c) => {
   // Refuse to publish an empty bundle. Installing one creates an empty
   // environment that changes nothing, which users perceive as a broken
   // install. Publishing empty is always a mistake. See
-  // doableinfo/marketplace_bug.md.
+  // orbininfo/marketplace_bug.md.
   const totalItems =
     (built.summary.skills ?? 0) +
     (built.summary.rules ?? 0) +
@@ -696,7 +696,7 @@ authedRoutes.post(
 /**
  * Bundle-aware import endpoint. Accepts a multipart upload of a
  * `standards.zip.v1` file and materialises it directly via the bundle
- * service. Decoding is delegated to @doable/marketplace-bundle so this
+ * service. Decoding is delegated to @orbin/marketplace-bundle so this
  * route stays codec-agnostic.
  */
 authedRoutes.post("/:workspaceId/environments/import-bundle", async (c) => {
@@ -772,7 +772,7 @@ authedRoutes.post(
     const zipUrl = `https://codeload.github.com/${owner}/${repo}/zip/${ref}`;
 
     const resp = await fetch(zipUrl, {
-      headers: { "User-Agent": "doable-marketplace-importer" },
+      headers: { "User-Agent": "orbin-marketplace-importer" },
     });
     if (!resp.ok) {
       return c.json({ error: `Failed to fetch repo: ${resp.status}` }, 400);

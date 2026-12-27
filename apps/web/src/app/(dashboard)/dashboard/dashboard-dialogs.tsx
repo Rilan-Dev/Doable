@@ -11,7 +11,7 @@ import { TemplatePreviewModal } from "@/components/templates/template-preview-mo
 import { UseTemplateDialog } from "@/components/templates/use-template-dialog";
 import { ImportGitHubProjectDialog } from "@/modules/dashboard/components/import-github-project-dialog";
 import type { ApiProject, ApiTemplate } from "@/lib/api";
-import type { Folder } from "@doable/shared";
+import type { Folder } from "@orbin/shared";
 
 interface DashboardDialogsProps {
   // Delete

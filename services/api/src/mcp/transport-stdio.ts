@@ -27,7 +27,7 @@ export class StdioTransport implements McpTransport {
   ) {}
 
   private get tracer() {
-    return getTracer("doable-api/mcp-stdio");
+    return getTracer("orbin-api/mcp-stdio");
   }
 
   private commandBasename(): string {

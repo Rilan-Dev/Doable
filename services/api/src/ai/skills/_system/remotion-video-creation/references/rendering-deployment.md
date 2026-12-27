@@ -1,6 +1,6 @@
 # Rendering & Deployment
 
-> **⛔ None of this runs inside a Doable build session.** The AI `bash` tool is jailed to 256 MB RAM, 50% of one CPU core, a hard 60-second timeout, and an egress allowlist that blocks Remotion's Chrome Headless Shell download. `npx remotion render` and `npx remotion studio` will fail there.
+> **⛔ None of this runs inside a Orbin build session.** The AI `bash` tool is jailed to 256 MB RAM, 50% of one CPU core, a hard 60-second timeout, and an egress allowlist that blocks Remotion's Chrome Headless Shell download. `npx remotion render` and `npx remotion studio` will fail there.
 >
 > **To give the user an actual rendered video, use `@remotion/web-renderer` — it renders in the preview's browser via WebCodecs, unaffected by these limits, and the result is displayed right in the preview. That is the default path; see "Rendering the video into the preview" in `SKILL.md`.**
 >
@@ -103,7 +103,7 @@ jobs:
 
 | Scenario | Approach |
 |---|---|
-| **Inside a Doable build session** | **`@remotion/web-renderer` — renders in the preview's browser, video shown in-preview with a download link** |
+| **Inside a Orbin build session** | **`@remotion/web-renderer` — renders in the preview's browser, video shown in-preview with a download link** |
 | One-off video, iterating locally | `remotion studio` to preview, `remotion render` CLI to export |
 | Video generated in response to a user action in an app | Node API (`bundle` + `renderMedia`) called from your backend |
 | Hundreds/thousands of personalized videos, or need sub-minute turnaround on long videos | Remotion Lambda |

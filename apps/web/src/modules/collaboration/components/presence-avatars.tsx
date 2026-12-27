@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { PresenceUser } from "@doable/shared";
+import type { PresenceUser } from "@orbin/shared";
 
 interface Props {
   users: PresenceUser[];

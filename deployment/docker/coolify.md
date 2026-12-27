@@ -1,9 +1,9 @@
-# Deploying Doable on Coolify
+# Deploying Orbin on Coolify
 
 Coolify is a self-hosted PaaS that runs on Docker + Traefik on a single VPS
 (or a small swarm). It reads `docker-compose.yml` directly, so there is no
 new manifest file for Coolify — this guide describes the connect flow against
-the prebuilt `deployment/docker/docker-compose.prod.yml` (pulls from `ghcr.io/doable-me/doable-*`).
+the prebuilt `deployment/docker/docker-compose.prod.yml` (pulls from `ghcr.io/orbin-me/orbin-*`).
 
 
 ## Prerequisites
@@ -15,7 +15,7 @@ the prebuilt `deployment/docker/docker-compose.prod.yml` (pulls from `ghcr.io/do
 ## Connect flow
 
 1. **Log into Coolify** → Resources → New → Public Repository.
-2. **Public git URL**: `https://github.com/doable-me/doable.git`.
+2. **Public git URL**: `https://github.com/Rilan-Dev/Doable.git`.
 3. **Build Pack**: Docker Compose.
 4. **Docker Compose Location**: `deployment/docker/docker-compose.prod.yml` (the prebuilt
    variant — pulls images from ghcr.io, no on-VPS build).
@@ -32,7 +32,7 @@ the prebuilt `deployment/docker/docker-compose.prod.yml` (pulls from `ghcr.io/do
      - `JWT_SECRET`
      - `ENCRYPTION_KEY`
      - `INTERNAL_SECRET`
-     - `DOABLE_KEK` (base64 — `openssl rand -base64 32`)
+     - `ORBIN_KEK` (base64 — `openssl rand -base64 32`)
      - `POSTGRES_PASSWORD`
    - Bootstrap:
      - `INSTALL_BOOTSTRAP_TOKEN` (generate)
@@ -91,5 +91,5 @@ full smoke harness.
 ## Upgrading
 
 Coolify "Force Rebuild" pulls fresh `:latest` images. For pinned upgrades,
-set `DOABLE_IMAGE_TAG=v0.2.0` in the env (the compose references
-`${DOABLE_IMAGE_TAG:-latest}`).
+set `ORBIN_IMAGE_TAG=v0.2.0` in the env (the compose references
+`${ORBIN_IMAGE_TAG:-latest}`).

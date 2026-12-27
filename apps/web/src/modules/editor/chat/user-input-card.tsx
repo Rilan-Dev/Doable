@@ -101,7 +101,7 @@ export const UserInputCard = memo(function UserInputCard({
 
   // ── Active prompt card ───────────────────────────────────
   return (
-    <div className="mt-3 rounded-xl border border-brand-500/25 bg-gradient-to-br from-brand-500/[0.06] via-purple-500/[0.03] to-transparent p-4 shadow-lg shadow-brand-500/5">
+    <div className="mt-3 rounded-xl border border-brand-500/25 bg-gradient-to-br from-brand-500/[0.06] via-brand-500/[0.03] to-transparent p-4 shadow-lg shadow-brand-500/5">
       {/* Header */}
       <div className="mb-3 flex items-start gap-2.5">
         <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-500/25 bg-brand-500/15">

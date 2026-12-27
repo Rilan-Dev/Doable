@@ -13,7 +13,7 @@ import type { Tracer } from "./tracer.js";
 //
 // The "vite-react" entry preserves the historical default templates used by
 // ConfigGuard before per-framework support was added. Do not change those
-// literals without coordinating with services/api callers — see project_doable
+// literals without coordinating with services/api callers — see project_orbin
 // network/security rules in CLAUDE.md.
 // ═══════════════════════════════════════════════════════════════════════════
 

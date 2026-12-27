@@ -725,7 +725,7 @@ function PublishedAppsTab({
       </div>
 
       <div className="mt-3 text-[11px] text-muted-foreground">
-        Metrics source: systemd cgroups via <code>/sys/fs/cgroup/system.slice/doable-app@&lt;slug&gt;.service</code>.
+        Metrics source: systemd cgroups via <code>/sys/fs/cgroup/system.slice/orbin-app@&lt;slug&gt;.service</code>.
         Sandbox user is the per-project Linux UID created by <code>setupProjectUser()</code>.
       </div>
     </div>
@@ -962,7 +962,7 @@ function LogsDrawer({ instance, onClose }: { instance: Instance; onClose: () => 
             </div>
             <div className="text-base font-semibold mt-0.5">{instance.projectName}</div>
             <div className="text-[11px] text-muted-foreground font-mono">
-              {data?.systemdUnit ?? `doable-app@${instance.projectSlug}.service`}
+              {data?.systemdUnit ?? `orbin-app@${instance.projectSlug}.service`}
             </div>
           </div>
           <Button variant="outline" size="sm" onClick={onClose}>

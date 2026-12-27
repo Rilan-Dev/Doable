@@ -24,7 +24,7 @@ function navigateToTable(tableName) {
   // with table-inspector?table=<name>.  The host intercepts this message and
   // updates the resourceUri, keeping the scoped token intact.
   window.parent.postMessage(
-    { type: "doable.data.navigate", resource: "table-inspector", table: tableName },
+    { type: "orbin.data.navigate", resource: "table-inspector", table: tableName },
     "*",
   );
 }

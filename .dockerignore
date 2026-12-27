@@ -40,7 +40,7 @@ scripts/cleanup-*.mjs
 scripts/run-*.mjs
 scripts/verify-*.ts
 
-# Top-level dev utilities (also archived to ../doablechore/archive/)
+# Top-level dev utilities (also archived to ../orbinchore/archive/)
 CLAUDE.md
 do-commit.cmd
 dev.ps1

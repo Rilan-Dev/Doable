@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { sql } from "../../db/index.js";
-import { authQueries } from "@doable/db/queries/auth.js";
-import { githubQueries } from "@doable/db/queries/github.js";
-import { mfaQueries } from "@doable/db/queries/mfa.js";
-import { signupApprovalQueries } from "@doable/db/queries/signup-approval.js";
+import { authQueries } from "@orbin/db/queries/auth.js";
+import { githubQueries } from "@orbin/db/queries/github.js";
+import { mfaQueries } from "@orbin/db/queries/mfa.js";
+import { signupApprovalQueries } from "@orbin/db/queries/signup-approval.js";
 import {
   getGitHubAuthUrl, exchangeGitHubCode, getGitHubCopilotAuthUrl,
   getGitHubRepoAuthUrl, GITHUB_COPILOT_REDIRECT_URI, GITHUB_REPO_REDIRECT_URI,
@@ -373,7 +373,7 @@ oauthRoutes.get("/github/copilot/callback", async (c) => {
 
 // ─── GET /auth/github/repo/callback ─ Handle GitHub repo OAuth ─
 // This route handles the repo-scoped OAuth callback (needs "repo" scope)
-// so users can push/pull code to GitHub from their Doable projects.
+// so users can push/pull code to GitHub from their Orbin projects.
 oauthRoutes.get("/github/repo/callback", async (c) => {
   const code = c.req.query("code");
   const stateParam = c.req.query("state");

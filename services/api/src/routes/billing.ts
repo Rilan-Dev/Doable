@@ -3,9 +3,9 @@ import { z } from "zod";
 import type { AuthEnv } from "../middleware/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { sql } from "../db/index.js";
-import { billingQueries } from "@doable/db/queries/billing";
-import { creditQueries } from "@doable/db/queries/credits";
-import { workspaceQueries } from "@doable/db/queries/workspaces";
+import { billingQueries } from "@orbin/db/queries/billing";
+import { creditQueries } from "@orbin/db/queries/credits";
+import { workspaceQueries } from "@orbin/db/queries/workspaces";
 import {
   PLANS,
   getPlanById,
@@ -16,7 +16,7 @@ import {
   constructWebhookEvent,
   cancelSubscription,
 } from "../lib/stripe.js";
-import { PLAN_LIMITS } from "@doable/shared";
+import { PLAN_LIMITS } from "@orbin/shared";
 
 const billing = billingQueries(sql);
 const creditsDb = creditQueries(sql);

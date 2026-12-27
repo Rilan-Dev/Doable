@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Project, ProjectStatus } from "@doable/shared";
+import type { Project, ProjectStatus } from "@orbin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";

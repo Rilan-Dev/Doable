@@ -123,7 +123,7 @@ export function DeployDialog({
   const handleTryToFix = () => {
     const errorContext = ["My deployment failed with the following error:", error?.message, error?.buildLog ? `\nBuild log:\n${error.buildLog}` : ""].filter(Boolean).join("\n");
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("doable:deploy-error", { detail: { message: errorContext, projectId } }));
+      window.dispatchEvent(new CustomEvent("orbin:deploy-error", { detail: { message: errorContext, projectId } }));
     }
     resetDialog(); onOpenChange(false);
   };

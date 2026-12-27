@@ -8,12 +8,12 @@
 //
 // Trade-off: dropping a .babelrc.json into a Next.js project switches Next
 // from SWC (Rust-native, fast) to Babel (JS-native, slower). The user can
-// delete .babelrc.json + .doable/babel-plugin-source-annotations.cjs to revert
+// delete .babelrc.json + .orbin/babel-plugin-source-annotations.cjs to revert
 // to SWC at the cost of losing visual-edit click-to-edit.
 
 module.exports = function ({ types: t }) {
   return {
-    name: "doable-source-annotations",
+    name: "orbin-source-annotations",
     visitor: {
       JSXOpeningElement(path, state) {
         const node = path.node;
@@ -24,8 +24,8 @@ module.exports = function ({ types: t }) {
           rel = filename.slice(root.length).replace(/^[\\/]/, "");
         }
         rel = rel.replace(/\\/g, "/");
-        // Skip node_modules / .next / .doable
-        if (rel.includes("node_modules") || rel.includes(".next") || rel.includes(".doable")) return;
+        // Skip node_modules / .next / .orbin
+        if (rel.includes("node_modules") || rel.includes(".next") || rel.includes(".orbin")) return;
         const loc = node.loc?.start;
         if (!loc) return;
         // Don't double-annotate

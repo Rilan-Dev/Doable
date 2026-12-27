@@ -3,7 +3,7 @@ import type { Tool } from "./index.js";
 import { getProjectPath } from "../project-files.js";
 import { restartDevServer, isRunning } from "../../projects/dev-server.js";
 import { buildSafeEnv } from "../../projects/safe-env.js";
-import { linkDoableSdk } from "../../projects/link-sdk.js";
+import { linkOrbinSdk } from "../../projects/link-sdk.js";
 import { sql } from "../../db/index.js";
 import { getSandboxSettings, listSandboxRules } from "../../sandbox/queries.js";
 import { evaluateSandbox } from "../../sandbox/rule-matcher.js";
@@ -12,7 +12,7 @@ import { loadSystemRules } from "../../sandbox/system-rules.js";
 
 // Blocked packages are now loaded from the sandbox_system_rules table
 // (Migration 080, scope='global', rule_type='package'). Manage via
-// `doable admin` CLI/TUI. Fallback defaults are in system-rules.ts.
+// `orbin admin` CLI/TUI. Fallback defaults are in system-rules.ts.
 
 /**
  * Look up the workspace id for a project. Returns null if the project
@@ -133,24 +133,24 @@ export const installPackageTool: Tool = {
 
     const cwd = getProjectPath(ctx.projectId);
 
-    // Special-case @doable/sdk — it's a private workspace package, not on npm.
+    // Special-case @orbin/sdk — it's a private workspace package, not on npm.
     // Link it from the monorepo instead of running npm install.
-    const sdkPackages = packages.filter((p) => p === "@doable/sdk" || p.startsWith("@doable/sdk@"));
-    const npmPackages = packages.filter((p) => p !== "@doable/sdk" && !p.startsWith("@doable/sdk@"));
+    const sdkPackages = packages.filter((p) => p === "@orbin/sdk" || p.startsWith("@orbin/sdk@"));
+    const npmPackages = packages.filter((p) => p !== "@orbin/sdk" && !p.startsWith("@orbin/sdk@"));
 
     if (sdkPackages.length > 0) {
       try {
-        await linkDoableSdk(cwd);
+        await linkOrbinSdk(cwd);
       } catch (err) {
         return {
           success: false,
           output: "",
-          error: `Failed to link @doable/sdk: ${err instanceof Error ? err.message : String(err)}`,
+          error: `Failed to link @orbin/sdk: ${err instanceof Error ? err.message : String(err)}`,
         };
       }
     }
 
-    // If only @doable/sdk was requested, skip npm install entirely
+    // If only @orbin/sdk was requested, skip npm install entirely
     if (npmPackages.length === 0) {
       let restarted = false;
       if (isRunning(ctx.projectId)) {
@@ -163,7 +163,7 @@ export const installPackageTool: Tool = {
       }
       return {
         success: true,
-        output: `Linked @doable/sdk${restarted ? " (dev server restarted)" : ""}`,
+        output: `Linked @orbin/sdk${restarted ? " (dev server restarted)" : ""}`,
         metadata: { packages: sdkPackages, dev: isDev, packageManager: pm },
       };
     }
@@ -198,7 +198,7 @@ export const installPackageTool: Tool = {
 
     return {
       success: true,
-      output: `Installed ${[...sdkPackages.map(() => "@doable/sdk (linked)"), ...npmPackages].join(", ")}${isDev ? " (dev)" : ""}${restarted ? " (dev server restarted)" : ""}\n${result.output}`,
+      output: `Installed ${[...sdkPackages.map(() => "@orbin/sdk (linked)"), ...npmPackages].join(", ")}${isDev ? " (dev)" : ""}${restarted ? " (dev server restarted)" : ""}\n${result.output}`,
       metadata: { packages: [...sdkPackages, ...npmPackages], dev: isDev, packageManager: pm },
     };
   },
@@ -247,13 +247,13 @@ async function runInstall(
     sessionId: string;
   },
 ): Promise<{ success: boolean; output: string; error?: string }> {
-  // Feature flag: DOABLE_SANDBOX_INSTALL=1 routes through the new jailedSpawn
+  // Feature flag: ORBIN_SANDBOX_INSTALL=1 routes through the new jailedSpawn
   // orchestrator. OFF by default — operators flip per host once verified.
-  const useJail = process.env.DOABLE_SANDBOX_INSTALL === "1";
+  const useJail = process.env.ORBIN_SANDBOX_INSTALL === "1";
 
   if (useJail) {
     try {
-      const hardening = (process.env.DOABLE_HARDENING_LEVEL ?? "dev") as
+      const hardening = (process.env.ORBIN_HARDENING_LEVEL ?? "dev") as
         | "off"
         | "dev"
         | "staging"

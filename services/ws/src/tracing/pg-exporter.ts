@@ -1,5 +1,5 @@
 // PostgresSpanExporter: in-process OpenTelemetry SpanExporter that writes
-// spans into the doable Postgres instance. Mirrors services/api/src/tracing/
+// spans into the orbin Postgres instance. Mirrors services/api/src/tracing/
 // pg-exporter.ts — kept as a copy because services/ws is a separate package
 // and cross-package source imports between services aren't conventional.
 

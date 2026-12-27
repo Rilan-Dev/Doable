@@ -37,7 +37,7 @@ export function ChatPanel() {
   const projectId = useEditorStore((s) => s.projectId);
   const workspaceId =
     typeof window !== "undefined"
-      ? localStorage.getItem("doable_active_workspace_id")
+      ? localStorage.getItem("orbin_active_workspace_id")
       : null;
 
   const {

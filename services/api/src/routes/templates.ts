@@ -214,7 +214,7 @@ templateRoutes.post(
       );
     }
 
-    // DB-side scaffold (project_files rows + .doable/ context files) so the
+    // DB-side scaffold (project_files rows + .orbin/ context files) so the
     // editor file tree + AI chat surfaces still see the template content.
     const result = await scaffold.scaffoldFromTemplate({
       projectId: project.id,
@@ -280,7 +280,7 @@ templateRoutes.post(
     const files = await sql<{ file_path: string; content: string }[]>`
       SELECT file_path, content FROM project_files
       WHERE project_id = ${projectId}
-        AND file_path NOT LIKE '.doable/%'
+        AND file_path NOT LIKE '.orbin/%'
     `;
 
     const codeFiles: Record<string, string> = {};

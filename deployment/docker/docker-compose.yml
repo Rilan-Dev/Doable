@@ -1,5 +1,5 @@
 # ==============================================================================
-# Doable — Docker Compose
+# Orbin — Docker Compose
 # ==============================================================================
 # Quick start:
 #   ./deployment/docker/setup.sh       # generates deployment/docker/.env with strong random secrets
@@ -20,12 +20,12 @@ services:
   # --- PostgreSQL with pgvector ---
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: doable-postgres
+    container_name: orbin-postgres
     restart: unless-stopped
     # No host port published — postgres is reached only over the docker
     # internal network as `postgres:5432` by api / ws / migrate. If you need
     # local psql / DBeaver access for debugging, use
-    # `docker compose exec postgres psql -U doable` or layer
+    # `docker compose exec postgres psql -U orbin` or layer
     # `docker-compose.dev.yml` which republishes 127.0.0.1:5432.
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-doable}
@@ -35,7 +35,7 @@ services:
       # at first volume init to CREATE the role; api+ws then connect as it.
       # Required so an operator who bypasses setup.sh can't silently end up
       # with api still using the superuser role.
-      DOABLE_APP_PASSWORD: ${DOABLE_APP_PASSWORD:?DOABLE_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}
+      ORBIN_APP_PASSWORD: ${ORBIN_APP_PASSWORD:?ORBIN_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # :ro so a compromised container can't rewrite the init scripts ahead
@@ -70,12 +70,12 @@ services:
       context: ../..
       dockerfile: deployment/docker/Dockerfile
       target: migrate
-    container_name: doable-migrate
+    container_name: orbin-migrate
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      # Migrate uses the OWNER role (POSTGRES_USER=doable). DDL — CREATE TABLE,
+      # Migrate uses the OWNER role (POSTGRES_USER=orbin). DDL — CREATE TABLE,
       # ALTER, CREATE EXTENSION, ALTER DEFAULT PRIVILEGES — only runs here.
       # Runtime api+ws use doable_app (CRUD only). See 02-roles.sh.
       DATABASE_URL: postgres://${POSTGRES_USER:-doable}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-doable}
@@ -91,7 +91,7 @@ services:
       context: ../..
       dockerfile: deployment/docker/Dockerfile
       target: api
-    container_name: doable-api
+    container_name: orbin-api
     restart: unless-stopped
     # No host port published — api is reached only through Caddy's reverse
     # proxy at /api/* and by ws/migrate/web over the docker internal
@@ -111,16 +111,16 @@ services:
       # Runtime connections use the non-superuser doable_app role created by
       # 02-roles.sh. The migrate service above keeps the owner role for DDL,
       # so api compromise → no DROP/ALTER/CREATE EXTENSION/ROLE escalation.
-      DATABASE_URL: postgres://doable_app:${DOABLE_APP_PASSWORD:?DOABLE_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}@postgres:5432/${POSTGRES_DB:-doable}
+      DATABASE_URL: postgres://doable_app:${ORBIN_APP_PASSWORD:?ORBIN_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}@postgres:5432/${POSTGRES_DB:-doable}
       DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-20}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required — run ./deployment/docker/setup.sh to generate}
-      JWT_ISSUER: ${JWT_ISSUER:-doable}
+      JWT_ISSUER: ${JWT_ISSUER:-orbin}
       JWT_ACCESS_TOKEN_EXPIRES_IN: ${JWT_ACCESS_TOKEN_EXPIRES_IN:-15m}
       JWT_REFRESH_TOKEN_EXPIRES_IN: ${JWT_REFRESH_TOKEN_EXPIRES_IN:-7d}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required — run ./deployment/docker/setup.sh to generate}
       # Envelope-crypto master key for AI provider / OAuth / Stripe secrets
       # stored via the setup wizard. Required — api refuses to boot without it.
-      DOABLE_KEK: ${DOABLE_KEK:?DOABLE_KEK is required — run ./deployment/docker/setup.sh to generate}
+      ORBIN_KEK: ${ORBIN_KEK:?ORBIN_KEK is required — run ./deployment/docker/setup.sh to generate}
       API_PORT: 4000
       # Inside Docker the service must bind 0.0.0.0 so other containers on
       # the docker network (caddy, ws, migrate, web) can reach it. There is
@@ -156,42 +156,42 @@ services:
       # Leave empty to auto-detect topology (subdomain when a tunnel/wildcard
       # exists, else path). Force with "path" | "subdomain".
       PUBLISH_MODE: ${PUBLISH_MODE:-}
-      # Per-app database (PRD per-app-db). ON by default; set DOABLE_APP_DB_ENABLED=0
-      # in deployment/docker/.env to disable (unmounts /__doable/data/* + skips the
-      # doable.data builtin MCP server). The worker runs as a plain child inside this
+      # Per-app database (PRD per-app-db). ON by default; set ORBIN_APP_DB_ENABLED=0
+      # in deployment/docker/.env to disable (unmounts /__orbin/data/* + skips the
+      # orbin.data builtin MCP server). The worker runs as a plain child inside this
       # already-isolated container (no bwrap needed). Key caps are tunable; defaults
       # match chapter 07 and suit a single 8GB box.
       # Framework adapters to register at boot. init.ts defaults to
       # "vite-react" ALONE, so a project whose framework_id is anything else
       # fails at dev-server start with `No framework registered with id ...`.
       # nextjs-app ships a full adapter, prompt and templates, so enable it.
-      DOABLE_ENABLED_FRAMEWORKS: ${DOABLE_ENABLED_FRAMEWORKS:-vite-react,nextjs-app}
+      ORBIN_ENABLED_FRAMEWORKS: ${ORBIN_ENABLED_FRAMEWORKS:-vite-react,nextjs-app}
 
       # ─── Cloudflare DNS / publishing ────────────────────────────────
-      # Required by deploy/adapters/doable-cloud.ts for per-publish CNAMEs
+      # Required by deploy/adapters/orbin-cloud.ts for per-publish CNAMEs
       # and wildcard management, and by lib/cloudflare-zone-info.ts for the
-      # admin DNS panel. DOABLE_DOMAIN defaults to "doable.me" upstream, so
+      # admin DNS panel. ORBIN_DOMAIN defaults to "orbin.example" upstream, so
       # it MUST be set or published sites get the wrong hostname.
       # CF_API_TOKEN is optional here — the admin panel stores an operator
       # token in platform_settings (KEK-encrypted), which takes precedence.
       CF_ZONE_ID: ${CF_ZONE_ID:-}
       CF_API_TOKEN: ${CF_API_TOKEN:-}
       CLOUDFLARED_TUNNEL_ID: ${CLOUDFLARED_TUNNEL_ID:-}
-      DOABLE_DOMAIN: ${DOABLE_DOMAIN:-}
+      ORBIN_DOMAIN: ${ORBIN_DOMAIN:-}
       PUBLISH_SUBDOMAIN_PREFIX: ${PUBLISH_SUBDOMAIN_PREFIX:-}
 
       # Declares tunnel posture to the setup wizard. cloudflared runs outside
       # this container (host systemd service), so the wizard's binary/config/
       # systemd probes can never see it from in here.
-      DOABLE_CLOUDFLARE_TUNNEL: ${DOABLE_CLOUDFLARE_TUNNEL:-0}
-      DOABLE_APP_DB_ENABLED: ${DOABLE_APP_DB_ENABLED:-1}
-      DOABLE_APP_DB_MEMORY_MB: ${DOABLE_APP_DB_MEMORY_MB:-128}
-      DOABLE_APP_DB_MAX_WORKERS: ${DOABLE_APP_DB_MAX_WORKERS:-32}
-      DOABLE_APP_DB_QUERY_TIMEOUT_MS: ${DOABLE_APP_DB_QUERY_TIMEOUT_MS:-5000}
-      DOABLE_APP_DB_IDLE_MS: ${DOABLE_APP_DB_IDLE_MS:-600000}
-      # Per-app AI runtime (/__doable/ai/*, @doable/ai SDK, project Doable AI tab).
-      # ON by default; set DOABLE_APP_AI_ENABLED=0 to disable.
-      DOABLE_APP_AI_ENABLED: ${DOABLE_APP_AI_ENABLED:-1}
+      ORBIN_CLOUDFLARE_TUNNEL: ${ORBIN_CLOUDFLARE_TUNNEL:-0}
+      ORBIN_APP_DB_ENABLED: ${ORBIN_APP_DB_ENABLED:-1}
+      ORBIN_APP_DB_MEMORY_MB: ${ORBIN_APP_DB_MEMORY_MB:-128}
+      ORBIN_APP_DB_MAX_WORKERS: ${ORBIN_APP_DB_MAX_WORKERS:-32}
+      ORBIN_APP_DB_QUERY_TIMEOUT_MS: ${ORBIN_APP_DB_QUERY_TIMEOUT_MS:-5000}
+      ORBIN_APP_DB_IDLE_MS: ${ORBIN_APP_DB_IDLE_MS:-600000}
+      # Per-app AI runtime (/__orbin/ai/*, @orbin/ai SDK, project Orbin AI tab).
+      # ON by default; set ORBIN_APP_AI_ENABLED=0 to disable.
+      ORBIN_APP_AI_ENABLED: ${ORBIN_APP_AI_ENABLED:-1}
       # First-run bootstrap (single-use; auto-generated by ./deployment/docker/setup.sh)
       INSTALL_BOOTSTRAP_TOKEN: ${INSTALL_BOOTSTRAP_TOKEN:-}
       INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT: ${INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT:-}
@@ -239,20 +239,20 @@ services:
       # OOB default = `off` everywhere so the api container can stay locked
       # down (cap_drop ALL + no-new-privileges + default seccomp). Two env
       # vars unfortunately control different layers and BOTH must be set:
-      #   DOABLE_HARDENING        = builder.ts + vite-jail.ts (full|relaxed|off)
-      #   DOABLE_HARDENING_LEVEL  = sandbox/orchestrator.ts  (off|dev|staging|prod)
+      #   ORBIN_HARDENING        = builder.ts + vite-jail.ts (full|relaxed|off)
+      #   ORBIN_HARDENING_LEVEL  = sandbox/orchestrator.ts  (off|dev|staging|prod)
       # Multi-tenant operators who want AI-process isolation should layer a
       # docker-compose.sandbox.yml override that flips both to on AND adds
       # `cap_add: [SYS_ADMIN]` + `security_opt: [seccomp=unconfined]`.
-      DOABLE_HARDENING: ${DOABLE_HARDENING:-off}
-      DOABLE_HARDENING_LEVEL: ${DOABLE_HARDENING_LEVEL:-off}
-      DOABLE_SANDBOX_INSTALL: ${DOABLE_SANDBOX_INSTALL:-0}
+      ORBIN_HARDENING: ${ORBIN_HARDENING:-off}
+      ORBIN_HARDENING_LEVEL: ${ORBIN_HARDENING_LEVEL:-off}
+      ORBIN_SANDBOX_INSTALL: ${ORBIN_SANDBOX_INSTALL:-0}
     volumes:
       - api_projects:/app/services/api/projects
       - api_thumbnails:/app/services/api/thumbnails
       # Published static sites — written here by the deploy adapters, served
       # read-only by caddy from /srv/sites (path topology).
-      - doable_sites:/data/sites
+      - orbin_sites:/data/sites
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -268,7 +268,7 @@ services:
       context: ../..
       dockerfile: deployment/docker/Dockerfile
       target: ws
-    container_name: doable-ws
+    container_name: orbin-ws
     restart: unless-stopped
     # No host port published — ws is reached only through Caddy at /ws
     # (browser → caddy → ws:4001 via docker internal network) and from
@@ -285,7 +285,7 @@ services:
         condition: service_completed_successfully
     environment:
       # Same runtime role as api — CRUD only, no DDL. See 02-roles.sh.
-      DATABASE_URL: postgres://doable_app:${DOABLE_APP_PASSWORD:?DOABLE_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}@postgres:5432/${POSTGRES_DB:-doable}
+      DATABASE_URL: postgres://doable_app:${ORBIN_APP_PASSWORD:?ORBIN_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}@postgres:5432/${POSTGRES_DB:-doable}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       WS_PORT: 4001
       WS_HOST: 0.0.0.0
@@ -297,12 +297,12 @@ services:
       # who only sets the public-facing zone in CORS_ORIGINS doesn't end up
       # with a silently-broken collab + AI-trace stream.
       WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-${CORS_ORIGINS:-http://localhost:3000}}
-      DOABLE_KEK: ${DOABLE_KEK:?DOABLE_KEK is required — run ./deployment/docker/setup.sh to generate}
+      ORBIN_KEK: ${ORBIN_KEK:?ORBIN_KEK is required — run ./deployment/docker/setup.sh to generate}
       # yjs-document-manager defaults PROJECTS_ROOT to process.cwd()/projects
       # (= /app/projects in the ws container), which doesn't match the named
       # volume's mount target. Pin it explicitly so writes land in the volume
       # instead of failing EACCES on the unwritable /app dir.
-      DOABLE_PROJECTS_DIR: /app/services/ws/projects
+      ORBIN_PROJECTS_DIR: /app/services/ws/projects
     volumes:
       - ws_projects:/app/services/ws/projects
     security_opt:
@@ -316,7 +316,7 @@ services:
       context: ../..
       dockerfile: deployment/docker/Dockerfile
       target: web
-    container_name: doable-web
+    container_name: orbin-web
     restart: unless-stopped
     # No host port published — web is reached only through Caddy
     # (browser → caddy → web:3000 via docker internal network for the
@@ -340,8 +340,8 @@ services:
       NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:4001}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       # Apex domain published apps are served from (<slug>.<domain>). Without
-      # it the settings UI hardcodes doable.me on self-hosted installs.
-      NEXT_PUBLIC_PUBLISH_DOMAIN: ${DOABLE_DOMAIN:-doable.me}
+      # it the settings UI hardcodes orbin.example on self-hosted installs.
+      NEXT_PUBLIC_PUBLISH_DOMAIN: ${ORBIN_DOMAIN:-orbin.example}
       HOSTNAME: 0.0.0.0
       PORT: 3000
       NODE_ENV: ${NODE_ENV:-production}
@@ -358,27 +358,27 @@ services:
   # terminates TLS and proxies to api/ws/web on the docker network.
   caddy:
     image: caddy:2-alpine
-    container_name: doable-caddy
+    container_name: orbin-caddy
     restart: unless-stopped
     ports:
-      # DOABLE_BIND_ADDR defaults to 127.0.0.1 for local installs (no
+      # ORBIN_BIND_ADDR defaults to 127.0.0.1 for local installs (no
       # public exposure) and is set to 0.0.0.0 by setup.sh in DOMAIN
       # mode so Let's Encrypt's HTTP-01 challenge can reach :80 from
       # the internet. setup.sh writes this into .env.
-      - "${DOABLE_BIND_ADDR:-127.0.0.1}:80:80"
-      - "${DOABLE_BIND_ADDR:-127.0.0.1}:443:443"
+      - "${ORBIN_BIND_ADDR:-127.0.0.1}:80:80"
+      - "${ORBIN_BIND_ADDR:-127.0.0.1}:443:443"
     environment:
       # Site address Caddy listens on — defaults to "localhost" for
       # zero-config local installs. setup.sh sets this to the public
       # hostname for DOMAIN mode, or a LAN IP for HOST mode.
-      DOABLE_SITE: ${DOABLE_SITE:-localhost}
+      ORBIN_SITE: ${ORBIN_SITE:-localhost}
       # Apex domain published apps live under (<slug>.<domain>). Drives the
       # wildcard site block that serves /srv/sites/<slug>/live/.
-      DOABLE_PUBLISH_DOMAIN: ${DOABLE_DOMAIN:-invalid.localhost}
+      ORBIN_PUBLISH_DOMAIN: ${ORBIN_DOMAIN:-invalid.localhost}
       # TLS source: "internal" = Caddy's self-signed (not browser-trusted),
       # "/certs/cert.pem /certs/key.pem" = mkcert-issued (browser-trusted),
       # or an email = automatic Let's Encrypt for DOMAIN mode.
-      DOABLE_TLS: ${DOABLE_TLS:-/certs/cert.pem /certs/key.pem}
+      ORBIN_TLS: ${ORBIN_TLS:-/certs/cert.pem /certs/key.pem}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/certs:ro
@@ -386,7 +386,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
       # Published static sites (read-only) — served at /sites/<slug>/.
-      - doable_sites:/srv/sites:ro
+      - orbin_sites:/srv/sites:ro
     depends_on:
       api:
         condition: service_healthy
@@ -412,4 +412,4 @@ volumes:
   caddy_config:
   # Published static sites — written by api (rw at /data/sites), served by
   # caddy (ro at /srv/sites). Shared so the path topology works OOB.
-  doable_sites:
+  orbin_sites:

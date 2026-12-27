@@ -10,7 +10,7 @@ see [`deployment/README.md`](deployment/README.md) - specifically:
 - **7 Dev sandbox UID pool (auto-scaling)** - how every dev preview
   AND build runs as a low-privilege Linux UID, with `nft` egress
   firewalling
-- **7 Optional seccomp filter** - `DOABLE_DEV_SECCOMP=on` adds a
+- **7 Optional seccomp filter** - `ORBIN_DEV_SECCOMP=on` adds a
   syscall deny-list on top of UID drop
 - **11 Secure Docker Install** - same security primitives provision
   inside the secure Docker image
@@ -34,7 +34,7 @@ Do not open a public issue for security reports.
 Report vulnerabilities through one of these private channels:
 
 - GitHub Private Vulnerability Reporting
-- Email: security@doable.me
+- Email: security@orbin.example
 
 Include the following when possible:
 

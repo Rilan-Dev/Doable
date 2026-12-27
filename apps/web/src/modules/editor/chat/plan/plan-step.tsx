@@ -10,7 +10,7 @@ import {
   X,
   GripVertical,
 } from "lucide-react";
-import type { PlanStep as PlanStepType } from "@doable/shared/types/ai";
+import type { PlanStep as PlanStepType } from "@orbin/shared/types/ai";
 
 interface PlanStepProps {
   step: PlanStepType;

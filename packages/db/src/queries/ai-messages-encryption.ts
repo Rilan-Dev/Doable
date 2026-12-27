@@ -1,6 +1,6 @@
 /**
  * App-layer encryption for ai_messages.content.
- * Operator-toggleable via DOABLE_ENCRYPT_AI_MESSAGES=1.
+ * Operator-toggleable via ORBIN_ENCRYPT_AI_MESSAGES=1.
  *
  * When the env var is set, write paths populate `encrypted_content` (via
  * pgp_sym_encrypt) and leave `content` NULL; read paths use the SQL
@@ -18,7 +18,7 @@ const ENCRYPTION_KEY = getEncryptionKey();
 
 /** Whether app-layer encryption of ai_messages.content is currently enabled. */
 export function isMessageEncryptionEnabled(): boolean {
-  return process.env.DOABLE_ENCRYPT_AI_MESSAGES === "1";
+  return process.env.ORBIN_ENCRYPT_AI_MESSAGES === "1";
 }
 
 /**

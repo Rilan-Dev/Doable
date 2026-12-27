@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { DEFAULT_CONTEXT_FILES, VALID_CONTEXT_FILENAMES } from "./defaults.js";
-import type { AiSessionMode } from "@doable/shared";
-import { environmentQueries } from "@doable/db";
+import type { AiSessionMode } from "@orbin/shared";
+import { environmentQueries } from "@orbin/db";
 
 // ─── Types ──────────────────────────────────────────────────
 

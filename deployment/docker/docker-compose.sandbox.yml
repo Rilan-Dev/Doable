@@ -1,5 +1,5 @@
 # ==============================================================================
-# Doable — multi-tenant AI-sandbox overlay (OPT-IN)
+# Orbin — multi-tenant AI-sandbox overlay (OPT-IN)
 # ==============================================================================
 # Single-tenant operators (one trusted user / one team) do NOT need this. The
 # default docker-compose.yml stack already provides:
@@ -11,7 +11,7 @@
 # which is enough threat model for any install where every user is trusted not
 # to weaponize the AI dev-server against their own data.
 #
-# Multi-tenant operators (hosting Doable for arbitrary signups, e.g. a public
+# Multi-tenant operators (hosting Orbin for arbitrary signups, e.g. a public
 # beta) want stronger isolation between AI-spawned subprocesses and the api
 # container itself. This overlay flips on the bubblewrap-backed jail
 # (services/api/src/sandbox/orchestrator.ts + packages/dovault) which:
@@ -39,11 +39,11 @@
 #     spawn — invisible against the 1-10s pnpm install / vite cold-start times.
 #
 # Verification after applying:
-#   docker inspect doable-api --format \
+#   docker inspect orbin-api --format \
 #     'caps_add={{.HostConfig.CapAdd}} secopt={{.HostConfig.SecurityOpt}}'
 #   # → caps_add=[CAP_SYS_ADMIN], secopt includes seccomp=<path>/seccomp-bwrap.json
 #
-#   docker logs doable-api | grep -E "backend=bubblewrap|bwrap: Failed"
+#   docker logs orbin-api | grep -E "backend=bubblewrap|bwrap: Failed"
 #   # → "backend=bubblewrap fullIsolation=true" present, zero "bwrap: Failed" lines
 #
 # Re-run any AI-build smoke test after applying — preview iframe must still come
@@ -54,18 +54,18 @@ services:
   api:
     environment:
       # Both env vars must flip together — they gate DIFFERENT layers in code:
-      #   DOABLE_HARDENING        → services/api/src/projects/builder.ts +
+      #   ORBIN_HARDENING        → services/api/src/projects/builder.ts +
       #                             services/api/src/projects/vite-jail.ts
       #                             (full | relaxed | off)
-      #   DOABLE_HARDENING_LEVEL  → services/api/src/sandbox/orchestrator.ts
+      #   ORBIN_HARDENING_LEVEL  → services/api/src/sandbox/orchestrator.ts
       #                             (off | dev | staging | prod)
       # Setting only one of them is the regression vector R34-F closed.
-      DOABLE_HARDENING: full
-      DOABLE_HARDENING_LEVEL: prod
+      ORBIN_HARDENING: full
+      ORBIN_HARDENING_LEVEL: prod
       # Also route the `pnpm install` / install_package / npm spawns through
       # the jail. Without this, a malicious postinstall script can still
       # write outside the project tree (within the api container's FS).
-      DOABLE_SANDBOX_INSTALL: "1"
+      ORBIN_SANDBOX_INSTALL: "1"
     # bwrap needs CAP_SYS_ADMIN to call unshare(CLONE_NEWUSER) + mount(). The
     # base file's cap_drop: [ALL] still drops every other capability — net
     # effect is "ALL dropped, then SYS_ADMIN re-added" which docker resolves

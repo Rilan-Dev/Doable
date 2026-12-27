@@ -3,10 +3,10 @@
  *
  * Mints a short-lived (15 min) project JWT for the settings-UI Database tab.
  * The JWT carries kind="connector-proxy" so it is accepted by the existing
- * /__doable/data/* auth path without any changes to the verifier.
+ * /__orbin/data/* auth path without any changes to the verifier.
  *
  * Auth: this router is mounted standalone at `/projects` (gated behind
- * DOABLE_APP_DB_ENABLED in routes.ts), separate from the main projectRoutes
+ * ORBIN_APP_DB_ENABLED in routes.ts), separate from the main projectRoutes
  * router, so it must apply the session/RLS auth middleware itself —
  * otherwise c.get("userId") is undefined and requireProjectAccess() blows up
  * with a postgres UNDEFINED_VALUE error.
@@ -102,7 +102,7 @@ dataTokenRoutes.get("/:id/data/migrations", async (c) => {
   try {
     const resp = await execOnProject(
       id,
-      "SELECT migration_id, sql_hash, applied_at FROM _doable_migrations ORDER BY applied_at DESC",
+      "SELECT migration_id, sql_hash, applied_at FROM _orbin_migrations ORDER BY applied_at DESC",
     );
     return c.json({ migrations: execRows(resp) });
   } catch (err) {
@@ -129,7 +129,7 @@ dataTokenRoutes.post("/:id/data/drop-table", async (c) => {
 
   const body = await c.req.json().catch(() => ({}));
   const table = typeof body?.table === "string" ? body.table : "";
-  if (!TABLE_NAME_RE.test(table) || table.startsWith("_doable_")) {
+  if (!TABLE_NAME_RE.test(table) || table.startsWith("_orbin_")) {
     return c.json({ error: "Invalid or protected table name" }, 400);
   }
 
@@ -185,7 +185,7 @@ dataTokenRoutes.post("/:id/data/enable-rls", async (c) => {
 
   const body = await c.req.json().catch(() => ({}));
   const table = typeof body?.table === "string" ? body.table : "";
-  if (!TABLE_NAME_RE.test(table) || table.startsWith("_doable_")) {
+  if (!TABLE_NAME_RE.test(table) || table.startsWith("_orbin_")) {
     return c.json({ error: "Invalid or protected table name" }, 400);
   }
 

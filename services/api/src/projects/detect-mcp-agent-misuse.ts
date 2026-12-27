@@ -3,11 +3,11 @@
  *
  * When a user builds an "AI assistant / chatbot over a connected MCP server",
  * the model is told (framework-prompts/vite-react.ts §0b + skills/vite-react/
- * mcp-tools.md) to use the platform helper `runMcpAgent` from `@doable/ai`,
+ * mcp-tools.md) to use the platform helper `runMcpAgent` from `@orbin/ai`,
  * which runs a robust model↔tool ReAct loop and answers from REAL tool results.
  *
  * In practice the model often ACKNOWLEDGES runMcpAgent in its reasoning but then
- * writes its OWN loop anyway: it runs `ai.chat`, calls `doable.mcp.call`, and
+ * writes its OWN loop anyway: it runs `ai.chat`, calls `orbin.mcp.call`, and
  * parses the model's reply for a tool call with a regex + JSON.parse (or
  * scrapes `[TOOL_CALL]` markers). That hand-rolled parser is the #1 cause of
  * broken MCP chatbots — it throws the instant the model emits more than one
@@ -23,12 +23,12 @@
  *
  * Precise by design — it fires ONLY when a single source file does ALL of:
  *   1. runs the model itself          (ai.chat / ai.chatSync)
- *   2. calls an MCP tool itself       (doable.mcp.call / .mcp.call)
+ *   2. calls an MCP tool itself       (orbin.mcp.call / .mcp.call)
  *   3. parses tool calls itself       ([TOOL_CALL] markers, or .match()+JSON.parse)
  *   4. does NOT use runMcpAgent
  * so it never flags: dashboards (mcp.call in a useEffect, no ai.chat), plain AI
  * chat with no MCP (ai.chat, no mcp.call), or apps that correctly use
- * runMcpAgent (the loop lives in @doable/ai, not in app code). Generic to any
+ * runMcpAgent (the loop lives in @orbin/ai, not in app code). Generic to any
  * MCP server / workspace / project — keys only off the generated code's shape.
  */
 
@@ -73,17 +73,17 @@ export function handRolledMcpAgentViolation(
 
   return (
     "This file hand-rolls an MCP tool-calling loop (it runs ai.chat, calls " +
-    "doable.mcp.call, and parses the model's reply for a tool call itself). That " +
+    "orbin.mcp.call, and parses the model's reply for a tool call itself). That " +
     "pattern is fragile and breaks whenever the model emits multiple tool calls, " +
     "wraps them in [TOOL_CALL] tags, or uses unquoted keys — the tool never runs " +
     "and fabricated data leaks to the UI. Use the built-in helper instead:\n\n" +
-    "  import { runMcpAgent } from \"@doable/ai\";\n" +
-    "  import { createDoableClient } from \"@doable/sdk\";\n" +
-    "  const doable = createDoableClient();\n" +
-    "  const { answer, toolsUsed } = await runMcpAgent({ mcp: doable.mcp, prompt: userText });\n" +
+    "  import { runMcpAgent } from \"@orbin/ai\";\n" +
+    "  import { createOrbinClient } from \"@orbin/sdk\";\n" +
+    "  const orbin = createOrbinClient();\n" +
+    "  const { answer, toolsUsed } = await runMcpAgent({ mcp: orbin.mcp, prompt: userText });\n" +
     "  // render `answer` (markdown). Optional: { system, history, onToolCall }.\n\n" +
     "runMcpAgent discovers tools, runs the model↔tool ReAct loop, and answers " +
-    "from REAL tool results. Remove your manual ai.chat/doable.mcp.call/tool-call " +
+    "from REAL tool results. Remove your manual ai.chat/orbin.mcp.call/tool-call " +
     "parsing and the [TOOL_CALL] handling, and call runMcpAgent from your send handler."
   );
 }

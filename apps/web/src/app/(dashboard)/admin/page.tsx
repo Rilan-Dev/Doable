@@ -29,7 +29,7 @@ import { useToasts } from "@/hooks/use-toasts";
 import {
   PLAN_LABELS,
   ROLE_LABELS,
-} from "@doable/shared";
+} from "@orbin/shared";
 import type { UserAiAllocation } from "./admin-shared";
 import { getCreditSummary } from "./admin-shared";
 import { FeatureRow } from "./admin-components";

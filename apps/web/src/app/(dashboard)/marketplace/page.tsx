@@ -17,7 +17,7 @@ export default function MarketplacePage() {
           // Honor the workspace the sidebar has active so installs land
           // in the workspace the user expects.
           const activeId = typeof window !== "undefined"
-            ? localStorage.getItem("doable_active_workspace_id")
+            ? localStorage.getItem("orbin_active_workspace_id")
             : null;
           const active = activeId ? res.data.find((w) => w.id === activeId) : null;
           setWorkspace(active ?? res.data[0] ?? null);

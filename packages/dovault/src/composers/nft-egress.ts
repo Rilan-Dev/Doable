@@ -11,12 +11,12 @@ import type {
 
 // R14: composer markers used to land under <workDir>/.sandbox/, but after
 // dev-uid-allocator chowns <workDir> to the per-project sandbox uid (uid
-// 10001+), the API uid (doable) can no longer write there. We now write to
-// a sibling state dir owned by the doable user (provisioned at install time
+// 10001+), the API uid (orbin) can no longer write there. We now write to
+// a sibling state dir owned by the orbin user (provisioned at install time
 // by deployment/server-setup.sh) and keyed by projectId derived from the
 // workDir basename.
 const SANDBOX_STATE_DIR =
-  process.env.DOABLE_SANDBOX_STATE_DIR ?? "/var/lib/doable/sandbox";
+  process.env.ORBIN_SANDBOX_STATE_DIR ?? "/var/lib/orbin/sandbox";
 
 function markerDirFor(workDir: string): string {
   return join(SANDBOX_STATE_DIR, basename(workDir));
@@ -43,7 +43,7 @@ export const nftEgress: Composer = {
     const denyEntries = profile.network.deny
       .map((h) => `# deny ${h}`)
       .join("\n      ");
-    const rules = `table inet doable_egress {
+    const rules = `table inet orbin_egress {
     chain output {
       type filter hook output priority 0; policy ${policy};
       // ALLOW entries
@@ -62,7 +62,7 @@ export const nftEgress: Composer = {
             await mkdir(dirname(rulesPath), { recursive: true });
             await writeFile(rulesPath, rules, "utf8");
           } catch (err) {
-            // R14: marker now lives under DOABLE_SANDBOX_STATE_DIR (doable-owned)
+            // R14: marker now lives under ORBIN_SANDBOX_STATE_DIR (orbin-owned)
             // so EACCES is no longer expected on the chowned project tree. But
             // if the state dir wasn't provisioned (e.g. old server, container
             // without the install-time mkdir) we still skip rather than crash.

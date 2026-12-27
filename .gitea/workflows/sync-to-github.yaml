@@ -22,8 +22,8 @@ jobs:
       - name: Debug token availability
         env:
           GITHUB_TOKEN_SYNC: ${{ secrets.GH_PAT }}
-          GITHUB_ORG: doable-me
-          GITHUB_REPO: Doable
+          GITHUB_ORG: orbin-me
+          GITHUB_REPO: Orbin
         run: |
           # Never print the token itself — just verify it's non-empty
           if [ -z "${GITHUB_TOKEN_SYNC}" ]; then
@@ -47,8 +47,8 @@ jobs:
       - name: Push main to GitHub
         env:
           GITHUB_TOKEN_SYNC: ${{ secrets.GH_PAT }}
-          GITHUB_ORG: doable-me
-          GITHUB_REPO: Doable
+          GITHUB_ORG: orbin-me
+          GITHUB_REPO: Orbin
         run: |
           git remote add github \
             "https://x-access-token:${GITHUB_TOKEN_SYNC}@github.com/${GITHUB_ORG}/${GITHUB_REPO}.git"
@@ -59,8 +59,8 @@ jobs:
       - name: Delete all non-main branches from GitHub
         env:
           GITHUB_TOKEN_SYNC: ${{ secrets.GH_PAT }}
-          GITHUB_ORG: doable-me
-          GITHUB_REPO: Doable
+          GITHUB_ORG: orbin-me
+          GITHUB_REPO: Orbin
         run: |
           # Fetch all remote branches from GitHub
           BRANCHES=$(curl -s \

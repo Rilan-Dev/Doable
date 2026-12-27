@@ -3,7 +3,7 @@
 //
 // Spec: https://modelcontextprotocol.io/extensions/apps/overview
 //
-// Even when doable does not currently render MCP Apps, this module is the
+// Even when orbin does not currently render MCP Apps, this module is the
 // entry point for when it does. Every postMessage in/out, every ui/* method,
 // every app-initiated tools/call relay is span-traced.
 
@@ -209,7 +209,7 @@ function handleInitialize(state: HostState, req: JsonRpcRequest<UiInitializePara
       setContext: !!state.hooks.onSetContext,
       sendOpenLink: !!state.hooks.onOpenLink,
     },
-    serverInfo: { name: "doable-host", version: "0.1.0" },
+    serverInfo: { name: "orbin-host", version: "0.1.0" },
   };
   state.iframe.contentWindow?.postMessage(
     { jsonrpc: "2.0", id: req.id, result } satisfies JsonRpcResponse<UiInitializeResult>,

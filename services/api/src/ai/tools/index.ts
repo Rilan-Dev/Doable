@@ -1,4 +1,4 @@
-import type { ToolDefinition, ToolResult } from "@doable/shared/types/ai.js";
+import type { ToolDefinition, ToolResult } from "@orbin/shared/types/ai.js";
 
 // ─── Tool Interface ───────────────────────────────────────
 

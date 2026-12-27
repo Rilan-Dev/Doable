@@ -5,8 +5,8 @@
  * Auto-scaling: the kernel doesn't require `useradd` to be called for a
  * UID to be usable in `setpriv --reuid` or `chown`. We allocate from the
  * range 10001..65000 (~55,000 slots) directly. setup-server.sh still
- * pre-creates the first 1000 named users (`doable-dev-1..1000`) for `ps`
- * ergonomics and so admin commands like `id doable-dev-N` work, but the
+ * pre-creates the first 1000 named users (`orbin-dev-1..1000`) for `ps`
+ * ergonomics and so admin commands like `id orbin-dev-N` work, but the
  * allocator is free to hand out higher numeric UIDs without any prior
  * useradd call. The nft egress firewall in setup-server.sh covers the
  * full 10001..65000 range.
@@ -30,12 +30,12 @@ const UID_BASE = 10000;
 const UID_MAX = 65000;
 const POOL_SIZE = UID_MAX - UID_BASE; // 55,000 slots
 
-const SANDBOX_SPAWN_PATH = "/opt/doable/bin/sandbox-spawn";
+const SANDBOX_SPAWN_PATH = "/opt/orbin/bin/sandbox-spawn";
 
 /**
  * Detect whether the API can drop privileges via the sudo wrapper. Two
  * conditions must be met:
- *   1. `/opt/doable/bin/sandbox-spawn` exists (installed by setup-v3 / J).
+ *   1. `/opt/orbin/bin/sandbox-spawn` exists (installed by setup-v3 / J).
  *   2. `sudo -n true` succeeds (NOPASSWD sudoers rule is in place).
  * When both are true, the API can chown project trees and spawn
  * UID-dropped vite processes even while running as an unprivileged user.
@@ -53,7 +53,7 @@ function detectSudoWrapper(): { available: boolean; reason: string } {
   try {
     // `sudo -nl <wrapper>` returns 0 iff the user can NOPASSWD-sudo the
     // wrapper specifically. `sudo -n true` is wrong because `true` isn't
-    // in the doable-sandbox sudoers allowlist.
+    // in the orbin-sandbox sudoers allowlist.
     const r = spawnSync("sudo", ["-nl", SANDBOX_SPAWN_PATH], {
       stdio: "ignore",
       timeout: 2000,
@@ -81,8 +81,8 @@ const isRoot =
 
 // One-time startup log describing which mode is active.
 if (process.platform === "linux") {
-  if (process.env.DOABLE_DEV_UID_DISABLED === "1") {
-    console.log("[dev-uid] sandbox UID drop: disabled — DOABLE_DEV_UID_DISABLED=1");
+  if (process.env.ORBIN_DEV_UID_DISABLED === "1") {
+    console.log("[dev-uid] sandbox UID drop: disabled — ORBIN_DEV_UID_DISABLED=1");
   } else if (isRoot) {
     console.log("[dev-uid] sandbox UID drop: enabled — API running as root (direct chown + setpriv)");
   } else if (sudoWrapper.available) {
@@ -99,7 +99,7 @@ export function isSandboxWrapperAvailable(): boolean {
   return sudoWrapper.available;
 }
 
-// Pre-created named users (setup-server.sh useradd doable-dev-1..PRECREATED_USERS).
+// Pre-created named users (setup-server.sh useradd orbin-dev-1..PRECREATED_USERS).
 // The rest are numeric-only — kernel doesn't care, just a cosmetic difference
 // in `ps` output (uid number vs name). Bump if you need more named entries.
 const PRECREATED_USERS = 1000;
@@ -120,12 +120,12 @@ export function acquireDevUid(projectId: string): number | null {
   if (process.platform !== "linux") return null;
   // Operator opt-out for hosts without setpriv or when per-project UID
   // drop is genuinely not desired.
-  if (process.env.DOABLE_DEV_UID_DISABLED === "1") return null;
+  if (process.env.ORBIN_DEV_UID_DISABLED === "1") return null;
   // The per-project UID drop only works when the API process can chown
   // the project tree to the new UID and exec setpriv against it. That
   // requires either:
   //   (a) the API runs as root (CAP_CHOWN + can exec setpriv directly), or
-  //   (b) sudo is callable AND /opt/doable/bin/sandbox-spawn is installed,
+  //   (b) sudo is callable AND /opt/orbin/bin/sandbox-spawn is installed,
   //       so the API can shell out to `sudo -n chown` + `sudo -n
   //       sandbox-spawn` (the v3 hardened default).
   // If neither path is open, we MUST fail closed — otherwise chown

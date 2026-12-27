@@ -22,8 +22,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import * as argon2 from "argon2";
 import { sql } from "../../db/index.js";
-import { authQueries } from "@doable/db/queries/auth.js";
-import { mfaQueries } from "@doable/db/queries/mfa.js";
+import { authQueries } from "@orbin/db/queries/auth.js";
+import { mfaQueries } from "@orbin/db/queries/mfa.js";
 import { authMiddleware } from "../../middleware/auth.js";
 import { rateLimiter } from "../../middleware/rate-limit.js";
 import {
@@ -54,7 +54,7 @@ const mfa = mfaQueries(sql);
 
 export const mfaRoutes = new Hono({ strict: false });
 
-const TOTP_ISSUER = process.env.MFA_ISSUER_NAME ?? "Doable";
+const TOTP_ISSUER = process.env.MFA_ISSUER_NAME ?? "Orbin";
 
 const RECOVERY_CODE_COUNT = 10;
 

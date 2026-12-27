@@ -6,19 +6,19 @@
  * 2. Reload Caddy via systemctl (on Linux) or admin API
  *
  * The Caddyfile has two sections:
- * - Wildcard subdomain matching for *.doable.me (existing)
+ * - Wildcard subdomain matching for *.orbin.example (existing)
  * - Explicit host matchers for each custom domain mapped to the project's site directory
  */
 import { execSync } from "node:child_process";
 
 const SITES_DIR = process.env.SITES_DIR ?? "/data/sites";
 const CADDYFILE_PATH = process.env.CADDYFILE_PATH ?? "/etc/caddy/Caddyfile";
-const DOABLE_DOMAIN = process.env.DOABLE_DOMAIN ?? "doable.me";
+const ORBIN_DOMAIN = process.env.ORBIN_DOMAIN ?? "orbin.example";
 
 /** Custom domain to project subdomain mapping */
 interface DomainMapping {
   domain: string;
-  subdomain: string; // the project's doable.me subdomain, used as the directory name
+  subdomain: string; // the project's orbin.example subdomain, used as the directory name
 }
 
 /**
@@ -26,7 +26,7 @@ interface DomainMapping {
  * and explicit custom domain blocks.
  */
 export function generateCaddyfile(customDomains: DomainMapping[]): string {
-  const escapedDomain = DOABLE_DOMAIN.replace(/\./g, "\\\\.");
+  const escapedDomain = ORBIN_DOMAIN.replace(/\./g, "\\\\.");
 
   // Build custom domain handle blocks
   const customDomainBlocks = customDomains
@@ -60,21 +60,21 @@ export function generateCaddyfile(customDomains: DomainMapping[]): string {
 :8080 {
     bind 127.0.0.1
 
-    # ── Wildcard subdomain handling (*.doable.me) ──
+    # ── Wildcard subdomain handling (*.orbin.example) ──
     @has_subdomain {
         header_regexp subdomain Host ^([a-z0-9][-a-z0-9]*)\\.${escapedDomain}$
     }
 
     # PRD 10 — connector-bridge proxy. Static-kind generated apps reach
-    # connected integrations via fetch('/__doable/connector-proxy/...')
-    # same-origin. Caddy strips the /__doable prefix and proxies to the
+    # connected integrations via fetch('/__orbin/connector-proxy/...')
+    # same-origin. Caddy strips the /__orbin prefix and proxies to the
     # API which validates the project-scoped JWT and runs the action.
-    handle_path /__doable/connector-proxy/* {
+    handle_path /__orbin/connector-proxy/* {
         reverse_proxy 127.0.0.1:${process.env.API_PORT ?? "4000"} {
             header_up X-Forwarded-Proto https
             header_up X-Forwarded-Host {http.request.host}
         }
-        rewrite * /__doable/connector-proxy{path}
+        rewrite * /__orbin/connector-proxy{path}
     }
 
     handle @has_subdomain {

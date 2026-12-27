@@ -13,7 +13,7 @@ export const blankTemplate: TemplateDefinition = {
   codeFiles: {
     "package.json": JSON.stringify(
       {
-        name: "doable-project",
+        name: "orbin-project",
         private: true,
         version: "0.0.1",
         type: "module",
@@ -104,21 +104,21 @@ export default defineConfig({
          Replace the title/description below with real copy for THIS app.
          Keep <title> under ~60 chars and description 120-160 chars, and
          keep the og:/twitter: copies in sync with them. -->
-    <title>Doable Project</title>
-    <meta name="description" content="An app built with Doable." />
+    <title>Orbin Project</title>
+    <meta name="description" content="An app built with Orbin." />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="/" />
 
     <!-- Open Graph — link previews on Facebook, LinkedIn, Slack, WhatsApp -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Doable Project" />
-    <meta property="og:description" content="An app built with Doable." />
+    <meta property="og:title" content="Orbin Project" />
+    <meta property="og:description" content="An app built with Orbin." />
     <meta property="og:image" content="/og-image.svg" />
 
     <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Doable Project" />
-    <meta name="twitter:description" content="An app built with Doable." />
+    <meta name="twitter:title" content="Orbin Project" />
+    <meta name="twitter:description" content="An app built with Orbin." />
     <meta name="twitter:image" content="/og-image.svg" />
 
     <meta name="theme-color" content="#ffffff" />
@@ -142,11 +142,11 @@ export default defineConfig({
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#g)"/>
-  <text x="600" y="330" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="56" font-weight="600" fill="#f8fafc">Built with Doable</text>
+  <text x="600" y="330" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="56" font-weight="600" fill="#f8fafc">Built with Orbin</text>
 </svg>
 `,
 
-    "public/robots.txt": `# Published Doable apps are public by default.
+    "public/robots.txt": `# Published Orbin apps are public by default.
 User-agent: *
 Allow: /
 `,
@@ -174,7 +174,7 @@ class ErrorBoundary extends React.Component<
     // Report to parent frame for auto-fix
     try {
       window.parent.postMessage({
-        type: 'doable-preview-error',
+        type: 'orbin-preview-error',
         errors: [{
           message: error.message,
           source: info.componentStack || '',
@@ -229,7 +229,7 @@ class ErrorBoundary extends React.Component<
               margin: '0 0 24px',
               lineHeight: 1.5
             }}>
-              Doable is automatically fixing this. The preview will update in a moment.
+              Orbin is automatically fixing this. The preview will update in a moment.
             </p>
             <button
               onClick={() => window.location.reload()}
@@ -276,7 +276,7 @@ const phrases = [
   "From zero to wow.",
 ];
 
-function DoableLogo({ className = "" }: { className?: string }) {
+function OrbinLogo({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 40 40" fill="none" className={className}>
       <rect width="40" height="40" rx="10" className="fill-[#F97316]">
@@ -308,11 +308,11 @@ export default function App() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-neutral-50 via-stone-100 to-white dark:from-neutral-950 dark:via-neutral-900 dark:to-neutral-950">
       <div className="text-center space-y-6">
         <div className="flex justify-center">
-          <DoableLogo className="w-16 h-16 drop-shadow-lg" />
+          <OrbinLogo className="w-16 h-16 drop-shadow-lg" />
         </div>
         <div className="space-y-2">
           <h1 className="text-3xl font-bold tracking-tight text-neutral-900 dark:text-white">
-            Doable
+            Orbin
           </h1>
           <p
             className="text-lg text-[#F97316] font-medium transition-opacity duration-400"
@@ -349,7 +349,7 @@ export default function App() {
 
     "src/index.css": `@import "tailwindcss";
 
-/* Class-based dark mode — Doable's editor toggles \`<html class="dark">\`
+/* Class-based dark mode — Orbin's editor toggles \`<html class="dark">\`
    and the preview bridge mirrors that into this iframe. */
 @custom-variant dark (&:where(.dark, .dark *));
 

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * RuntimePreviewPanel — Doable integration wrapper.
+ * RuntimePreviewPanel — Orbin integration wrapper.
  *
  * Reads the active file from the editor store and renders it live in the
  * isolated runtime sandbox — no dev server or build step. Local imports

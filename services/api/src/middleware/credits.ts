@@ -1,8 +1,8 @@
 import { createMiddleware } from "hono/factory";
 import type { AuthEnv } from "./auth.js";
 import { sql } from "../db/index.js";
-import { creditQueries } from "@doable/db/queries/credits";
-import { workspaceQueries } from "@doable/db";
+import { creditQueries } from "@orbin/db/queries/credits";
+import { workspaceQueries } from "@orbin/db";
 
 const credits = creditQueries(sql);
 const workspacesQ = workspaceQueries(sql);

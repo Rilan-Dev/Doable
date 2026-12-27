@@ -1,14 +1,14 @@
 import type postgres from "postgres";
 // Envelope-encryption helpers live in the API package. Importing across
 // workspaces keeps the same wire format used by integration_connections (070)
-// and oauth_apps (074). When DOABLE_ENVELOPE_ENCRYPTION=1, workspace-scoped
+// and oauth_apps (074). When ORBIN_ENVELOPE_ENCRYPTION=1, workspace-scoped
 // env_vars write via envelope_v1; project-scoped vars currently lack a
 // workspace_id on the insert path and stay on pgp_sym.
 import { encryptForWorkspace, decryptForWorkspace } from "../../../../services/api/src/lib/envelope-crypto.js";
 import { getEncryptionKey } from "../secrets.js";
 
 function useEnvelope(): boolean {
-  return process.env.DOABLE_ENVELOPE_ENCRYPTION === "1";
+  return process.env.ORBIN_ENVELOPE_ENCRYPTION === "1";
 }
 
 // ─── Row Types ────────────────────────────────────────────

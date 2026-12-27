@@ -193,7 +193,7 @@ async function getAdapterForProject(projectId: string): Promise<FrameworkAdapter
  * Rate-limited to 10 req/min per project via simple in-memory counter.
  */
 const tokenBuckets = new Map<string, { count: number; resetAt: number }>();
-previewRoutes.post("/preview/:projectId/__doable/token", async (c) => {
+previewRoutes.post("/preview/:projectId/__orbin/token", async (c) => {
   const projectId = c.req.param("projectId");
   if (!UUID_RE.test(projectId)) {
     return c.json({ error: "Invalid project ID" }, 400);
@@ -224,7 +224,7 @@ previewRoutes.post("/preview/:projectId/__doable/token", async (c) => {
   // <viewer uuid>`. That makes the self-stamping `created_by` DEFAULT resolve
   // to the viewer and the owner-RLS WITH CHECK pass on INSERT.
   //
-  // Identity is established ONLY by proving a real Doable session AND that the
+  // Identity is established ONLY by proving a real Orbin session AND that the
   // session user has access to THIS project (requireProjectAccess). We NEVER
   // default to the workspace owner for an unauthenticated caller: the
   // standalone preview URL (/preview/<uuid>) serves to any URL-holder, so
@@ -234,13 +234,13 @@ previewRoutes.post("/preview/:projectId/__doable/token", async (c) => {
   // Two equally-trusted sources for the requester's platform access token, in
   // order. Both are validated with verifyAccessToken (HS256, JWT_SECRET):
   //   1. Authorization: Bearer <access-token> — the editor iframe path forwards
-  //      this via window.__DOABLE_ACCESS_TOKEN; also any caller that can attach
+  //      this via window.__ORBIN_ACCESS_TOKEN; also any caller that can attach
   //      the header explicitly.
-  //   2. The `doable_access_token` cookie — fetchTokenDirect() POSTs this
+  //   2. The `orbin_access_token` cookie — fetchTokenDirect() POSTs this
   //      endpoint with credentials:"include" SAME-ORIGIN to the preview host,
   //      so a logged-in owner's session cookie rides along (web mirrors the
-  //      cookie to the registrable parent domain, e.g. .doable.me, so it
-  //      reaches dev-api.doable.me; single-host installs share the host so the
+  //      cookie to the registrable parent domain, e.g. .orbin.example, so it
+  //      reaches dev-api.orbin.example; single-host installs share the host so the
   //      host-only cookie already arrives). This is what lets the OWNER's own
   //      standalone preview persist while NOT exposing data to anonymous
   //      URL-holders.
@@ -252,7 +252,7 @@ previewRoutes.post("/preview/:projectId/__doable/token", async (c) => {
   }
   if (!sessionToken) {
     const cookieHeader = c.req.header("Cookie") ?? "";
-    const m = cookieHeader.match(/(?:^|;\s*)doable_access_token=([^;]+)/);
+    const m = cookieHeader.match(/(?:^|;\s*)orbin_access_token=([^;]+)/);
     if (m?.[1]) {
       try { sessionToken = decodeURIComponent(m[1]); } catch { sessionToken = m[1]; }
     }
@@ -289,7 +289,7 @@ previewRoutes.post("/preview/:projectId/__doable/token", async (c) => {
   // Fail-closed posture for NON-public projects: if we could not authenticate
   // the requester as someone with access to this project, mint a token with NO
   // userId. The app shell still loads (the SDK gets a token), but every
-  // /__doable/data/* call runs with app.user_id='' so owner-RLS INSERTs are
+  // /__orbin/data/* call runs with app.user_id='' so owner-RLS INSERTs are
   // rejected (RLS_VIOLATION → 403) and owner-scoped SELECTs return zero rows —
   // no data is exposed to an anonymous URL-holder. PUBLIC projects keep the
   // anonymous mint unchanged so public apps work for everyone (their RLS, if
@@ -421,13 +421,13 @@ function renderInstallingDepHTML(pkg: string): string {
  * in deploy/tanstack-node-server-entry.ts). Lovable-exported TanStack Start
  * apps ship a client that calls the app's OWN `POST /api/chat` backend which
  * reads `process.env.LOVABLE_API_KEY` and calls Lovable's AI gateway — a
- * pattern that doesn't exist on Doable. In the preview iframe those relative
+ * pattern that doesn't exist on Orbin. In the preview iframe those relative
  * `/api/chat` calls arrive here as `/preview/:projectId/api/chat`; forwarding
  * them straight to vite dev either 404s or 500s. Intercept them and forward
- * to Doable's own `/__doable/ai/chat` (per-project AI credits) with the
+ * to Orbin's own `/__orbin/ai/chat` (per-project AI credits) with the
  * user's identity baked into the mint (mirrors the token minted by
- * `/preview/:projectId/__doable/token`), translating between AI-SDK
- * UIMessage[] and Doable ChatMessage[] on the way in and re-emitting the
+ * `/preview/:projectId/__orbin/token`), translating between AI-SDK
+ * UIMessage[] and Orbin ChatMessage[] on the way in and re-emitting the
  * response as an AI-SDK v5 UI Message Stream on the way out.
  * See BUG-2026-07-15-lovable-ai-chat.
  */
@@ -446,9 +446,9 @@ export async function handleLovableChatBridge(
   if (!row) return c.text("Project not found", 404);
 
   // Resolve viewer identity from the platform session (same two sources the
-  // /__doable/token endpoint uses). Fail-open on the userId — an anonymous
+  // /__orbin/token endpoint uses). Fail-open on the userId — an anonymous
   // preview viewer still gets to chat; the token they mint just has no user
-  // stamp, which for /__doable/ai/chat only affects per-user rate/budget
+  // stamp, which for /__orbin/ai/chat only affects per-user rate/budget
   // accounting (project quota still applies).
   let viewerUserId: string | undefined;
   const authHeader = c.req.header("Authorization");
@@ -456,7 +456,7 @@ export async function handleLovableChatBridge(
     authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : undefined;
   if (!sessionToken) {
     const cookieHeader = c.req.header("Cookie") ?? "";
-    const m = cookieHeader.match(/(?:^|;\s*)doable_access_token=([^;]+)/);
+    const m = cookieHeader.match(/(?:^|;\s*)orbin_access_token=([^;]+)/);
     if (m?.[1]) {
       try { sessionToken = decodeURIComponent(m[1]); } catch { sessionToken = m[1]; }
     }
@@ -478,7 +478,7 @@ export async function handleLovableChatBridge(
     PROJECT_JWT_SECRET,
   );
 
-  // Translate AI-SDK UIMessage[] → Doable ChatMessage[]
+  // Translate AI-SDK UIMessage[] → Orbin ChatMessage[]
   let body: Record<string, unknown> = {};
   try { body = (await c.req.json()) as Record<string, unknown>; } catch { body = {}; }
   const uiMessages = Array.isArray(body.messages) ? (body.messages as Array<Record<string, unknown>>) : [];
@@ -496,10 +496,10 @@ export async function handleLovableChatBridge(
     .filter((m) => m.content.length > 0);
   if (messages.length === 0) return c.text("Empty messages", 400);
 
-  const apiOrigin = process.env.DOABLE_INTERNAL_API_ORIGIN || "http://127.0.0.1:4000";
+  const apiOrigin = process.env.ORBIN_INTERNAL_API_ORIGIN || "http://127.0.0.1:4000";
   let upstream: Response;
   try {
-    upstream = await fetch(apiOrigin + "/__doable/ai/chat", {
+    upstream = await fetch(apiOrigin + "/__orbin/ai/chat", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -510,14 +510,14 @@ export async function handleLovableChatBridge(
     });
   } catch (err) {
     return c.text(
-      "Doable AI unreachable: " + (err instanceof Error ? err.message : String(err)),
+      "Orbin AI unreachable: " + (err instanceof Error ? err.message : String(err)),
       502,
     );
   }
   if (!upstream.ok) {
     const errText = await upstream.text().catch(() => "");
     return c.text(
-      "Doable AI error " + upstream.status + ": " + errText.slice(0, 500),
+      "Orbin AI error " + upstream.status + ": " + errText.slice(0, 500),
       upstream.status as 400 | 401 | 403 | 500 | 502 | 503,
     );
   }
@@ -600,7 +600,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
           // tool's own restartDevServer), so no further markReady() will
           // ever fire to clear it — and without this branch the proxy would
           // serve "Restarting preview…" forever even though vite serves 200.
-          // This was the root cause of @doable/ai (and any auto-installed
+          // This was the root cause of @orbin/ai (and any auto-installed
           // dep) apps getting stuck on the placeholder. Drop the stale
           // overlay and fall through to the normal proxy path below.
           clearRestartingOverlay(projectId);
@@ -809,13 +809,13 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
         "img-src * data: blob:",
         "connect-src *",
         "media-src * data: blob:",
-        // CSP wildcards don't match the parent domain (`*.doable.me` won't
-        // allow `doable.me` itself), so when the editor is hosted on the
-        // apex (NEXT_PUBLIC_APP_URL=https://doable.me) the iframe was being
+        // CSP wildcards don't match the parent domain (`*.orbin.example` won't
+        // allow `orbin.example` itself), so when the editor is hosted on the
+        // apex (NEXT_PUBLIC_APP_URL=https://orbin.example) the iframe was being
         // blocked. List the apex explicitly + the wildcard for subdomains.
-        // The apex domain is read from DOABLE_DOMAIN so this stays correct
-        // for any environment (doable.me, staging.doable.me, etc).
-        `frame-ancestors 'self' https://${process.env.DOABLE_DOMAIN ?? "doable.me"} https://*.${process.env.DOABLE_DOMAIN ?? "doable.me"} http://localhost:* http://127.0.0.1:*`,
+        // The apex domain is read from ORBIN_DOMAIN so this stays correct
+        // for any environment (orbin.example, staging.orbin.example, etc).
+        `frame-ancestors 'self' https://${process.env.ORBIN_DOMAIN ?? "orbin.example"} https://*.${process.env.ORBIN_DOMAIN ?? "orbin.example"} http://localhost:* http://127.0.0.1:*`,
         "object-src 'none'",
       ].join("; "),
     );
@@ -900,7 +900,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
         (["vite-js", "static-html"].includes(previewAdapter.id) ? "" : getReactRefreshPreambleSnippet(projectId)) +
         getStorageNamespaceSnippet(projectId);
       const headSnippet =
-        `<meta name="doable-project-id" content="${projectId}">` +
+        `<meta name="orbin-project-id" content="${projectId}">` +
         `<script>${getTrackingScript(publicApiUrl)}</script>`;
       const bodySnippet = `<script>${VISUAL_EDIT_BRIDGE_INLINE}</script>`;
 

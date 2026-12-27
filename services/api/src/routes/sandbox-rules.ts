@@ -16,7 +16,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
-import { workspaceQueries } from "@doable/db";
+import { workspaceQueries } from "@orbin/db";
 import { sql } from "../db/index.js";
 import {
   getSandboxSettings,
@@ -27,7 +27,7 @@ import {
   deleteSandboxRule,
   getSandboxRuleWorkspaceId,
 } from "../sandbox/queries.js";
-import type { WorkspaceRole } from "@doable/shared";
+import type { WorkspaceRole } from "@orbin/shared";
 
 const workspaces = workspaceQueries(sql);
 

@@ -24,12 +24,12 @@ import type {
  * + the unix socket + Caddy's reverse_proxy route.
  *
  * Lifecycle:
- *   1. start() writes /etc/doable/apps/{slug}.env + a per-app
- *      `doable-app@{slug}.service.d/override.conf` drop-in, then
- *      `systemctl daemon-reload && enable --now doable-app@{slug}.socket`.
- *   2. The matching socket unit listens on /run/doable/{slug}.sock and
+ *   1. start() writes /etc/orbin/apps/{slug}.env + a per-app
+ *      `orbin-app@{slug}.service.d/override.conf` drop-in, then
+ *      `systemctl daemon-reload && enable --now orbin-app@{slug}.socket`.
+ *   2. The matching socket unit listens on /run/orbin/{slug}.sock and
  *      starts the .service unit on the first connection (socket-activated).
- *   3. stop() runs `systemctl stop doable-app@{slug}.socket .service` and
+ *   3. stop() runs `systemctl stop orbin-app@{slug}.socket .service` and
  *      removes the drop-in directory.
  *
  * On Windows / macOS / any host without systemd, start() is best-effort:
@@ -60,15 +60,15 @@ export const nodeStandaloneAdapter: RuntimeAdapter = {
       PORT: port,
       HOSTNAME: host,
       HOST: host,
-      DOABLE_PROJECT_ID: ctx.projectId,
-      DOABLE_PROJECT_SLUG: ctx.projectSlug,
+      ORBIN_PROJECT_ID: ctx.projectId,
+      ORBIN_PROJECT_SLUG: ctx.projectSlug,
     };
   },
 
   async start(ctx: RuntimeContext): Promise<RuntimeHandle> {
     const slug = ctx.projectSlug;
-    const envPath = `/etc/doable/apps/${slug}.env`;
-    const dropInDir = `/etc/systemd/system/doable-app@${slug}.service.d`;
+    const envPath = `/etc/orbin/apps/${slug}.env`;
+    const dropInDir = `/etc/systemd/system/orbin-app@${slug}.service.d`;
     // Wave 21: TCP-port mode is the only supported path. listen.kind
     // should always be tcp-port from the pipeline. Construct the
     // listenAddr the supervisor + healthCheck use.
@@ -109,17 +109,17 @@ export const nodeStandaloneAdapter: RuntimeAdapter = {
       // Socket activation never woke vanilla Next.js standalone (which only
       // listens on PORT). Now we start the service and Caddy reverse_proxies
       // to its 127.0.0.1:PORT bind.
-      run("systemctl", ["enable", "--now", `doable-app@${slug}.service`]);
+      run("systemctl", ["enable", "--now", `orbin-app@${slug}.service`]);
 
       return {
-        id: `doable-app@${slug}.service`,
+        id: `orbin-app@${slug}.service`,
         startedAt: new Date(),
         listenAddr,
         listenContract: "tcp-port",
       };
     }
 
-    // Unprivileged install (API runs as the `doable` user) or a host with no
+    // Unprivileged install (API runs as the `orbin` user) or a host with no
     // systemd at all (Docker): the API cannot write /etc/systemd or run
     // systemctl, so a unit can't be created. Run the built server as a managed
     // DETACHED child process bound to 127.0.0.1:PORT — the same non-root model
@@ -137,9 +137,9 @@ export const nodeStandaloneAdapter: RuntimeAdapter = {
       env: this.env(ctx),
     });
     return {
-      // `doable-proc:<slug>:<pid>` marks the non-systemd path so stop() and the
+      // `orbin-proc:<slug>:<pid>` marks the non-systemd path so stop() and the
       // boot reconcile route correctly.
-      id: `doable-proc:${slug}:${pid}`,
+      id: `orbin-proc:${slug}:${pid}`,
       startedAt: new Date(),
       listenAddr,
       listenContract: "tcp-port",
@@ -147,10 +147,10 @@ export const nodeStandaloneAdapter: RuntimeAdapter = {
   },
 
   async stop(handle: RuntimeHandle): Promise<void> {
-    // Non-systemd process path: id is `doable-proc:<slug>:<pid>`. Kill the
+    // Non-systemd process path: id is `orbin-proc:<slug>:<pid>`. Kill the
     // CURRENT pid (a boot reconcile may have respawned it under a new pid
     // recorded in the pidfile), looking up the project dir from the row.
-    if (handle.id.startsWith("doable-proc:")) {
+    if (handle.id.startsWith("orbin-proc:")) {
       try {
         const rows = await sql<{ project_id: string }[]>`
           SELECT project_id FROM project_runtime WHERE systemd_unit = ${handle.id} LIMIT 1
@@ -179,17 +179,17 @@ export const nodeStandaloneAdapter: RuntimeAdapter = {
       return;
     }
 
-    const slug = handle.id.replace(/^doable-app@|\.service$/g, "");
+    const slug = handle.id.replace(/^orbin-app@|\.service$/g, "");
     if (process.platform === "linux" && hasSystemctl()) {
-      run("systemctl", ["stop", `doable-app@${slug}.service`], {
+      run("systemctl", ["stop", `orbin-app@${slug}.service`], {
         ignoreFailure: true,
       });
-      run("systemctl", ["disable", `doable-app@${slug}.service`], { ignoreFailure: true });
+      run("systemctl", ["disable", `orbin-app@${slug}.service`], { ignoreFailure: true });
     }
     // Wave 28: remove the per-project Linux user setupProjectUser created.
     // Idempotent: userdel exit 6 = "user not found" — treat as success.
-    // Same slug→username mapping as setupProjectUser: doable-{slug}.slice(0,32).
-    const username = `doable-${slug}`.slice(0, 32);
+    // Same slug→username mapping as setupProjectUser: orbin-{slug}.slice(0,32).
+    const username = `orbin-${slug}`.slice(0, 32);
     const ud = spawnSync("userdel", [username], {
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 30_000,
@@ -263,15 +263,15 @@ function renderUnitOverride(ctx: RuntimeContext, egressHosts: string[] = []): st
   const extraAllows = egressHosts
     .map((host) => `IPAddressAllow=${host}`)
     .join("\n");
-  // Wave 27: per-instance host UID. doable-cloud.ts setupProjectUser()
-  // creates `doable-{slug}` (truncated to Linux's 32-char username
+  // Wave 27: per-instance host UID. orbin-cloud.ts setupProjectUser()
+  // creates `orbin-{slug}` (truncated to Linux's 32-char username
   // limit) at deploy time and chowns dist-server to it; we pin the
   // systemd unit's User=/Group= to the same name so each published
   // project runs under its own UID instead of the shared dynamic UID
   // from Wave 26's DynamicUser=yes.
-  const username = `doable-${ctx.projectSlug}`.slice(0, 32);
+  const username = `orbin-${ctx.projectSlug}`.slice(0, 32);
   // dist-server/ is the post-build runtime layout staged by
-  // doable-cloud.ts: standalone tree + .next/static + public/ co-located
+  // orbin-cloud.ts: standalone tree + .next/static + public/ co-located
   // so the standalone server can serve static assets in production.
   // Entry priority: server.js (Next.js) → index.mjs (Nuxt nitro) → index.js (SvelteKit adapter-node, Hono node-build) → entry.mjs (Astro SSR). Default to server.js when none exist (legacy).
   const entry = resolveStandaloneEntry(`${ctx.projectDir}/dist-server`);
@@ -282,7 +282,7 @@ function renderUnitOverride(ctx: RuntimeContext, egressHosts: string[] = []): st
   //              interfere with hot-reload, debuggers, or volume mounts
   //   off      — debug only: no security directives, just the cgroup
   //              caps so a runaway can't OOM the host
-  const level = (process.env.DOABLE_HARDENING ?? "full").toLowerCase();
+  const level = (process.env.ORBIN_HARDENING ?? "full").toLowerCase();
 
   // Cgroup operational caps — always emitted regardless of level. These
   // are not security boundaries (a malicious app can still hit the limit
@@ -306,7 +306,7 @@ ExecStart=/usr/bin/node ${ctx.projectDir}/dist-server/${entry}`;
     // template's inherited User= (root or whatever it defaults to)
     // applies, which is the documented trade-off of this debug mode.
     //
-    // Wave 30: the template doable-app@.service ships with the full
+    // Wave 30: the template orbin-app@.service ships with the full
     // hardening directives baked in. systemd merges template + drop-in,
     // so simply OMITTING the strict settings here lets the template's
     // strict ones still apply. To make `off` actually mean off we must
@@ -443,7 +443,7 @@ function hasSystemctl(): boolean {
 /**
  * True only when the API can actually create + control systemd units — i.e. it
  * runs as root (can write /etc/systemd and run systemctl). The secure-by-default
- * install runs the API as the unprivileged `doable` user, whose sudoers grant
+ * install runs the API as the unprivileged `orbin` user, whose sudoers grant
  * sandbox-spawn + scoped chown/chmod but NOT systemctl, so this is false and the
  * adapter falls back to the managed detached-process path (process-supervisor).
  */

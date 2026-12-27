@@ -19,7 +19,7 @@ export function UsagePage() {
   useEffect(() => {
     apiListWorkspaces()
       .then(({ data }) => {
-        const persisted = localStorage.getItem("doable_active_workspace_id");
+        const persisted = localStorage.getItem("orbin_active_workspace_id");
         const found = data.find((w: ApiWorkspace) => w.id === persisted);
         setActiveWorkspaceId(found ? found.id : data[0]?.id ?? null);
         setLoaded(true);

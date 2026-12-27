@@ -1,6 +1,6 @@
 /**
- * Tests for detectUsedTools — make sure the @doable/ai detection extension
- * doesn't regress the existing @doable/data behaviour, and that ai.embed
+ * Tests for detectUsedTools — make sure the @orbin/ai detection extension
+ * doesn't regress the existing @orbin/data behaviour, and that ai.embed
  * is only granted when an explicit .embed() call exists.
  */
 
@@ -35,9 +35,9 @@ describe("detectUsedTools", () => {
     assert.deepEqual(tools, []);
   });
 
-  it("detects @doable/data import and grants data.query + data.schema", async () => {
+  it("detects @orbin/data import and grants data.query + data.schema", async () => {
     const dir = await makeProject({
-      "src/App.tsx": 'import { db } from "@doable/data"; db.query("select 1");',
+      "src/App.tsx": 'import { db } from "@orbin/data"; db.query("select 1");',
     });
     cleanups.push(dir);
     const tools = await detectUsedTools(dir);
@@ -45,20 +45,20 @@ describe("detectUsedTools", () => {
     assert.ok(tools.includes("data.schema"));
   });
 
-  it("grants ai.chat on @doable/ai import alone", async () => {
+  it("grants ai.chat on @orbin/ai import alone", async () => {
     const dir = await makeProject({
-      "src/Chat.tsx": 'import { ai } from "@doable/ai";\nexport const x = ai;',
+      "src/Chat.tsx": 'import { ai } from "@orbin/ai";\nexport const x = ai;',
     });
     cleanups.push(dir);
     const tools = await detectUsedTools(dir);
-    assert.ok(tools.includes("ai.chat"), 'should grant ai.chat on @doable/ai import');
+    assert.ok(tools.includes("ai.chat"), 'should grant ai.chat on @orbin/ai import');
     assert.ok(!tools.includes("ai.embed"), 'should NOT grant ai.embed without .embed() call');
   });
 
   it("grants ai.chat AND ai.embed when both are used", async () => {
     const dir = await makeProject({
       "src/Rag.tsx": `
-        import { ai } from "@doable/ai";
+        import { ai } from "@orbin/ai";
         const { embedding } = await ai.embed("hello");
         for await (const t of ai.chat([{ role: "user", content: "hi" }])) console.log(t);
       `,
@@ -72,8 +72,8 @@ describe("detectUsedTools", () => {
   it("combines data + ai grants when both SDKs are imported", async () => {
     const dir = await makeProject({
       "src/App.tsx": `
-        import { db } from "@doable/data";
-        import { ai } from "@doable/ai";
+        import { db } from "@orbin/data";
+        import { ai } from "@orbin/ai";
         await ai.embed("x");
         db.query("select 1");
       `,
@@ -85,20 +85,20 @@ describe("detectUsedTools", () => {
     }
   });
 
-  it("does not grant ai.chat when no @doable/ai import is present", async () => {
+  it("does not grant ai.chat when no @orbin/ai import is present", async () => {
     const dir = await makeProject({
       "src/foo.ts": 'import { openai } from "openai"; const x = await openai.chat();',
     });
     cleanups.push(dir);
     const tools = await detectUsedTools(dir);
-    assert.equal(tools.includes("ai.chat"), false, '`openai.chat()` is not @doable/ai');
+    assert.equal(tools.includes("ai.chat"), false, '`openai.chat()` is not @orbin/ai');
   });
 
   it("flags a template-literal MCP tool name as dynamic (\"*\"), not a literal tool", async () => {
     const dir = await makeProject({
       "src/hook.ts":
         "const toolName = 'list_cases';\n" +
-        "await doable.mcp.call(`mcp_discovery_mcp_${toolName}`, {});",
+        "await orbin.mcp.call(`mcp_discovery_mcp_${toolName}`, {});",
     });
     cleanups.push(dir);
     const tools = await detectUsedTools(dir);
@@ -113,7 +113,7 @@ describe("detectUsedTools", () => {
   it("flags a variable-arg MCP dispatch as dynamic (\"*\")", async () => {
     const dir = await makeProject({
       "src/agent.ts":
-        "function run(tool, args) { return doable.mcp.call(tool, args); }",
+        "function run(tool, args) { return orbin.mcp.call(tool, args); }",
     });
     cleanups.push(dir);
     const tools = await detectUsedTools(dir);
@@ -126,23 +126,23 @@ describe("detectUsedTools", () => {
     // the * sentinel the published key gets {ai.chat} and every MCP call 403s.
     const dir = await makeProject({
       "src/App.tsx": `
-        const { runMcpAgent } = await import("@doable/ai");
-        const { createDoableClient } = await import("@doable/sdk");
-        const doable = createDoableClient();
-        const { answer } = await runMcpAgent({ mcp: doable.mcp, ai, messages });
+        const { runMcpAgent } = await import("@orbin/ai");
+        const { createOrbinClient } = await import("@orbin/sdk");
+        const orbin = createOrbinClient();
+        const { answer } = await runMcpAgent({ mcp: orbin.mcp, ai, messages });
       `,
     });
     cleanups.push(dir);
     const tools = await detectUsedTools(dir);
     assert.ok(tools.includes("*"), "runMcpAgent dispatch must emit the * sentinel");
-    assert.ok(tools.includes("ai.chat"), "still grants ai.chat for the @doable/ai import");
+    assert.ok(tools.includes("ai.chat"), "still grants ai.chat for the @orbin/ai import");
     // No bogus mcp_ literal should have been baked.
     assert.ok(!tools.some((t) => t.startsWith("mcp_")), `must not bake an mcp literal: ${JSON.stringify(tools)}`);
   });
 
   it("is generic — runMcpAgent flags dynamic regardless of server/tool names", async () => {
     const dir = await makeProject({
-      "src/Bot.tsx": 'import { runMcpAgent } from "@doable/ai";\nexport const go = (mcp) => runMcpAgent({ mcp });',
+      "src/Bot.tsx": 'import { runMcpAgent } from "@orbin/ai";\nexport const go = (mcp) => runMcpAgent({ mcp });',
     });
     cleanups.push(dir);
     const tools = await detectUsedTools(dir);
@@ -151,7 +151,7 @@ describe("detectUsedTools", () => {
 
   it("keeps static MCP tool names exact (no spurious * sentinel)", async () => {
     const dir = await makeProject({
-      "src/data.ts": 'await doable.mcp.call("mcp_discovery_mcp_list_cases_and_folders", {});',
+      "src/data.ts": 'await orbin.mcp.call("mcp_discovery_mcp_list_cases_and_folders", {});',
     });
     cleanups.push(dir);
     const tools = await detectUsedTools(dir);

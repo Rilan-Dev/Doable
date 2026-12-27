@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: postgres
-  namespace: doable
+  namespace: orbin
 spec:
   serviceName: postgres
   replicas: 1
@@ -17,19 +17,19 @@ spec:
       containers:
         - name: postgres
           # pgvector/pgvector:pg16 is required — plain postgres:16-alpine does NOT
-          # include the pgvector, pg_trgm, or pgcrypto extensions needed by doable.
+          # include the pgvector, pg_trgm, or pgcrypto extensions needed by orbin.
           image: pgvector/pgvector:pg16
           ports:
             - containerPort: 5432
           env:
             - name: POSTGRES_DB
-              value: doable
+              value: orbin
             - name: POSTGRES_USER
-              value: doable
+              value: orbin
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: doable-secrets
+                  name: orbin-secrets
                   key: POSTGRES_PASSWORD
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
@@ -42,13 +42,13 @@ spec:
               memory: 1Gi
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "doable"]
+              command: ["pg_isready", "-U", "orbin"]
             initialDelaySeconds: 10
             periodSeconds: 10
             failureThreshold: 3
           livenessProbe:
             exec:
-              command: ["pg_isready", "-U", "doable"]
+              command: ["pg_isready", "-U", "orbin"]
             initialDelaySeconds: 30
             periodSeconds: 10
             failureThreshold: 5

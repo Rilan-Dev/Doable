@@ -12,15 +12,15 @@
  *     value, we leave it alone — the admin already configured something.
  *   - Never logs the plaintext key.
  *   - Idempotent: safe to call on every boot.
- *   - Runs ONLY when DOABLE_KEK is available (the encrypt call would throw
+ *   - Runs ONLY when ORBIN_KEK is available (the encrypt call would throw
  *     otherwise; we guard so the API still boots without a KEK in test).
  *
  * Provider precedence: the SOURCES array order. The first non-empty env
  * match wins. Operators set only the env var(s) for the providers whose
  * keys they actually hold — the wizard at /setup supports 50+ providers
- * regardless (PROVIDER_CATALOG in @doable/shared).
+ * regardless (PROVIDER_CATALOG in @orbin/shared).
  *
- * NOTE: Doable does NOT bundle, ship, or proxy any third-party API keys.
+ * NOTE: Orbin does NOT bundle, ship, or proxy any third-party API keys.
  * Every key in this file is a BYOK (bring-your-own-key) seed — the
  * operator must obtain it from the provider themselves.
  *

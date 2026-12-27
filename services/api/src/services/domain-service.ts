@@ -12,11 +12,11 @@
  * No Cloudflare API calls needed. Users manage their own DNS.
  */
 import { sql } from "../db/index.js";
-import { customDomainQueries } from "@doable/db/queries/custom-domains";
-import { projectQueries } from "@doable/db/queries/projects";
+import { customDomainQueries } from "@orbin/db/queries/custom-domains";
+import { projectQueries } from "@orbin/db/queries/projects";
 import { getTunnelCnameTarget, verifyDomainDns } from "../lib/cloudflare-domains.js";
 import { applyCaddyConfig } from "./caddy-domains.js";
-import type { CustomDomainRow } from "@doable/db/types";
+import type { CustomDomainRow } from "@orbin/db/types";
 
 const domains = customDomainQueries(sql);
 const projects = projectQueries(sql);
@@ -26,7 +26,7 @@ function isValidDomain(domain: string): boolean {
   return /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(domain) &&
     domain.length <= 253 &&
     !domain.includes("..") &&
-    !domain.endsWith("doable.me");
+    !domain.endsWith("orbin.example");
 }
 
 /** Add a custom domain to a project */

@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
-import type { ProviderPreset, ModelPreset } from "@doable/shared";
+import type { ProviderPreset, ModelPreset } from "@orbin/shared";
 import type { TestConnectionResult, DiscoveredModel, TestConnectionParams } from "../hooks/use-test-connection";
 import type { WizardFormState, ModelSelection } from "./provider-wizard-types";
 

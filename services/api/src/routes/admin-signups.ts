@@ -15,7 +15,7 @@ import { z } from "zod";
 import { sql } from "../db/index.js";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
-import { signupApprovalQueries, DEFAULT_PENDING_MESSAGE } from "@doable/db/queries/signup-approval.js";
+import { signupApprovalQueries, DEFAULT_PENDING_MESSAGE } from "@orbin/db/queries/signup-approval.js";
 import { ensureWorkspace } from "./auth/helpers.js";
 
 const signupApproval = signupApprovalQueries(sql);

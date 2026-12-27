@@ -1,7 +1,7 @@
 import { createMiddleware } from "hono/factory";
 import type { AuthEnv } from "./auth.js";
 import { sql } from "../db/index.js";
-import { featureFlagQueries } from "@doable/db";
+import { featureFlagQueries } from "@orbin/db";
 
 const featureFlags = featureFlagQueries(sql);
 

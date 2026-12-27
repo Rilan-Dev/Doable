@@ -64,9 +64,9 @@ export function buildProfile(ctx: SpawnContext, sys: SystemRules): SandboxProfil
         "/etc/group": "builder:x:9501:\nroot:x:0:\n",
         "/etc/hostname": "builder\n",
         "/etc/resolv.conf": "nameserver 127.0.0.1\n",
-        "/etc/os-release": "NAME=Doable\nID=doable\n",
+        "/etc/os-release": "NAME=Orbin\nID=orbin\n",
       },
-      masks: ["/opt/doable", "/home", "/root", "/var/lib/dpkg", "/var/log"],
+      masks: ["/opt/orbin", "/home", "/root", "/var/lib/dpkg", "/var/log"],
     },
     ns: {
       pid: true,

@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { authMiddleware } from "../../middleware/auth.js";
 import { sql } from "../../db/index.js";
-import { deploymentQueries } from "@doable/db/queries/deployments";
-import { projectQueries } from "@doable/db/queries/projects";
+import { deploymentQueries } from "@orbin/db/queries/deployments";
+import { projectQueries } from "@orbin/db/queries/projects";
 import { runPipeline } from "../../deploy/pipeline.js";
 
 const deployments = deploymentQueries(sql);

@@ -36,7 +36,7 @@ export function EditorToolbar({ workspaceId: workspaceIdProp, projectId }: Edito
 
   // Resolve workspace ID from prop or localStorage
   const resolvedWorkspaceId = workspaceIdProp ?? (
-    typeof window !== "undefined" ? localStorage.getItem("doable_active_workspace_id") : null
+    typeof window !== "undefined" ? localStorage.getItem("orbin_active_workspace_id") : null
   ) ?? undefined;
   const { credits, loading: creditsLoading } = useCredits(resolvedWorkspaceId);
 

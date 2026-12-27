@@ -1,6 +1,6 @@
 import type postgres from "postgres";
-import { PLAN_LIMITS } from "@doable/shared";
-import type { WorkspacePlan } from "@doable/shared";
+import { PLAN_LIMITS } from "@orbin/shared";
+import type { WorkspacePlan } from "@orbin/shared";
 import type { CreditBalanceSummary, CreditBalanceRow, ConsumeCreditsMetadata, CreditUsageLogRow } from "./credits-types.js";
 export * from "./credits-types.js";
 

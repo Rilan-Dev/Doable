@@ -47,7 +47,7 @@ jobs:
           pnpm --filter=dovault run build
 
       - name: tsc --noEmit (apps/web)
-        run: pnpm --filter @doable/web exec tsc --noEmit -p tsconfig.json
+        run: pnpm --filter @orbin/web exec tsc --noEmit -p tsconfig.json
 
       # services/api reached zero errors in the same pass that added this
       # step. It is checked in the same job so one lockfile install covers
@@ -55,4 +55,4 @@ jobs:
       # the api result rather than masking it.
       - name: tsc --noEmit (services/api)
         if: always()
-        run: pnpm --filter @doable/api exec tsc --noEmit -p tsconfig.json
+        run: pnpm --filter @orbin/api exec tsc --noEmit -p tsconfig.json

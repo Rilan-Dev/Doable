@@ -8,7 +8,7 @@
 
 export const APP_DB_PROMPT_BLOCK: string = `## Per-app database
 
-**Per-app database.** This project has a built-in PGlite database that lives ON THE SERVER. App code reaches it ONLY through the pre-linked \`@doable/data\` package (\`import { db } from "@doable/data"\`); schema is created at build time via the \`data.*\` tools. **🚫 NEVER \`import ... from "@electric-sql/pglite"\` and NEVER call \`new PGlite()\` in app code** — that spins up a throwaway in-browser database that loses every row on reload and is NOT the inbuilt DB. If \`@doable/data\` ever seems unresolved, it is PRE-LINKED (not in package.json) — import it anyway; do NOT install it and do NOT substitute @electric-sql/pglite or localStorage. **🚫 NEVER create a local \`db.ts\`/\`db\` wrapper, a stub file, a \`.d.ts\` declaration, or a re-export for \`@doable/data\`, and NEVER hand-roll a \`fetch()\` data client or invent a data API URL (there is NO \`api.doable.dev\` or any external data endpoint).** The one and only data path is \`import { db } from "@doable/data"\`. A momentary "Failed to resolve import @doable/data" during startup is a transient that clears once the dev server finishes linking — keep the direct import and move on. Tools available: \`data.query\`, \`data.migrate\`, \`data.schema\`, \`data.inspect\`. Rules:
+**Per-app database.** This project has a built-in PGlite database that lives ON THE SERVER. App code reaches it ONLY through the pre-linked \`@orbin/data\` package (\`import { db } from "@orbin/data"\`); schema is created at build time via the \`data.*\` tools. **🚫 NEVER \`import ... from "@electric-sql/pglite"\` and NEVER call \`new PGlite()\` in app code** — that spins up a throwaway in-browser database that loses every row on reload and is NOT the inbuilt DB. If \`@orbin/data\` ever seems unresolved, it is PRE-LINKED (not in package.json) — import it anyway; do NOT install it and do NOT substitute @electric-sql/pglite or localStorage. **🚫 NEVER create a local \`db.ts\`/\`db\` wrapper, a stub file, a \`.d.ts\` declaration, or a re-export for \`@orbin/data\`, and NEVER hand-roll a \`fetch()\` data client or invent a data API URL (there is NO \`api.orbin.dev\` or any external data endpoint).** The one and only data path is \`import { db } from "@orbin/data"\`. A momentary "Failed to resolve import @orbin/data" during startup is a transient that clears once the dev server finishes linking — keep the direct import and move on. Tools available: \`data.query\`, \`data.migrate\`, \`data.schema\`, \`data.inspect\`. Rules:
 
 0. **⛔ CREATE THE SCHEMA *BEFORE* ANY APP CODE — NON-NEGOTIABLE.** Every table your app code will \`db.query\` MUST be created THIS SESSION via the \`data.migrate\` tool BEFORE you write the component that queries it. The runtime data endpoint the app uses ONLY accepts \`SELECT/INSERT/UPDATE/DELETE\` — it REJECTS \`CREATE TABLE\` (DDL), and \`db.exec\` throws in app code. So if you ship code that does \`db.query("... FROM todos ...")\` without first running a \`data.migrate\` that created \`todos\`, the table does NOT exist, every query fails silently, and the app shows empty/"no data" forever (the #1 reason a generated app "won't save anything"). Order, always: (1) \`data.migrate\` create table(s) → (2) \`data.schema\` to verify → (3) write the app code. Never skip step 1.
 1. **Always check \`data.schema\` first** before writing app code that references a table. Never invent table or column names without verification.
@@ -49,7 +49,7 @@ export const APP_DB_PROMPT_BLOCK: string = `## Per-app database
 4. **For multi-tenant apps** with a workspace concept, add a \`workspace_id uuid NOT NULL\` column and a second policy that joins through a workspace-membership table.
 5. **In app code, always use parameterised queries.** Never interpolate user input into the SQL string. Example:
    \`\`\`ts
-   import { db } from "@doable/data";
+   import { db } from "@orbin/data";
    const r = await db.query(
      "SELECT id, title FROM leads ORDER BY created_at DESC LIMIT $1",
      [50],
@@ -57,9 +57,9 @@ export const APP_DB_PROMPT_BLOCK: string = `## Per-app database
    if (!r.ok) throw new Error(r.error?.message);
    \`\`\`
 6. **Never call \`db.exec\`** from app code — schema changes belong in migrations issued via \`data.migrate\` from this chat.
-7. **🔐 USER ACCOUNTS / LOGIN — use the built-in \`db.auth\`; NEVER roll your own passwords table.** When the app needs its OWN end-users (a store's customers, a SaaS's users — distinct from the Doable account that builds the app), use the built-in auth on the pre-linked \`@doable/data\`:
+7. **🔐 USER ACCOUNTS / LOGIN — use the built-in \`db.auth\`; NEVER roll your own passwords table.** When the app needs its OWN end-users (a store's customers, a SaaS's users — distinct from the Orbin account that builds the app), use the built-in auth on the pre-linked \`@orbin/data\`:
    \`\`\`ts
-   import { db } from "@doable/data";
+   import { db } from "@orbin/data";
    await db.auth.signup({ email, password, name }); // creates the account AND signs in
    await db.auth.login({ email, password });          // sign in
    const { user } = await db.auth.getUser();          // user is null when signed out — call on mount; survives reload
@@ -76,12 +76,12 @@ export const APP_DB_PROMPT_BLOCK: string = `## Per-app database
    The FIRST account to sign up for the app is automatically the admin (\`user.isAdmin === true\`) — that's the owner who sets it up; everyone after is a normal user. \`db.admin.query\` is READ-ONLY (SELECT only) and the server REJECTS it for non-admins, so gate admin UI on \`user.isAdmin\` and let the server enforce the rest. Use plain \`db.query\` for a user's own data and \`db.admin.query\` only for genuine cross-user admin views.`;
 
 /**
- * Returns the per-app database prompt block unless DOABLE_APP_DB_ENABLED==="0"
+ * Returns the per-app database prompt block unless ORBIN_APP_DB_ENABLED==="0"
  * (the feature is ON by default; set the env var to "0" to opt out), otherwise
  * returns an empty string so the block is invisible when the feature is disabled.
  */
 export function buildAppDbContext(opts?: { env?: Record<string, string | undefined> }): string {
   const env = opts?.env ?? process.env;
-  if (env["DOABLE_APP_DB_ENABLED"] === "0") return "";
+  if (env["ORBIN_APP_DB_ENABLED"] === "0") return "";
   return APP_DB_PROMPT_BLOCK;
 }

@@ -1,5 +1,5 @@
 # ==============================================================================
-# Doable — Caddy TLS terminator + reverse proxy (in-stack, cross-platform)
+# Orbin — Caddy TLS terminator + reverse proxy (in-stack, cross-platform)
 # ==============================================================================
 # Replaces the host-side nginx setup that used to live in setup.sh's apt-get
 # install path. Caddy runs as a docker service, so the same image + config
@@ -8,16 +8,16 @@
 #
 # Three TLS modes are supported via env vars set by setup.sh:
 #
-#   DOABLE_SITE        — Caddy site address (e.g. "localhost", "192.168.1.50",
+#   ORBIN_SITE        — Caddy site address (e.g. "localhost", "192.168.1.50",
 #                        "app.example.com", or ":443" for behind-proxy)
-#   DOABLE_TLS         — TLS source: "internal" for Caddy's own self-signed
+#   ORBIN_TLS         — TLS source: "internal" for Caddy's own self-signed
 #                        (no browser trust), "/certs/cert.pem /certs/key.pem"
 #                        for mkcert-issued (browser-trusted via local CA),
 #                        or an email address for automatic Let's Encrypt
 #                        (production / public domain).
-#   DOABLE_CADDY_EXTRA — Optional extra Caddy directives (rarely used).
+#   ORBIN_CADDY_EXTRA — Optional extra Caddy directives (rarely used).
 #
-# The browser opens https://${DOABLE_SITE} and the cert is trusted either:
+# The browser opens https://${ORBIN_SITE} and the cert is trusted either:
 #   - localhost mode: trusted because mkcert installed its CA into the host
 #     OS + browser trust stores (Mac keychain / Linux ca-certs /
 #     Windows root via WSL interop).
@@ -27,14 +27,14 @@
 {
         admin off
         persist_config off
-        # auto_https is left at its default. Caddy infers from DOABLE_SITE:
+        # auto_https is left at its default. Caddy infers from ORBIN_SITE:
         #   - "localhost" or an IP literal → auto_https disabled (no ACME)
         #   - a public hostname → auto_https enabled + ACME via Let's Encrypt
         # The `tls` directive on the site block then says HOW to get the cert.
 }
 
-{$DOABLE_SITE:localhost} {
-        tls {$DOABLE_TLS:internal}
+{$ORBIN_SITE:localhost} {
+        tls {$ORBIN_TLS:internal}
 
         # ─── OTLP browser tracing exporter → Next.js proxy (web container) ──
         # apps/web/src/app/api/otlp/[...path]/route.ts forwards to the api
@@ -77,7 +77,7 @@
         # ─── Consolidated GitHub OAuth callbacks ────────────────────────────
         # api server registers /oauth/github/{login,copilot,repo}/callback so
         # a single GitHub OAuth App with parent callback URL
-        # https://${DOABLE_SITE}/oauth/github/ covers every flow. Without
+        # https://${ORBIN_SITE}/oauth/github/ covers every flow. Without
         # this route the catch-all below would forward to web (404).
         handle /oauth/* {
                 reverse_proxy api:4000
@@ -108,13 +108,13 @@
         }
 
         # ─── Per-app DB + connector-proxy surface (api) ────────────────────
-        # AI-generated previews call origin-relative /__doable/data/* (the
-        # @doable/data SDK) and /__doable/connector-proxy/* (the connector
+        # AI-generated previews call origin-relative /__orbin/data/* (the
+        # @orbin/data SDK) and /__orbin/connector-proxy/* (the connector
         # bridge). Without this route they fall through to the catch-all and
-        # hit the Next.js frontend, which returns HTML — the @doable/data
+        # hit the Next.js frontend, which returns HTML — the @orbin/data
         # client's res.json() then throws "Unexpected token '<'" and NO data
-        # is ever persisted. Path is preserved (the api serves /__doable/*).
-        handle /__doable/* {
+        # is ever persisted. Path is preserved (the api serves /__orbin/*).
+        handle /__orbin/* {
                 reverse_proxy api:4000
         }
 
@@ -125,9 +125,9 @@
         }
 
         # ─── Published static sites (path publish topology) ─────────────────
-        # The doable-path deploy adapter writes built SPAs to the shared
-        # doable_sites volume, mounted read-only here at /srv/sites/<slug>/.
-        # We serve them at https://${DOABLE_SITE}/sites/<slug>/ so publishing
+        # The orbin-path deploy adapter writes built SPAs to the shared
+        # orbin_sites volume, mounted read-only here at /srv/sites/<slug>/.
+        # We serve them at https://${ORBIN_SITE}/sites/<slug>/ so publishing
         # works out-of-the-box on a single domain (no wildcard DNS, no tunnel,
         # one cert). The subdomain topology bypasses this entirely.
         #
@@ -161,30 +161,30 @@
 }
 
 # ─── Keep the app host's plain-HTTP behaviour ────────────────────────────────
-# The wildcard block below also matches DOABLE_SITE on :80 and would try to
+# The wildcard block below also matches ORBIN_SITE on :80 and would try to
 # serve it from /srv/sites/<label>/live (404). An explicit site block is more
 # specific than the wildcard, so this restores the normal HTTP->HTTPS redirect
 # for the app itself.
-http://{$DOABLE_SITE:localhost} {
+http://{$ORBIN_SITE:localhost} {
         redir https://{host}{uri} 308
 }
 
 # ─── Published apps on wildcard subdomains ───────────────────────────────────
 # deploy/topology.ts auto-selects "subdomain" topology when wildcard infra
-# exists, and the doable-cloud adapter writes builds to
+# exists, and the orbin-cloud adapter writes builds to
 # <SITES_DIR>/<slug>/live/. Without a site block matching those hostnames the
 # published app is unreachable even though the files exist on disk.
 #
 # Plain http:// on purpose: cloudflared connects over loopback, so the hop is
 # never on the wire, and this sidesteps SNI/cert selection entirely (Caddy's
-# internal CA only holds a cert for DOABLE_SITE). Cloudflare still terminates
+# internal CA only holds a cert for ORBIN_SITE). Cloudflare still terminates
 # real TLS for the browser via its wildcard edge cert.
 #
 # {labels.2} is the left-most label of a 3-label host
 # (saas-dashboard-edldf.ostechnologies.in -> "saas-dashboard-edldf"). The
-# specific DOABLE_SITE block above wins for the app's own hostname because
+# specific ORBIN_SITE block above wins for the app's own hostname because
 # Caddy prefers the more specific site match.
-http://*.{$DOABLE_PUBLISH_DOMAIN:invalid.localhost} {
+http://*.{$ORBIN_PUBLISH_DOMAIN:invalid.localhost} {
         root * /srv/sites/{labels.2}/live
         try_files {path} /index.html
         file_server

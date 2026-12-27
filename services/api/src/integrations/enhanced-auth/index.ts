@@ -24,7 +24,7 @@ export async function getEnhancedAuthModule(providerKey: string): Promise<Enhanc
 // ─── KV-Backed Session Store ────────────────────────────
 // Holds management OAuth access tokens between callback and credential extraction.
 // In-memory by default; Redis when REDIS_URL is set.
-import { getKVStore } from "@doable/shared/kv-store.js";
+import { getKVStore } from "@orbin/shared/kv-store.js";
 
 interface EnhancedAuthSession {
   accessToken: string;

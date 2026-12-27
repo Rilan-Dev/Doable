@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import type { Workspace } from "@doable/shared";
+import type { Workspace } from "@orbin/shared";
 import { apiFetch } from "@/lib/api";
 
-const ACTIVE_WS_KEY = "doable_active_workspace_id";
+const ACTIVE_WS_KEY = "orbin_active_workspace_id";
 
 interface UseWorkspacesReturn {
   workspaces: Workspace[];

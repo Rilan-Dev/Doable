@@ -129,7 +129,7 @@ function fileIcon(type: string) {
     case "css": return <FileCode2 className="h-3.5 w-3.5 text-blue-400" />;
     case "html": return <FileText className="h-3.5 w-3.5 text-orange-400" />;
     case "image": return <Image className="h-3.5 w-3.5 text-emerald-400" />;
-    case "font": return <FileText className="h-3.5 w-3.5 text-purple-400" />;
+    case "font": return <FileText className="h-3.5 w-3.5 text-brand-400" />;
     default: return <FileText className="h-3.5 w-3.5 text-muted-foreground" />;
   }
 }

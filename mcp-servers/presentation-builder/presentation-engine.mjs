@@ -104,7 +104,7 @@ async function renderPptxFromSlides({ topic, slides, palette }) {
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = t;
-  pptx.company = "Doable";
+  pptx.company = "Orbin";
 
   slides.forEach((slide, i) => {
     const layout = slide.layout || (i === 0 ? "cover" : i === slides.length - 1 ? "closing" : "twoCol");
@@ -193,7 +193,7 @@ function pptxFooter(s, ctx) {
     x: 12.0, y: 7.05, w: 1.1, h: 0.3,
     fontFace: headingFont, fontSize: 10, color: C.sub, align: "right",
   });
-  s.addText("DOABLE", {
+  s.addText("ORBIN", {
     x: 0.5, y: 7.05, w: 3, h: 0.3,
     fontFace: headingFont, fontSize: 10, bold: true, color: C.accent, charSpacing: 4,
   });
@@ -696,7 +696,7 @@ function renderCover({ topic, audience, tone, idx, total }) {
       <div class="reveal tag">PRESENTATION · ${total} SLIDES</div>
       <h1 class="reveal display">${escHtml(topic)}</h1>
       <p class="reveal subtitle">${escHtml(audience ? `Crafted for ${audience}.` : "A focused look at what matters and what to do next.")}${tone ? ` <em>${escHtml(tone)} tone.</em>` : ""}</p>
-      <div class="reveal meta-row"><span>Doable</span><span class="dot">·</span><span>${new Date().getFullYear()}</span></div>
+      <div class="reveal meta-row"><span>Orbin</span><span class="dot">·</span><span>${new Date().getFullYear()}</span></div>
     </div>
     <div class="bar bottom"></div>
   `;

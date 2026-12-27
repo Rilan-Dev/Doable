@@ -9,7 +9,7 @@ import { zValidator } from "@hono/zod-validator";
 import { streamSSE } from "hono/streaming";
 import { bodyLimit } from "hono/body-limit";
 import { sql } from "../../db/index.js";
-import { projectQueries, workspaceQueries } from "@doable/db";
+import { projectQueries, workspaceQueries } from "@orbin/db";
 import { createAllTools,
   onToolEvent,
   type ByokProviderConfig,
@@ -17,7 +17,7 @@ import { createAllTools,
 import { getCopilotManager } from "../../ai/providers/copilot-manager.js";
 import { createUsageCollector } from "../../ai/usage-collector.js";
 import { createTraceCollector, type TraceCollector } from "../../ai/trace-collector.js";
-import { creditQueries } from "@doable/db/queries/credits";
+import { creditQueries } from "@orbin/db/queries/credits";
 // US-011: per-project builtin data connector registration
 import { ensureDataConnectorForProject } from "../../mcp/builtin/data/register.js";
 import { getProjectPath } from "../../projects/file-manager.js";
@@ -228,8 +228,8 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           `;
           if (created) {
             chatProject = await projectQueries(sql).findById(projectId);
-            // US-011: register builtin doable.data MCP connector for the new project.
-            if (process.env.DOABLE_APP_DB_ENABLED !== "0") {
+            // US-011: register builtin orbin.data MCP connector for the new project.
+            if (process.env.ORBIN_APP_DB_ENABLED !== "0") {
               ensureDataConnectorForProject(projectId, wsId, userId).catch((err) => {
                 console.error("[builtin-data] Failed to provision data connector:", err);
               });
@@ -259,21 +259,21 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
         return c.json({ error: "Viewers cannot use AI chat" }, 403);
       }
 
-      // Honour the project's Doable AI toggle. The runtime AI proxy
-      // (/__doable/ai/*) already gates on project_ai_settings.enabled, but the
+      // Honour the project's Orbin AI toggle. The runtime AI proxy
+      // (/__orbin/ai/*) already gates on project_ai_settings.enabled, but the
       // editor's code-generation chat never read the row, so flipping the
       // toggle off had no effect here. Read the same field and short-circuit
       // with the same 503/AI_DISABLED_FOR_PROJECT contract so the client can
-      // surface a consistent error. See doableinfo/doable_ai.md.
+      // surface a consistent error. See orbininfo/orbin_ai.md.
       const [aiRow] = await sql<{ enabled: boolean }[]>`
         SELECT enabled FROM project_ai_settings WHERE project_id = ${projectId} LIMIT 1
       `;
       if (aiRow && aiRow.enabled === false) {
         return c.json(
           {
-            error: "Doable AI is disabled for this project",
+            error: "Orbin AI is disabled for this project",
             code: "AI_DISABLED_FOR_PROJECT",
-            hint: "Re-enable in Project Settings → Doable AI to resume chat.",
+            hint: "Re-enable in Project Settings → Orbin AI to resume chat.",
           },
           503,
         );

@@ -6,7 +6,7 @@ import { useAuth } from "./use-auth";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 function getToken() {
-  return localStorage.getItem("doable_access_token");
+  return localStorage.getItem("orbin_access_token");
 }
 
 async function apiFetch(path: string, opts?: RequestInit) {

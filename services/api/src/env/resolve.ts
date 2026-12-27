@@ -9,7 +9,7 @@
  * connector-provided default.
  */
 import { sql } from "../db/index.js";
-import { envVarQueries, projectQueries } from "@doable/db";
+import { envVarQueries, projectQueries } from "@orbin/db";
 import {
   resolveVaultEnv,
   type IntegrationEnvManifest,

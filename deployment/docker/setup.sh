@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Doable — Self-hosting setup script
+# Orbin — Self-hosting setup script
 # ==============================================================================
-# Sets up everything needed to run Doable with Docker Compose + nginx + SSL.
+# Sets up everything needed to run Orbin with Docker Compose + nginx + SSL.
 # nginx ALWAYS sits in front of services. Services NEVER bind to 0.0.0.0.
 #
 # Usage:
@@ -24,14 +24,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 ENV_FILE="$SCRIPT_DIR/.env"
 # Pre-built (pulls from ghcr.io) vs source-build (5-10min). Default = source.
-# Set DOABLE_PREBUILT=true (or pass --prebuilt) to use the published images
+# Set ORBIN_PREBUILT=true (or pass --prebuilt) to use the published images
 # instead — ~30s install. Overridable per-invocation.
-if [ "${DOABLE_PREBUILT:-false}" = "true" ]; then
+if [ "${ORBIN_PREBUILT:-false}" = "true" ]; then
   COMPOSE_FILE="$SCRIPT_DIR/docker-compose.prod.yml"
 else
   COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yml"
 fi
-SELF_SIGNED_DIR="/etc/ssl/doable"
+SELF_SIGNED_DIR="/etc/ssl/orbin"
 
 # Colors
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
@@ -54,14 +54,14 @@ for arg in "$@"; do
       echo "Options:"
       echo "  --skip-ssl       Behind Cloudflare Tunnel / reverse proxy: Caddy uses internal"
       echo "                   self-signed (no LE) AND binds 127.0.0.1 only so the tunnel is"
-      echo "                   the only public ingress. Same effect as DOABLE_BEHIND_PROXY=1."
+      echo "                   the only public ingress. Same effect as ORBIN_BEHIND_PROXY=1."
       echo "  --prebuilt       Pull pre-built images from ghcr.io instead of building from"
       echo "                   source (~30s install vs ~5-10min build). Equivalent to"
-      echo "                   setting DOABLE_PREBUILT=true."
+      echo "                   setting ORBIN_PREBUILT=true."
       echo "  --install-trust  In HOST mode, force-install the self-signed cert into this"
       echo "                   machine's OS+browser trust stores. Default in HOST mode is to"
       echo "                   skip because the browser is usually on a DIFFERENT laptop."
-      echo "                   Equivalent to DOABLE_INSTALL_TRUST=1. (localhost mode always"
+      echo "                   Equivalent to ORBIN_INSTALL_TRUST=1. (localhost mode always"
       echo "                   installs trust; domain mode never does — LE cert is already"
       echo "                   publicly trusted.)"
       echo ""
@@ -69,11 +69,11 @@ for arg in "$@"; do
       echo "  DOMAIN                  Your domain name — uses Let's Encrypt for SSL"
       echo "  HOST                    IP or hostname for private network — self-signed SSL"
       echo "  EMAIL                   Email for Let's Encrypt notifications (optional)"
-      echo "  DOABLE_PREBUILT         Set to 'true' to pull from ghcr.io (same as --prebuilt)"
-      echo "  DOABLE_IMAGE_TAG        Image tag to pull (default: latest; use v1.2.3 to pin)"
-      echo "  DOABLE_INSTALL_TRUST    Set to '1' to force-install host-mode trust (same as"
+      echo "  ORBIN_PREBUILT         Set to 'true' to pull from ghcr.io (same as --prebuilt)"
+      echo "  ORBIN_IMAGE_TAG        Image tag to pull (default: latest; use v1.2.3 to pin)"
+      echo "  ORBIN_INSTALL_TRUST    Set to '1' to force-install host-mode trust (same as"
       echo "                          --install-trust)"
-      echo "  DOABLE_BEHIND_PROXY     Set to '1' if you're putting Cloudflare Tunnel / ngrok /"
+      echo "  ORBIN_BEHIND_PROXY     Set to '1' if you're putting Cloudflare Tunnel / ngrok /"
       echo "                          a reverse proxy in front of this install. Caddy binds"
       echo "                          127.0.0.1 (not 0.0.0.0) so the tunnel is the only ingress."
       echo "                          Same effect as --skip-ssl."
@@ -174,8 +174,8 @@ info "Checking prerequisites..."
 # On macos / windows-bash docker is provided by Docker Desktop and is
 # expected to be already installed.
 if ! command -v docker &>/dev/null || ! docker compose version &>/dev/null; then
-  if [ "${DOABLE_SKIP_DOCKER_INSTALL:-0}" = "1" ]; then
-    error "Docker (or compose plugin) is not installed and DOABLE_SKIP_DOCKER_INSTALL=1 — refusing auto-install."
+  if [ "${ORBIN_SKIP_DOCKER_INSTALL:-0}" = "1" ]; then
+    error "Docker (or compose plugin) is not installed and ORBIN_SKIP_DOCKER_INSTALL=1 — refusing auto-install."
     exit 1
   fi
   case "$OS_FAMILY" in
@@ -233,7 +233,7 @@ if ! command -v docker &>/dev/null || ! docker compose version &>/dev/null; then
       armv7l)        COMPOSE_ARCH=armv7 ;;
       *)             COMPOSE_ARCH=x86_64 ;;
     esac
-    COMPOSE_VERSION="${DOABLE_COMPOSE_VERSION:-v2.29.7}"
+    COMPOSE_VERSION="${ORBIN_COMPOSE_VERSION:-v2.29.7}"
     COMPOSE_URL="https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-${COMPOSE_ARCH}"
     command -v curl >/dev/null 2>&1 || apt-get install -y -qq curl 2>/dev/null || true
     if curl -fsSL "$COMPOSE_URL" -o "$COMPOSE_PLUGIN_DIR/docker-compose" 2>/dev/null \
@@ -293,12 +293,12 @@ if command -v df &>/dev/null; then
       *)                       MIN_GB=25 ;; # source build peak
     esac
     if [ "$AVAIL_GB" -lt "$MIN_GB" ]; then
-      error "Only ${AVAIL_GB} GB free on ${AVAIL_MOUNT:-/} — Doable needs at least ${MIN_GB} GB."
+      error "Only ${AVAIL_GB} GB free on ${AVAIL_MOUNT:-/} — Orbin needs at least ${MIN_GB} GB."
       if [ "$MIN_GB" = "25" ]; then
-        error "Source builds peak around 22 GB; either free disk (docker system prune -af) or re-run with DOABLE_PREBUILT=true once ghcr images are public."
+        error "Source builds peak around 22 GB; either free disk (docker system prune -af) or re-run with ORBIN_PREBUILT=true once ghcr images are public."
       fi
-      error "Override with DOABLE_SKIP_DISK_CHECK=1 if you know what you're doing."
-      [ "${DOABLE_SKIP_DISK_CHECK:-0}" = "1" ] || exit 1
+      error "Override with ORBIN_SKIP_DISK_CHECK=1 if you know what you're doing."
+      [ "${ORBIN_SKIP_DISK_CHECK:-0}" = "1" ] || exit 1
     else
       ok "Disk space: ${AVAIL_GB} GB free on ${AVAIL_MOUNT:-docker root} (need >=${MIN_GB} GB)"
     fi
@@ -330,13 +330,13 @@ elif [ -n "${HOST:-}" ]; then
   LISTEN_HOST="$HOST"
   HOST_EXPLICIT=1
   info "Private network mode — self-signed SSL for ${HOST}"
-elif [ ! -t 0 ] || [ "${DOABLE_AUTO_LOCALHOST:-0}" = "1" ]; then
+elif [ ! -t 0 ] || [ "${ORBIN_AUTO_LOCALHOST:-0}" = "1" ]; then
   # Non-interactive stdin (curl|bash, piped install, CI) — never block on read.
   # Default to localhost mode so automated installs complete unattended.
   # Operators who want a domain/IP install in CI pass DOMAIN= or HOST= explicitly.
   MODE="localhost"
   LISTEN_HOST="localhost"
-  info "Non-interactive stdin (or DOABLE_AUTO_LOCALHOST=1) — defaulting to localhost mode"
+  info "Non-interactive stdin (or ORBIN_AUTO_LOCALHOST=1) — defaulting to localhost mode"
 else
   echo ""
   echo "No DOMAIN or HOST specified."
@@ -375,9 +375,9 @@ CORS="https://${LISTEN_HOST}"
 # ─── Generate .env ────────────────────────────────────────────────────────────
 if [ -f "$ENV_FILE" ]; then
   warn ".env already exists at $ENV_FILE"
-  # Non-TTY (piped SSH) or DOABLE_KEEP_ENV=1 → keep existing without prompting
-  if [ ! -t 0 ] || [ "${DOABLE_KEEP_ENV:-0}" = "1" ]; then
-    info "Keeping existing .env (non-interactive or DOABLE_KEEP_ENV=1)"
+  # Non-TTY (piped SSH) or ORBIN_KEEP_ENV=1 → keep existing without prompting
+  if [ ! -t 0 ] || [ "${ORBIN_KEEP_ENV:-0}" = "1" ]; then
+    info "Keeping existing .env (non-interactive or ORBIN_KEEP_ENV=1)"
   else
     read -rp "Overwrite? [y/N] " overwrite
     if [[ ! "$overwrite" =~ ^[Yy] ]]; then
@@ -392,12 +392,12 @@ fi
 # If we kept an existing .env above AND the operator explicitly passed a new
 # DOMAIN/HOST that differs from what's baked in, rewrite the 4 URL lines in
 # place so containers come up with correct hostnames. Secrets stay untouched.
-# DOABLE_KEEP_ENV=1 is the operator's explicit "leave everything alone" override
+# ORBIN_KEEP_ENV=1 is the operator's explicit "leave everything alone" override
 # and wins over this auto-rewrite. Uses awk (not sed) to avoid replacement-
 # metachar escaping pitfalls when URLs contain &, /, or other sed-special chars.
 if [ -f "$ENV_FILE" ] \
    && [ "$HOST_EXPLICIT" = "1" ] \
-   && [ "${DOABLE_KEEP_ENV:-0}" != "1" ]; then
+   && [ "${ORBIN_KEEP_ENV:-0}" != "1" ]; then
   EXISTING_APP_URL=$(grep -E '^NEXT_PUBLIC_APP_URL=' "$ENV_FILE" 2>/dev/null | head -n1 | cut -d= -f2- || true)
   if [ -n "$EXISTING_APP_URL" ] && [ "$EXISTING_APP_URL" != "$APP_URL" ]; then
     info "Detected DOMAIN change: ${EXISTING_APP_URL} → ${APP_URL}. Rewriting NEXT_PUBLIC_* + CORS_ORIGINS in place..."
@@ -423,8 +423,8 @@ if [ ! -f "$ENV_FILE" ]; then
   # from a previous install, it has the OLD password — Postgres ignores
   # POSTGRES_PASSWORD on subsequent boots (only honored on first boot of an
   # empty data dir), so migrate fails with "password authentication failed
-  # for user doable" and the api/ws/web containers never come up. The fresh
-  # JWT_SECRET / ENCRYPTION_KEY / DOABLE_KEK would also invalidate every
+  # for user orbin" and the api/ws/web containers never come up. The fresh
+  # JWT_SECRET / ENCRYPTION_KEY / ORBIN_KEK would also invalidate every
   # encrypted column in the old DB. Bundle the volume-wipe with the secret
   # rotation so they always cohere.
   if docker volume ls -q 2>/dev/null | grep -qE '_postgres_data$'; then
@@ -449,14 +449,14 @@ if [ ! -f "$ENV_FILE" ]; then
   # Separate password for the runtime-only `doable_app` postgres role.
   # 02-roles.sh creates the role at first volume init using this value;
   # docker-compose.yml api+ws connect as doable_app (non-superuser, no DDL)
-  # while migrate keeps the superuser `doable` role for schema changes.
-  DOABLE_APP_PASSWORD=$(openssl rand -hex 16)
+  # while migrate keeps the superuser `orbin` role for schema changes.
+  ORBIN_APP_PASSWORD=$(openssl rand -hex 16)
   INSTALL_BOOTSTRAP_TOKEN=$(openssl rand -hex 32)
-  # DOABLE_KEK is the envelope-encryption key used by the API for wizard-saved
+  # ORBIN_KEK is the envelope-encryption key used by the API for wizard-saved
   # secrets (AI provider keys, OAuth client secrets, Stripe). docker-compose.yml
-  # marks it required (${DOABLE_KEK:?...}) so the API container refuses to
+  # marks it required (${ORBIN_KEK:?...}) so the API container refuses to
   # start without it — generate it here, never roll it (rolling = data loss).
-  DOABLE_KEK=$(openssl rand -base64 32)
+  ORBIN_KEK=$(openssl rand -base64 32)
   # Bootstrap token TTL: 24h from install. After this, the empty-users-table
   # gate still works for true greenfield installs, but the token itself stops
   # being accepted on signup.
@@ -475,7 +475,7 @@ if [ ! -f "$ENV_FILE" ]; then
 JWT_SECRET=${JWT_SECRET}
 ENCRYPTION_KEY=${ENCRYPTION_KEY}
 INTERNAL_SECRET=${INTERNAL_SECRET}
-DOABLE_KEK=${DOABLE_KEK}
+ORBIN_KEK=${ORBIN_KEK}
 
 # ─── First-run bootstrap (single-use; auto-closes after first signup) ───
 # When the users table is empty AND the first signup presents this token
@@ -486,22 +486,22 @@ INSTALL_BOOTSTRAP_TOKEN=${INSTALL_BOOTSTRAP_TOKEN}
 INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT=${INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT}
 
 # ─── Database ──────────────────────────────────────
-POSTGRES_USER=doable
+POSTGRES_USER=orbin
 POSTGRES_PASSWORD=${PG_PASSWORD}
-POSTGRES_DB=doable
+POSTGRES_DB=orbin
 # Runtime-only role for api+ws. Cannot CREATE/DROP/ALTER (no DDL). On a
 # compromise of the api container, the attacker is bounded to CRUD on
 # rows the app already owns — no schema escalation, no extension install,
 # no role grants. Migrate keeps using POSTGRES_USER above (owner).
-DOABLE_APP_PASSWORD=${DOABLE_APP_PASSWORD}
+ORBIN_APP_PASSWORD=${ORBIN_APP_PASSWORD}
 
 # ─── Feature flags ─────────────────────────────────
 # Per-app database (PRD per-app-db): every generated app gets an isolated,
-# sandboxed PGlite database, exposed via /__doable/data/* + the doable.data
+# sandboxed PGlite database, exposed via /__orbin/data/* + the orbin.data
 # builtin MCP server. ON by default on new installs; set to 0 to disable.
-DOABLE_APP_DB_ENABLED=1
-# Per-app AI runtime (/__doable/ai/*, @doable/ai SDK). ON by default.
-DOABLE_APP_AI_ENABLED=1
+ORBIN_APP_DB_ENABLED=1
+# Per-app AI runtime (/__orbin/ai/*, @orbin/ai SDK). ON by default.
+ORBIN_APP_AI_ENABLED=1
 
 # ─── URLs ──────────────────────────────────────────
 NEXT_PUBLIC_API_URL=${API_URL}
@@ -536,7 +536,7 @@ MCP_OAUTH_REDIRECT_URI=${API_URL}/connectors/mcp-oauth/callback
 REDIS_URL=
 
 # ─── AI providers (set ANY ONE for first-boot pre-config) ─────────
-# Doable supports 50+ providers via the setup wizard at /setup (see
+# Orbin supports 50+ providers via the setup wizard at /setup (see
 # packages/shared/src/ai/provider-catalog.ts for the full list, including
 # Azure/Bedrock/Vertex/Ollama/LM Studio/etc.). The keys below are the ones
 # whose env vars get seeded into the wizard automatically by
@@ -550,7 +550,7 @@ REDIS_URL=
 # > Perplexity > DeepInfra > NVIDIA > MiniMax > Moonshot > Zhipu.
 # First non-empty wins.
 #
-# These are ALL bring-your-own-key (BYOK). Doable does NOT bundle, ship,
+# These are ALL bring-your-own-key (BYOK). Orbin does NOT bundle, ship,
 # or proxy any third-party API keys — the operator obtains the key from
 # the provider directly. Local providers (Ollama, LM Studio, vLLM,
 # llama.cpp, Jan, LocalAI, etc.) need no API key and are configured via
@@ -595,63 +595,63 @@ EOF
   ok "Created deployment/docker/.env with generated secrets (mode 600)"
 fi
 
-# ─── Idempotent back-fill: existing .env from a pre-DOABLE_KEK install ────────
+# ─── Idempotent back-fill: existing .env from a pre-ORBIN_KEK install ────────
 # If the operator chose to keep an existing .env above, it may pre-date the
-# DOABLE_KEK requirement. Back-fill the line without clobbering anything else,
+# ORBIN_KEK requirement. Back-fill the line without clobbering anything else,
 # so re-running setup.sh on an older install doesn't break docker compose up.
-if [ -f "$ENV_FILE" ] && ! grep -qE '^DOABLE_KEK=.+' "$ENV_FILE"; then
+if [ -f "$ENV_FILE" ] && ! grep -qE '^ORBIN_KEK=.+' "$ENV_FILE"; then
   NEW_KEK=$(openssl rand -base64 32)
-  if grep -qE '^DOABLE_KEK=' "$ENV_FILE"; then
+  if grep -qE '^ORBIN_KEK=' "$ENV_FILE"; then
     # Empty assignment present — replace in place
-    sed -i.bak -E "s|^DOABLE_KEK=.*|DOABLE_KEK=${NEW_KEK}|" "$ENV_FILE" && rm -f "${ENV_FILE}.bak"
+    sed -i.bak -E "s|^ORBIN_KEK=.*|ORBIN_KEK=${NEW_KEK}|" "$ENV_FILE" && rm -f "${ENV_FILE}.bak"
   else
-    printf '\n# Added by setup.sh back-fill (%s)\nDOABLE_KEK=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$NEW_KEK" >> "$ENV_FILE"
+    printf '\n# Added by setup.sh back-fill (%s)\nORBIN_KEK=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$NEW_KEK" >> "$ENV_FILE"
   fi
   # Re-assert 0600 — the editing path above (sed/append) may have inherited
   # broader perms from an older install where chmod 600 was never set.
   chmod 600 "$ENV_FILE"
-  ok "Back-filled DOABLE_KEK in existing $ENV_FILE (mode 600)"
+  ok "Back-filled ORBIN_KEK in existing $ENV_FILE (mode 600)"
 fi
 
-# ─── Idempotent back-fill: DOABLE_APP_PASSWORD on pre-R34-followup installs ───
+# ─── Idempotent back-fill: ORBIN_APP_PASSWORD on pre-R34-followup installs ───
 # Existing installs from before this branch have a postgres data volume with
-# only the `doable` role. Back-filling the password lets `setup.sh` write a
+# only the `orbin` role. Back-filling the password lets `setup.sh` write a
 # value into .env, but the role itself doesn't exist yet — 02-roles.sh only
 # runs on a FRESH volume init. So on an upgrade we ALSO need to create the
 # role inside the running postgres container. The `docker exec` block below
 # is a no-op if postgres isn't running yet (fresh install path took the
 # branch above and 02-roles.sh will pick up the value).
-if [ -f "$ENV_FILE" ] && ! grep -qE '^DOABLE_APP_PASSWORD=.+' "$ENV_FILE"; then
+if [ -f "$ENV_FILE" ] && ! grep -qE '^ORBIN_APP_PASSWORD=.+' "$ENV_FILE"; then
   NEW_APP_PWD=$(openssl rand -hex 16)
-  if grep -qE '^DOABLE_APP_PASSWORD=' "$ENV_FILE"; then
-    sed -i.bak -E "s|^DOABLE_APP_PASSWORD=.*|DOABLE_APP_PASSWORD=${NEW_APP_PWD}|" "$ENV_FILE" && rm -f "${ENV_FILE}.bak"
+  if grep -qE '^ORBIN_APP_PASSWORD=' "$ENV_FILE"; then
+    sed -i.bak -E "s|^ORBIN_APP_PASSWORD=.*|ORBIN_APP_PASSWORD=${NEW_APP_PWD}|" "$ENV_FILE" && rm -f "${ENV_FILE}.bak"
   else
-    printf '\n# Added by setup.sh back-fill (%s) — runtime-only postgres role for api+ws\nDOABLE_APP_PASSWORD=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$NEW_APP_PWD" >> "$ENV_FILE"
+    printf '\n# Added by setup.sh back-fill (%s) — runtime-only postgres role for api+ws\nORBIN_APP_PASSWORD=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$NEW_APP_PWD" >> "$ENV_FILE"
   fi
   chmod 600 "$ENV_FILE"
-  ok "Back-filled DOABLE_APP_PASSWORD in existing $ENV_FILE (mode 600)"
+  ok "Back-filled ORBIN_APP_PASSWORD in existing $ENV_FILE (mode 600)"
 
   # If postgres is already running with an old data volume, manually CREATE the
   # role using the just-back-filled password. 02-roles.sh won't fire again
   # because postgres init only runs on a virgin data dir.
-  if docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^doable-postgres$'; then
+  if docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^orbin-postgres$'; then
     info "Existing postgres container detected — applying doable_app role to live DB..."
-    PG_USER=$(grep -E '^POSTGRES_USER=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || echo doable)
-    PG_DB=$(grep -E '^POSTGRES_DB=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || echo doable)
+    PG_USER=$(grep -E '^POSTGRES_USER=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || echo orbin)
+    PG_DB=$(grep -E '^POSTGRES_DB=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || echo orbin)
     # Mirrors 02-roles.sh: psql doesn't substitute :'app_pwd' inside DO $$ ... $$
     # blocks, so we SET a server-side GUC first and read it back via
     # current_setting inside the DO body.
-    if docker exec -i doable-postgres \
+    if docker exec -i orbin-postgres \
         psql -U "$PG_USER" -d "$PG_DB" \
           -v ON_ERROR_STOP=1 \
           --set "app_pwd=$NEW_APP_PWD" >/dev/null 2>&1 <<PSQL
-SET doable.app_pwd = :'app_pwd';
+SET orbin.app_pwd = :'app_pwd';
 DO \$\$
 DECLARE
-  v_pwd text := current_setting('doable.app_pwd', true);
+  v_pwd text := current_setting('orbin.app_pwd', true);
 BEGIN
   IF v_pwd IS NULL OR length(v_pwd) = 0 THEN
-    RAISE EXCEPTION 'doable.app_pwd GUC is empty';
+    RAISE EXCEPTION 'orbin.app_pwd GUC is empty';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'doable_app') THEN
     EXECUTE format('CREATE ROLE doable_app LOGIN PASSWORD %L', v_pwd);
@@ -659,7 +659,7 @@ BEGIN
     EXECUTE format('ALTER ROLE doable_app WITH PASSWORD %L', v_pwd);
   END IF;
 END\$\$;
-RESET doable.app_pwd;
+RESET orbin.app_pwd;
 GRANT CONNECT ON DATABASE doable TO doable_app;
 GRANT USAGE ON SCHEMA public TO doable_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES    IN SCHEMA public TO doable_app;
@@ -687,9 +687,9 @@ fi
 # Cert sourcing + port binding depend on MODE + proxy state:
 #   - domain (direct)        : Caddy auto-fetches Let's Encrypt cert (port 80
 #                              must be open to the internet for the HTTP-01
-#                              challenge). DOABLE_BIND_ADDR=0.0.0.0 so docker
+#                              challenge). ORBIN_BIND_ADDR=0.0.0.0 so docker
 #                              exposes :80 publicly.
-#   - domain (behind tunnel) : --skip-ssl OR DOABLE_BEHIND_PROXY=1. Caddy
+#   - domain (behind tunnel) : --skip-ssl OR ORBIN_BEHIND_PROXY=1. Caddy
 #                              binds 127.0.0.1 only — the tunnel (Cloudflare
 #                              Tunnel, ngrok, etc.) is the sole public ingress.
 #                              Caddy uses tls=internal (self-signed) for the
@@ -706,9 +706,9 @@ fi
 
 info "Setting up TLS for ${LISTEN_HOST} (Caddy in docker)..."
 
-# ── Free ports 80/443 for the in-stack Caddy — "Doable FIRST" ────────────────
+# ── Free ports 80/443 for the in-stack Caddy — "Orbin FIRST" ────────────────
 # Policy (user requirement): if :80 or :443 are occupied by ANYTHING that is
-# not part of this Doable stack, take them over automatically — irrespective of
+# not part of this Orbin stack, take them over automatically — irrespective of
 # OS or what's holding them. Three escalating passes, each idempotent + loud.
 #
 # 1) Stop legacy host-side proxies (systemd) from older installs.
@@ -721,15 +721,15 @@ for svc in nginx caddy apache2 lighttpd haproxy traefik; do
 done
 
 # 2) Stop any *other* docker container publishing :80 or :443 (our own
-#    doable-* containers are left alone — compose recreates them later).
+#    orbin-* containers are left alone — compose recreates them later).
 if command -v docker &>/dev/null && docker info &>/dev/null 2>&1; then
   for _port in 80 443; do
     for _cid in $(docker ps --filter "publish=${_port}" -q 2>/dev/null); do
       _cname=$(docker inspect -f '{{.Name}}' "$_cid" 2>/dev/null | sed 's#^/##')
       case "$_cname" in
-        doable-*) continue ;;
+        orbin-*) continue ;;
       esac
-      warn "Port ${_port} held by docker container '${_cname:-$_cid}' — stopping it (Doable takes priority)"
+      warn "Port ${_port} held by docker container '${_cname:-$_cid}' — stopping it (Orbin takes priority)"
       docker stop "$_cid" >/dev/null 2>&1 || true
     done
   done
@@ -753,7 +753,7 @@ for _port in 80 443; do
     case "$_pname" in
       docker-proxy|dockerd|containerd|containerd-shim*) continue ;;
     esac
-    warn "Port ${_port} still held by PID ${_pid} (${_pname:-unknown}) — killing it (Doable takes priority)"
+    warn "Port ${_port} still held by PID ${_pid} (${_pname:-unknown}) — killing it (Orbin takes priority)"
     kill "$_pid" 2>/dev/null || true
     sleep 1
     kill -9 "$_pid" 2>/dev/null || true
@@ -765,28 +765,28 @@ mkdir -p "$SCRIPT_DIR/certs"
 
 case "$MODE" in
   domain)
-    DOABLE_SITE="$LISTEN_HOST"
+    ORBIN_SITE="$LISTEN_HOST"
     # Bind-address policy:
     #   - Direct public ingress (need :80 reachable for Let's Encrypt HTTP-01)
     #     → 0.0.0.0
     #   - Behind Cloudflare Tunnel / reverse proxy / CDN (--skip-ssl or
-    #     DOABLE_BEHIND_PROXY=1) → 127.0.0.1. The tunnel is the only ingress;
+    #     ORBIN_BEHIND_PROXY=1) → 127.0.0.1. The tunnel is the only ingress;
     #     binding 0.0.0.0 here would bypass the tunnel and expose origin ports
     #     directly to the internet (defeats the tunnel's whole point).
-    if [ "$SKIP_SSL" = true ] || [ "${DOABLE_BEHIND_PROXY:-0}" = "1" ]; then
+    if [ "$SKIP_SSL" = true ] || [ "${ORBIN_BEHIND_PROXY:-0}" = "1" ]; then
       info "DOMAIN mode + behind-proxy: Caddy binds 127.0.0.1 (tunnel/CDN owns public ingress)"
-      DOABLE_BIND_ADDR="127.0.0.1"
-      DOABLE_TLS="internal"
+      ORBIN_BIND_ADDR="127.0.0.1"
+      ORBIN_TLS="internal"
     else
       info "DOMAIN mode: Caddy binds 0.0.0.0 + auto-fetches Let's Encrypt cert for ${LISTEN_HOST}"
-      DOABLE_BIND_ADDR="0.0.0.0"
+      ORBIN_BIND_ADDR="0.0.0.0"
       # When EMAIL is unset, fall back to a placeholder ACME contact ("acme@<domain>")
       # so Caddy STILL goes to Let's Encrypt — NOT to its internal CA. The OOB promise
       # is "DOMAIN mode = publicly trusted cert with no browser warning", which is
       # broken if we fall back to internal (issuer=Caddy Local Authority). Anonymous
       # ACME registration is supported by LE; the placeholder email just goes in the
       # account record (no email is ever sent to it).
-      DOABLE_TLS="${EMAIL:-acme@${LISTEN_HOST}}"
+      ORBIN_TLS="${EMAIL:-acme@${LISTEN_HOST}}"
       if [ -z "${EMAIL:-}" ]; then
         warn "EMAIL not set — using placeholder ACME contact 'acme@${LISTEN_HOST}'."
         warn "  Re-run with EMAIL=you@example.com to receive cert renewal notices."
@@ -794,19 +794,19 @@ case "$MODE" in
     fi
     ;;
   host|localhost)
-    DOABLE_SITE="$LISTEN_HOST"
-    DOABLE_BIND_ADDR="127.0.0.1"
-    DOABLE_TLS="/certs/cert.pem /certs/key.pem"
+    ORBIN_SITE="$LISTEN_HOST"
+    ORBIN_BIND_ADDR="127.0.0.1"
+    ORBIN_TLS="/certs/cert.pem /certs/key.pem"
 
     # localhost mode always installs trust (server == browser by definition).
     # host mode only installs if the operator opts in via --install-trust /
-    # DOABLE_INSTALL_TRUST=1 — server is usually a different machine than
+    # ORBIN_INSTALL_TRUST=1 — server is usually a different machine than
     # the browser, so installing on the server doesn't help.
     WANT_TRUST=false
     case "$MODE" in
       localhost) WANT_TRUST=true ;;
       host)
-        [ "${DOABLE_INSTALL_TRUST:-0}" = "1" ] && WANT_TRUST=true
+        [ "${ORBIN_INSTALL_TRUST:-0}" = "1" ] && WANT_TRUST=true
         [ "$INSTALL_TRUST" = "true" ] && WANT_TRUST=true
         ;;
     esac
@@ -887,7 +887,7 @@ case "$MODE" in
         ok "Browser-trusted cert ready at deployment/docker/certs/cert.pem"
       else
         warn "mkcert leaf-cert generation failed — Caddy will use internal self-signed"
-        DOABLE_TLS="internal"
+        ORBIN_TLS="internal"
       fi
     elif [ "$WANT_TRUST" = "true" ]; then
       info "mkcert unavailable — using openssl self-signed (browser warning expected once)"
@@ -903,7 +903,7 @@ case "$MODE" in
       info "HOST mode without --install-trust: Caddy will use internal self-signed."
       info "  Browser will show a one-time warning. Re-run with --install-trust to issue a"
       info "  trusted cert when the server is also the browser machine."
-      DOABLE_TLS="internal"
+      ORBIN_TLS="internal"
     fi
     ;;
 esac
@@ -918,20 +918,20 @@ persist_env() {
     printf '%s=%s\n' "$var" "$value" >> "$ENV_FILE"
   fi
 }
-persist_env DOABLE_SITE       "$DOABLE_SITE"
-persist_env DOABLE_TLS        "$DOABLE_TLS"
-persist_env DOABLE_BIND_ADDR  "$DOABLE_BIND_ADDR"
+persist_env ORBIN_SITE       "$ORBIN_SITE"
+persist_env ORBIN_TLS        "$ORBIN_TLS"
+persist_env ORBIN_BIND_ADDR  "$ORBIN_BIND_ADDR"
 chmod 600 "$ENV_FILE"
 
-ok "Caddy TLS config persisted to .env (DOABLE_SITE=${DOABLE_SITE}, BIND=${DOABLE_BIND_ADDR})"
+ok "Caddy TLS config persisted to .env (ORBIN_SITE=${ORBIN_SITE}, BIND=${ORBIN_BIND_ADDR})"
 
 # ─── Build (or pull) and start ────────────────────────────────────────────────
 echo ""
 cd "$PROJECT_DIR"
 if [[ "$COMPOSE_FILE" == *docker-compose.prod.yml ]]; then
-  info "Pulling pre-built images from ghcr.io (tag: ${DOABLE_IMAGE_TAG:-latest})..."
-  if ! docker compose -f "$COMPOSE_FILE" pull 2>&1 | tee /tmp/doable-pull.log; then
-    PULL_LOG=$(cat /tmp/doable-pull.log 2>/dev/null || true)
+  info "Pulling pre-built images from ghcr.io (tag: ${ORBIN_IMAGE_TAG:-latest})..."
+  if ! docker compose -f "$COMPOSE_FILE" pull 2>&1 | tee /tmp/orbin-pull.log; then
+    PULL_LOG=$(cat /tmp/orbin-pull.log 2>/dev/null || true)
     if echo "$PULL_LOG" | grep -qiE 'denied|unauthorized|not found|private'; then
       warn "ghcr.io images are not publicly accessible yet (registry denied)."
       warn "Falling back to source build (~5-10 minutes)..."
@@ -956,7 +956,7 @@ docker compose -f "$COMPOSE_FILE" up -d
 # pnpm migrate, then exits). If a prior install left a postgres_data volume with
 # a different password than the .env we just generated, postgres skips
 # initialization on its next boot (volume isn't empty), and migrate fails with
-# `password authentication failed for user "doable"`. `docker compose up -d`
+# `password authentication failed for user "orbin"`. `docker compose up -d`
 # exits 0 anyway because the one-shot completion is independent of the long-
 # running services. Without this guard the operator sees an apparently
 # successful install but every subsequent request to api/ws hangs forever
@@ -969,9 +969,9 @@ docker compose -f "$COMPOSE_FILE" up -d
 info "Waiting for migrate container to complete..."
 MIGRATE_EXIT="?"
 for i in $(seq 1 30); do
-  MSTATE=$(docker inspect doable-migrate --format '{{.State.Status}}' 2>/dev/null || echo "missing")
+  MSTATE=$(docker inspect orbin-migrate --format '{{.State.Status}}' 2>/dev/null || echo "missing")
   if [ "$MSTATE" = "exited" ]; then
-    MIGRATE_EXIT=$(docker inspect doable-migrate --format '{{.State.ExitCode}}' 2>/dev/null || echo "?")
+    MIGRATE_EXIT=$(docker inspect orbin-migrate --format '{{.State.ExitCode}}' 2>/dev/null || echo "?")
     break
   fi
   sleep 2
@@ -989,7 +989,7 @@ if [ "$MIGRATE_EXIT" != "0" ] && [ "$MIGRATE_EXIT" != "?" ]; then
   error "  docker compose -f $COMPOSE_FILE --env-file $ENV_FILE up -d"
   error ""
   error "Migrate logs (last 15 lines):"
-  docker logs doable-migrate 2>&1 | tail -15 | sed 's/^/  /'
+  docker logs orbin-migrate 2>&1 | tail -15 | sed 's/^/  /'
   exit 1
 fi
 ok "Migrations applied"
@@ -1000,7 +1000,7 @@ ACTIVE_BOOTSTRAP_TOKEN=$(grep -E '^INSTALL_BOOTSTRAP_TOKEN=' "$ENV_FILE" 2>/dev/
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo -e "${GREEN}Doable is running at ${APP_URL}${NC}"
+echo -e "${GREEN}Orbin is running at ${APP_URL}${NC}"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 echo "  What to do next:"

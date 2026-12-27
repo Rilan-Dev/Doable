@@ -64,7 +64,7 @@ if (!DB_URL) {
   );
 } else {
   // Only import the live function when a DB is available so the import chain
-  // (which pulls in @doable/db + sql tag) doesn't crash in unit-only CI.
+  // (which pulls in @orbin/db + sql tag) doesn't crash in unit-only CI.
   const { ensureDataConnectorForProject } = await import("../register.js");
 
   // We need a real project row for the FK. Generate stable UUIDs for the test
@@ -87,7 +87,7 @@ if (!DB_URL) {
       `;
       await sql`
         INSERT INTO users (id, email)
-        VALUES (${TEST_USER_ID}, 'register-test@doable.test')
+        VALUES (${TEST_USER_ID}, 'register-test@orbin.test')
         ON CONFLICT DO NOTHING
       `;
       await sql`

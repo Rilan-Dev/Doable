@@ -174,7 +174,7 @@ export function ImportGitHubProjectDialog({
     try {
       // Step 1: Create the project
       setImportingStatus("Creating project...");
-      const activeWsId = typeof window !== "undefined" ? localStorage.getItem("doable_active_workspace_id") ?? undefined : undefined;
+      const activeWsId = typeof window !== "undefined" ? localStorage.getItem("orbin_active_workspace_id") ?? undefined : undefined;
       const projectRes = await apiCreateProject({
         name: repo.name,
         description: repo.description ?? `Imported from GitHub: ${repo.fullName}`,
@@ -192,7 +192,7 @@ export function ImportGitHubProjectDialog({
       // dialog automatically — so the user is prompted instead of the app
       // silently showing "Supabase is not configured".
       if (importRes?.supabaseSetupRequired) {
-        sessionStorage.setItem(`doable_supabase_setup_required_${projectId}`, "1");
+        sessionStorage.setItem(`orbin_supabase_setup_required_${projectId}`, "1");
       }
 
       // Step 3: Store auto-setup prompt so the AI configures the project
@@ -207,7 +207,7 @@ export function ImportGitHubProjectDialog({
         `Keep all existing code and functionality intact — just make it runnable here.`,
       ].join("\n");
       sessionStorage.setItem(
-        `doable_initial_prompt_${projectId}`,
+        `orbin_initial_prompt_${projectId}`,
         JSON.stringify({ prompt: setupPrompt })
       );
 
@@ -240,7 +240,7 @@ export function ImportGitHubProjectDialog({
             Import from GitHub
           </DialogTitle>
           <DialogDescription>
-            Import an existing repository to continue working on it in Doable.
+            Import an existing repository to continue working on it in Orbin.
           </DialogDescription>
         </DialogHeader>
 
@@ -267,7 +267,7 @@ export function ImportGitHubProjectDialog({
                 Connect your GitHub account
               </h4>
               <p className="mt-1 text-xs text-muted-foreground">
-                Authorize Doable to access your repositories.
+                Authorize Orbin to access your repositories.
               </p>
               <Button
                 className="mt-4 bg-secondary text-secondary-foreground hover:bg-accent border border-border"

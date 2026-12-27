@@ -28,7 +28,7 @@ import {
   ChevronDown, ChevronRight, Zap, Settings, LogOut, CreditCard, Check,
   ChevronsUpDown, Plus, Loader2, Shield, Compass, LayoutTemplate, Store, BarChart3, Server, Package,
 } from "lucide-react";
-import type { Folder } from "@doable/shared";
+import type { Folder } from "@orbin/shared";
 
 // Re-export cross-component event system for backward compatibility
 export { DASHBOARD_EVENTS, PROJECT_DRAG_TYPE, emitDashboardEvent } from "./sidebar-events";
@@ -80,7 +80,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void } = {
     let cancelled = false;
     async function loadData() {
       try {
-        const persisted = localStorage.getItem("doable_active_workspace_id");
+        const persisted = localStorage.getItem("orbin_active_workspace_id");
         // Fetch workspaces first to validate the persisted ID belongs to this user
         const wsRes = await apiListWorkspaces();
         if (cancelled) return;
@@ -89,7 +89,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void } = {
         const validWsId = found ? found.id : wsRes.data[0]?.id ?? undefined;
         if (wsRes.data.length > 0) {
           setActiveWorkspaceId(validWsId!);
-          if (!found && validWsId) localStorage.setItem("doable_active_workspace_id", validWsId);
+          if (!found && validWsId) localStorage.setItem("orbin_active_workspace_id", validWsId);
         }
         const projRes = await apiListProjects({ pageSize: 50, workspaceId: validWsId });
         if (cancelled) return;
@@ -129,7 +129,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void } = {
 
   useEffect(() => {
     const handleProjectsChanged = () => {
-      const wsId = localStorage.getItem("doable_active_workspace_id") ?? undefined;
+      const wsId = localStorage.getItem("orbin_active_workspace_id") ?? undefined;
       apiListProjects({ pageSize: 50, workspaceId: wsId }).then((res) => {
         setRecentProjects([...res.data].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()).slice(0, 5));
         setTotalProjects(res.pagination.total);
@@ -197,7 +197,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void } = {
     finally { setFolderSubmitting(false); }
   };
 
-  const handleSwitchWorkspace = (id: string) => { setActiveWorkspaceId(id); localStorage.setItem("doable_active_workspace_id", id); emitDashboardEvent(DASHBOARD_EVENTS.WORKSPACE_CHANGED, id); };
+  const handleSwitchWorkspace = (id: string) => { setActiveWorkspaceId(id); localStorage.setItem("orbin_active_workspace_id", id); emitDashboardEvent(DASHBOARD_EVENTS.WORKSPACE_CHANGED, id); };
 
   const handleCreateWorkspace = async () => {
     if (!newWsName.trim() || wsSubmitting) return;
@@ -207,7 +207,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void } = {
       const res = await apiFetch<{ data: ApiWorkspace }>("/workspaces", { method: "POST", body: JSON.stringify({ name: newWsName.trim(), slug }) });
       setWorkspaces((prev) => [...prev, res.data]);
       setActiveWorkspaceId(res.data.id);
-      localStorage.setItem("doable_active_workspace_id", res.data.id);
+      localStorage.setItem("orbin_active_workspace_id", res.data.id);
       setNewWsName(""); setCreateWsOpen(false);
     } catch (err) { setWsError(err instanceof Error ? err.message : "Failed to create workspace"); }
     finally { setWsSubmitting(false); }
@@ -242,8 +242,8 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void } = {
       <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-border bg-background">
         {/* Logo */}
         <a href="/dashboard" className="flex items-center gap-2.5 px-5 pt-5 pb-4 hover:opacity-80 transition-opacity cursor-pointer">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 border border-brand-600 dark:bg-gradient-to-br dark:from-brand-600 dark:to-brand-700 dark:border-transparent shadow-sm shadow-brand-700/20 dark:shadow-brand-900/30"><span className="text-sm font-bold text-brand-700 dark:text-white self-end mb-1">D</span><span className="h-2 w-2 rounded-full bg-violet-700 dark:bg-violet-400 self-end mb-2 ml-0.5 shrink-0" /></div>
-          <span className="text-lg font-semibold tracking-tight text-foreground">Doable</span>
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 border border-brand-600 dark:bg-gradient-to-br dark:from-brand-600 dark:to-brand-700 dark:border-transparent shadow-sm shadow-brand-700/20 dark:shadow-brand-900/30"><span className="text-sm font-bold text-brand-700 dark:text-white self-end mb-1">O</span><span className="h-2 w-2 rounded-full bg-brand-700 dark:bg-brand-400 self-end mb-2 ml-0.5 shrink-0" /></div>
+          <span className="text-lg font-semibold tracking-tight text-foreground">Orbin</span>
         </a>
 
         {/* Workspace Selector */}
@@ -382,7 +382,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void } = {
           <DropdownMenu>
             <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent transition-colors outline-none">
               <Avatar className="h-8 w-8 ring-2 ring-brand-400 dark:ring-transparent"><AvatarFallback className="bg-brand-100 dark:bg-gradient-to-br dark:from-brand-500 dark:to-brand-600 text-xs font-bold text-brand-700 dark:text-white">{initials}</AvatarFallback></Avatar>
-              <div className="flex-1 text-left min-w-0"><p className="text-sm font-medium text-foreground truncate">{displayName}</p><p className="text-[11px] text-muted-foreground truncate">{user?.email ?? "user@doable.dev"}</p></div>
+              <div className="flex-1 text-left min-w-0"><p className="text-sm font-medium text-foreground truncate">{displayName}</p><p className="text-[11px] text-muted-foreground truncate">{user?.email ?? "user@orbin.dev"}</p></div>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
               <DropdownMenuItem className="focus:bg-accent focus:text-accent-foreground" onClick={() => router.push("/settings")}><Settings className="mr-2 h-4 w-4" />Settings</DropdownMenuItem>

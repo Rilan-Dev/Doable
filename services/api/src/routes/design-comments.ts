@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { AuthEnv } from "../middleware/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { sql } from "../db/index.js";
-import { designCommentQueries } from "@doable/db/queries/design-comments";
-import { projectQueries } from "@doable/db/queries/projects";
+import { designCommentQueries } from "@orbin/db/queries/design-comments";
+import { projectQueries } from "@orbin/db/queries/projects";
 import { INTERNAL_SECRET } from "../lib/secrets.js";
 import { isProjectIdValid } from "./projects/helpers.js";
 

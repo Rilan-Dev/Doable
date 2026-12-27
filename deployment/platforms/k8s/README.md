@@ -1,4 +1,4 @@
-# Doable — Kubernetes (Kustomize) Quickstart
+# Orbin — Kubernetes (Kustomize) Quickstart
 
 
 ## Prerequisites
@@ -11,15 +11,15 @@
 
 ```bash
 # 1. Create namespace
-kubectl create namespace doable
+kubectl create namespace orbin
 
 # 2. Fill in secrets
 cp deployment/platforms/k8s/base/secret.example.yaml deployment/platforms/k8s/base/secret.yaml
 # Edit secret.yaml — replace every CHANGEME with real values:
 #   JWT_SECRET / ENCRYPTION_KEY / INTERNAL_SECRET:  openssl rand -hex 32
-#   DOABLE_KEK:                                      openssl rand -base64 32
+#   ORBIN_KEK:                                      openssl rand -base64 32
 #   POSTGRES_PASSWORD:                               openssl rand -hex 16
-#   DATABASE_URL: postgres://doable:<POSTGRES_PASSWORD>@postgres:5432/doable
+#   DATABASE_URL: postgres://orbin:<POSTGRES_PASSWORD>@postgres:5432/orbin
 #   INSTALL_BOOTSTRAP_TOKEN:                         openssl rand -hex 32
 #   INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT:              e.g. 2099-01-01T00:00:00Z
 #   Set at least one AI provider key (ANTHROPIC_API_KEY, OPENAI_API_KEY, etc.)
@@ -35,12 +35,12 @@ kubectl apply -k deployment/platforms/k8s/base/
 kubectl apply -k deployment/platforms/k8s/overlays/prod/
 
 # 6. Wait for rollout
-kubectl wait --for=condition=available --timeout=300s deployment/api -n doable
-kubectl wait --for=condition=available --timeout=300s deployment/ws -n doable
-kubectl wait --for=condition=available --timeout=300s deployment/web -n doable
+kubectl wait --for=condition=available --timeout=300s deployment/api -n orbin
+kubectl wait --for=condition=available --timeout=300s deployment/ws -n orbin
+kubectl wait --for=condition=available --timeout=300s deployment/web -n orbin
 
 # 7. Get ingress IP / hostname
-kubectl get ingress -n doable
+kubectl get ingress -n orbin
 ```
 
 ## Overlays
@@ -70,7 +70,7 @@ explicit migration step (e.g. with ArgoCD sync waves).
 
 ## Scaling
 
-- **web**: stateless — scale freely: `kubectl scale deployment/web --replicas=3 -n doable`
+- **web**: stateless — scale freely: `kubectl scale deployment/web --replicas=3 -n orbin`
 - **api**: stateful (local filesystem PVCs). Scale > 1 requires switching
   `api-projects` and `api-thumbnails` PVCs to `ReadWriteMany` (NFS/EFS/CephFS).
 - **ws**: requires sticky sessions for Yjs state. See comment in `ws-deployment.yaml`.

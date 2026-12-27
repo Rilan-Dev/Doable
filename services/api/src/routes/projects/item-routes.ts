@@ -3,10 +3,10 @@ import { z } from "zod";
 import { rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { sql } from "../../db/index.js";
-import { starQueries } from "@doable/db";
-import { shareTrackingQueries } from "@doable/db";
-import { projectViewQueries } from "@doable/db";
-import { userQueries } from "@doable/db";
+import { starQueries } from "@orbin/db";
+import { shareTrackingQueries } from "@orbin/db";
+import { projectViewQueries } from "@orbin/db";
+import { userQueries } from "@orbin/db";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { getProjectPath } from "../../ai/project-files.js";
 import { getThumbnailPath } from "../../thumbnails/capture.js";
@@ -54,7 +54,7 @@ projectItemRoutes.post("/:id/view", async (c) => {
 // ─── Connector-Proxy Token (PRD 10) ─────────────────────────
 // Issues a short-lived (15 min) JWT the editor can postMessage to a
 // scaffolded SPA running inside the preview iframe. The SPA uses it
-// as Authorization: Bearer when calling /__doable/connector-proxy/...
+// as Authorization: Bearer when calling /__orbin/connector-proxy/...
 // Auth via the standard user-session middleware on this routes group.
 projectItemRoutes.post("/:id/connector-proxy-token", async (c) => {
   const id = c.req.param("id");
@@ -437,7 +437,7 @@ projectItemRoutes.get("/:id/collaborators", async (c) => {
 
   // Resolve collaborator display info via the SECURITY DEFINER helper
   // (migration 100) rather than a raw `JOIN users`. Under the users FORCE-RLS
-  // policy `users_workspace_visible` (migration 076) the app role `doable_app`
+  // policy `users_workspace_visible` (migration 076) the app role `orbin_app`
   // only sees users who share a workspace with the caller, so a link-join
   // collaborator (project_collaborators-only, not a workspace member) would be
   // dropped from a plain JOIN — the Share dialog then shows "No collaborators
@@ -455,7 +455,7 @@ projectItemRoutes.get("/:id/collaborators", async (c) => {
     SELECT pc.user_id, pc.role, pc.added_at,
            lu.email, lu.display_name, lu.avatar_url
     FROM project_collaborators pc
-    JOIN doable_lookup_users_by_ids(
+    JOIN orbin_lookup_users_by_ids(
            ARRAY(SELECT user_id FROM project_collaborators WHERE project_id = ${id})
          ) lu ON lu.id = pc.user_id
     WHERE pc.project_id = ${id}

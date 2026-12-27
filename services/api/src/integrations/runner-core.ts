@@ -17,7 +17,7 @@ import {
 // ─── actionName resolution (normalize model-written names) ────────────
 //
 // The generating AI sometimes calls `useIntegration(integrationId, actionName)`
-// / `doable.integrations.run(...)` with a name derived from the chat-tool name
+// / `orbin.integrations.run(...)` with a name derived from the chat-tool name
 // (underscored, integration-prefix stripped) rather than the exact registry
 // action id — e.g. it writes `text_to_speech` when the real action is
 // `elevenlabs-text-to-speech`. Rejecting that at runtime forces a redeploy or a
@@ -141,8 +141,8 @@ export async function runAction(params: RunActionParams): Promise<RunActionResul
 
     if (!action) {
       xr.end("error", `Action '${params.actionName}' not found`);
-      // Include custom (Doable-owned) actions in the "Available" list too —
-      // otherwise the error message hides Doable-custom actions like
+      // Include custom (Orbin-owned) actions in the "Available" list too —
+      // otherwise the error message hides Orbin-custom actions like
       // `elevenlabs-speech-to-text` that are ONLY in customActions.
       const pieceNames = Array.isArray(resolvedActions)
         ? resolvedActions.map((a: any) => a.name)

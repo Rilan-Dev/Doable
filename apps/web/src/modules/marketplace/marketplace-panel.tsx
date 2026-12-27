@@ -118,7 +118,7 @@ function ListingCard({
       <div className="flex items-center gap-3 text-xs text-muted-foreground mb-4">
         {listing.skill_count > 0 && (
           <span className="flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-violet-400" />
+            <Sparkles className="w-3 h-3 text-brand-400" />
             {listing.skill_count} skill{listing.skill_count !== 1 ? "s" : ""}
           </span>
         )}
@@ -339,7 +339,7 @@ export function MarketplacePanel({ workspaceId }: { workspaceId: string }) {
             const { environmentId } = await install(pendingListing.id);
             // Give the install a visible destination: send the user to the
             // workspace environments view where the installed environment
-            // lives. See doableinfo/marketplace_bug.md.
+            // lives. See orbininfo/marketplace_bug.md.
             const query = environmentId
               ? `?tab=environments&highlight=${environmentId}`
               : "?tab=environments";

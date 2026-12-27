@@ -1,8 +1,8 @@
-app = "doable-api"
+app = "orbin-api"
 primary_region = "iad"
 
 [build]
-  image = "ghcr.io/doable-me/doable-api:latest"
+  image = "ghcr.io/orbin-me/orbin-api:latest"
 
 [experimental]
   auto_rollback = true
@@ -20,13 +20,13 @@ primary_region = "iad"
   API_HOST = "0.0.0.0"
   WS_PORT = "4001"
   WS_HOST = "0.0.0.0"
-  WS_INTERNAL_URL = "http://doable-ws.flycast:4001"
-  API_URL = "http://doable-api.flycast:4000"
+  WS_INTERNAL_URL = "http://orbin-ws.flycast:4001"
+  API_URL = "http://orbin-api.flycast:4000"
   NODE_ENV = "production"
   PROJECTS_ROOT = "/data/projects"
 
-# Internal-only service (no public IP) — only doable-web reaches this via
-# flycast. The browser hits api via doable-web's /api proxy path.
+# Internal-only service (no public IP) — only orbin-web reaches this via
+# flycast. The browser hits api via orbin-web's /api proxy path.
 [[services]]
   internal_port = 4000
   protocol = "tcp"
@@ -48,5 +48,5 @@ primary_region = "iad"
     path = "/health"
 
 [mounts]
-  source = "doable_api_data"
+  source = "orbin_api_data"
   destination = "/data"

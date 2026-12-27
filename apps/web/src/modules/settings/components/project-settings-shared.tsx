@@ -36,7 +36,7 @@ export type Tab =
   | "skills"
   | "context"
   | "security"
-  | "doable-ai"
+  | "orbin-ai"
   | "seo"
   | "domain"
   | "environments"
@@ -65,7 +65,7 @@ export const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "mcp", label: "MCP Servers", icon: Terminal },
   { id: "skills", label: "Skills & Rules", icon: Brain },
   { id: "context", label: "Knowledge", icon: Brain },
-  { id: "doable-ai", label: "Doable AI", icon: Sparkles },
+  { id: "orbin-ai", label: "Orbin AI", icon: Sparkles },
   { id: "security", label: "Security", icon: Shield },
   { id: "seo", label: "SEO", icon: Search },
   { id: "domain", label: "Custom Domain", icon: Globe },

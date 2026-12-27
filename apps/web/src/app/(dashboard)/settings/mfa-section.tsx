@@ -204,7 +204,7 @@ function EnrollDialog({
   function handleDownload() {
     if (!recoveryCodes) return;
     const text = [
-      "Doable recovery codes",
+      "Orbin recovery codes",
       "",
       "Keep these somewhere safe. Each code can be used once if you lose access to your authenticator app.",
       "",
@@ -216,7 +216,7 @@ function EnrollDialog({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "doable-recovery-codes.txt";
+    a.download = "orbin-recovery-codes.txt";
     a.click();
     URL.revokeObjectURL(url);
   }

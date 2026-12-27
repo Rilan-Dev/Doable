@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../db/index.js";
-import { workspaceQueries } from "@doable/db";
+import { workspaceQueries } from "@orbin/db";
 import { type AuthEnv } from "../middleware/auth.js";
 import { authMiddlewareWithRls as authMiddleware } from "../middleware/rls.js";
 import { credentialVault } from "../integrations/credential-vault.js";

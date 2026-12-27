@@ -27,7 +27,7 @@ export async function tracedQuery<T>(
   sqlText: string,
   run: () => Promise<T>,
 ): Promise<T> {
-  const tracer = getTracer("doable-api/db");
+  const tracer = getTracer("orbin-api/db");
   return tracer.startActiveSpan(`db ${name}`, async (span) => {
     span.setAttribute("db.system", "postgresql");
     span.setAttribute("db.statement", sqlText.slice(0, 500));

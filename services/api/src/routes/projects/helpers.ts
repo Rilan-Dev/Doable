@@ -1,7 +1,7 @@
 import { sql } from "../../db/index.js";
-import { projectQueries } from "@doable/db";
-import { workspaceQueries } from "@doable/db";
-import { WORKSPACE_ROLES, type WorkspaceRole } from "@doable/shared";
+import { projectQueries } from "@orbin/db";
+import { workspaceQueries } from "@orbin/db";
+import { WORKSPACE_ROLES, type WorkspaceRole } from "@orbin/shared";
 import { createMiddleware } from "hono/factory";
 import type { AuthEnv } from "../../middleware/auth.js";
 

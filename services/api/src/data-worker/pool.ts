@@ -29,23 +29,23 @@ import { FrameDecoder, encodeFrame } from "./ipc.js";
 import { composeSandboxPlan } from "./sandbox-args.js";
 import { recordWorkerSpawned, recordWorkerExited, recordQuery } from "./telemetry.js";
 import {
-  DOABLE_APP_DB_READY_MS,
-  DOABLE_APP_DB_IDLE_MS,
-  DOABLE_APP_DB_SWEEP_MS,
-  DOABLE_APP_DB_MAX_WORKERS,
-  DOABLE_APP_DB_MEMORY_MB,
-  DOABLE_APP_DB_ROW_CAP,
-  DOABLE_APP_DB_QUERY_TIMEOUT_MS,
-  DOABLE_APP_DB_EXEC_TIMEOUT_MS,
-  DOABLE_APP_DB_SHUTDOWN_GRACE_MS,
-  DOABLE_APP_DB_QUEUE_DEPTH,
+  ORBIN_APP_DB_READY_MS,
+  ORBIN_APP_DB_IDLE_MS,
+  ORBIN_APP_DB_SWEEP_MS,
+  ORBIN_APP_DB_MAX_WORKERS,
+  ORBIN_APP_DB_MEMORY_MB,
+  ORBIN_APP_DB_ROW_CAP,
+  ORBIN_APP_DB_QUERY_TIMEOUT_MS,
+  ORBIN_APP_DB_EXEC_TIMEOUT_MS,
+  ORBIN_APP_DB_SHUTDOWN_GRACE_MS,
+  ORBIN_APP_DB_QUEUE_DEPTH,
 } from "./config.js";
 import type { WorkerRequest, WorkerResponse } from "./types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** Sudo wrapper that validates args + execs setpriv (installed by setup-v3). */
-const SANDBOX_SPAWN_PATH = "/opt/doable/bin/sandbox-spawn";
+const SANDBOX_SPAWN_PATH = "/opt/orbin/bin/sandbox-spawn";
 
 /**
  * Apply the per-project UID drop to the worker spawn — the SAME mechanism
@@ -107,7 +107,7 @@ export interface WorkerHandle {
 }
 
 export interface AcquireOpts {
-  /** Override the PGlite data dir (tests). Default: <projectPath>/.doable/app.db */
+  /** Override the PGlite data dir (tests). Default: <projectPath>/.orbin/app.db */
   dataDir?: string;
   /** Override the IPC endpoint (tests). Default: pipe (win) / db.sock (unix). */
   endpoint?: string;
@@ -127,14 +127,14 @@ const startingWorkers = new Map<string, Promise<WorkerHandle>>();
 // Lazy import to avoid a hard module cycle with file-manager at load time.
 async function defaultProjectDataDir(projectId: string): Promise<string> {
   const { getProjectPath } = await import("../projects/file-manager.js");
-  return path.join(getProjectPath(projectId), ".doable", "app.db");
+  return path.join(getProjectPath(projectId), ".orbin", "app.db");
 }
 
 function defaultEndpoint(projectId: string, dataDir: string): string {
   if (process.platform === "win32") {
-    return `\\\\.\\pipe\\doable-db-${projectId}`;
+    return `\\\\.\\pipe\\orbin-db-${projectId}`;
   }
-  // unix domain socket alongside the data dir's parent (.doable/db.sock)
+  // unix domain socket alongside the data dir's parent (.orbin/db.sock)
   return path.join(path.dirname(dataDir), "db.sock");
 }
 
@@ -154,10 +154,10 @@ function workerInvocation(workerArgs: string[], opts: { projectId: string; dataD
       dataDir: opts.dataDir,
       socketPath: opts.endpoint,
       workerEntry: entry,
-      memoryMb: DOABLE_APP_DB_MEMORY_MB,
-      idleShutdownMs: DOABLE_APP_DB_IDLE_MS + 60_000,
-      rowCap: DOABLE_APP_DB_ROW_CAP,
-      queryTimeoutMs: DOABLE_APP_DB_QUERY_TIMEOUT_MS,
+      memoryMb: ORBIN_APP_DB_MEMORY_MB,
+      idleShutdownMs: ORBIN_APP_DB_IDLE_MS + 60_000,
+      rowCap: ORBIN_APP_DB_ROW_CAP,
+      queryTimeoutMs: ORBIN_APP_DB_QUERY_TIMEOUT_MS,
       uid: opts.uid,
     });
     // plan.uid is applied by applyUidDrop() in spawnWorker (setpriv / sudo+
@@ -173,7 +173,7 @@ function workerInvocation(workerArgs: string[], opts: { projectId: string; dataD
 }
 
 function evictIfAtCap(): void {
-  if (workers.size < DOABLE_APP_DB_MAX_WORKERS) return;
+  if (workers.size < ORBIN_APP_DB_MAX_WORKERS) return;
   // Prefer evicting an idle worker with zero inflight; pick the LRU.
   let victim: WorkerHandle | null = null;
   for (const h of workers.values()) {
@@ -247,7 +247,7 @@ async function spawnWorker(projectId: string, opts: AcquireOpts): Promise<Worker
 
   // Data-dir ownership / permissions (POSIX; no-op on Windows — NTFS ACLs).
   // The worker process opens PGlite *as the dropped uid*, so when a uid drop is
-  // in effect the data dir (and its .doable parent) must be owned by that uid —
+  // in effect the data dir (and its .orbin parent) must be owned by that uid —
   // otherwise PGlite.create() gets EACCES and the worker dies before "ready"
   // (surfaced upstream as WORKER_UNAVAILABLE). Group stays the API gid so the
   // API keeps group access. When uid is null (off-Linux / dev / no wrapper) the
@@ -260,7 +260,7 @@ async function spawnWorker(projectId: string, opts: AcquireOpts): Promise<Worker
       // API-gid access; the worker (owner) gets full access. Then chown
       // recursively to the worker uid (group = API gid) so PGlite, running as the
       // dropped uid, can open the store. `chown -R` on the data dir also covers
-      // anything beneath it; the .doable parent is chowned too so the dropped uid
+      // anything beneath it; the .orbin parent is chowned too so the dropped uid
       // can traverse into app.db. Both go through the same sudo path.
       await chmod(dataDir, 0o770).catch(() => {});
       await chmod(path.dirname(dataDir), 0o770).catch(() => {});
@@ -309,11 +309,11 @@ async function spawnWorker(projectId: string, opts: AcquireOpts): Promise<Worker
     "--project-id", projectId,
     process.platform === "win32" ? "--pipe-name" : "--socket-path", endpoint,
     "--data-dir", dataDir,
-    "--memory-mb", String(DOABLE_APP_DB_MEMORY_MB),
-    "--row-cap", String(DOABLE_APP_DB_ROW_CAP),
-    "--query-timeout-ms", String(DOABLE_APP_DB_QUERY_TIMEOUT_MS),
-    "--exec-timeout-ms", String(DOABLE_APP_DB_EXEC_TIMEOUT_MS),
-    "--idle-shutdown-ms", String(DOABLE_APP_DB_IDLE_MS + 60_000),
+    "--memory-mb", String(ORBIN_APP_DB_MEMORY_MB),
+    "--row-cap", String(ORBIN_APP_DB_ROW_CAP),
+    "--query-timeout-ms", String(ORBIN_APP_DB_QUERY_TIMEOUT_MS),
+    "--exec-timeout-ms", String(ORBIN_APP_DB_EXEC_TIMEOUT_MS),
+    "--idle-shutdown-ms", String(ORBIN_APP_DB_IDLE_MS + 60_000),
   ];
   const invocation = workerInvocation(workerArgs, { projectId, dataDir, endpoint, uid });
   // Drop to the per-project sandbox uid (no-op when uid is null — see applyUidDrop).
@@ -336,10 +336,10 @@ async function spawnWorker(projectId: string, opts: AcquireOpts): Promise<Worker
 
   const readyTimer = setTimeout(() => {
     if (!handle.ready) {
-      rejectReady(new DataPoolError("WORKER_READY_TIMEOUT", `worker for ${projectId} did not signal ready in ${DOABLE_APP_DB_READY_MS}ms`));
+      rejectReady(new DataPoolError("WORKER_READY_TIMEOUT", `worker for ${projectId} did not signal ready in ${ORBIN_APP_DB_READY_MS}ms`));
       killWorker(handle, "ready_timeout");
     }
-  }, DOABLE_APP_DB_READY_MS);
+  }, ORBIN_APP_DB_READY_MS);
   readyTimer.unref();
 
   server.on("connection", (sock) => {
@@ -409,11 +409,11 @@ export function sendToWorker(handle: WorkerHandle, req: Omit<WorkerRequest, "id"
   // Per-project pending-queue cap (PRD 07): a worker is single-conn and serial,
   // so unbounded inflight just grows memory behind a slow query. Reject past the
   // configured depth so the caller surfaces 503/backpressure instead.
-  if (handle.inflight.size >= DOABLE_APP_DB_QUEUE_DEPTH) {
-    return Promise.reject(new DataPoolError("DATA_POOL_EXHAUSTED", `worker for ${handle.projectId} queue depth ${DOABLE_APP_DB_QUEUE_DEPTH} exceeded`));
+  if (handle.inflight.size >= ORBIN_APP_DB_QUEUE_DEPTH) {
+    return Promise.reject(new DataPoolError("DATA_POOL_EXHAUSTED", `worker for ${handle.projectId} queue depth ${ORBIN_APP_DB_QUEUE_DEPTH} exceeded`));
   }
   const id = req.id ?? randomUUID();
-  const timeoutMs = (req.timeout_ms ?? DOABLE_APP_DB_QUERY_TIMEOUT_MS) + DOABLE_APP_DB_SHUTDOWN_GRACE_MS;
+  const timeoutMs = (req.timeout_ms ?? ORBIN_APP_DB_QUERY_TIMEOUT_MS) + ORBIN_APP_DB_SHUTDOWN_GRACE_MS;
   handle.lastActivityAt = new Date();
   const t0 = Date.now();
   const promise = new Promise<WorkerResponse>((resolve, reject) => {
@@ -466,11 +466,11 @@ function killWorker(handle: WorkerHandle, reason: string): void {
 }
 
 export function sweepIdleWorkers(now: number = Date.now()): string[] {
-  if (DOABLE_APP_DB_IDLE_MS <= 0) return [];
+  if (ORBIN_APP_DB_IDLE_MS <= 0) return [];
   const swept: string[] = [];
   for (const [projectId, handle] of workers) {
     if (handle.inflight.size > 0) continue;
-    if (now - handle.lastActivityAt.getTime() < DOABLE_APP_DB_IDLE_MS) continue;
+    if (now - handle.lastActivityAt.getTime() < ORBIN_APP_DB_IDLE_MS) continue;
     if (handle.process.exitCode !== null) continue;
     killWorker(handle, "idle");
     swept.push(projectId);
@@ -481,10 +481,10 @@ export function sweepIdleWorkers(now: number = Date.now()): string[] {
 let sweeperTimer: NodeJS.Timeout | null = null;
 export function startDataPoolSweeper(): void {
   if (sweeperTimer) return;
-  if (DOABLE_APP_DB_IDLE_MS <= 0) return;
+  if (ORBIN_APP_DB_IDLE_MS <= 0) return;
   sweeperTimer = setInterval(() => {
     try { sweepIdleWorkers(); } catch { /* noop */ }
-  }, DOABLE_APP_DB_SWEEP_MS);
+  }, ORBIN_APP_DB_SWEEP_MS);
   sweeperTimer.unref();
 }
 

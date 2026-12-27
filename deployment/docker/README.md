@@ -1,6 +1,6 @@
 # Docker Deployment
 
-Self-host Doable with a single command — **two installers, same Caddy-in-docker
+Self-host Orbin with a single command — **two installers, same Caddy-in-docker
 stack on every OS**:
 
 - `deployment/docker/setup.sh` — Linux, macOS, Windows via WSL2 / Git Bash
@@ -18,23 +18,23 @@ nothing host-side except docker itself.
 | **Local self-host** | `./deployment/docker/setup.sh` (press Enter at prompt) | `.\deployment\docker\setup.ps1` | mkcert issues a trusted cert and installs the local CA into your OS+browser trust stores. Browser opens `https://localhost` with no warning. |
 | **Public VPS, direct ingress** | `DOMAIN=app.example.com EMAIL=you@example.com ./deployment/docker/setup.sh` | `.\deployment\docker\setup.ps1 -Domain app.example.com -Email you@example.com` | Caddy auto-fetches a Let's Encrypt cert. Public 0.0.0.0 bind on :80/:443. |
 | **Behind Cloudflare Tunnel / ngrok / reverse proxy** | `DOMAIN=app.example.com ./deployment/docker/setup.sh --skip-ssl` | `.\deployment\docker\setup.ps1 -Domain app.example.com -SkipSsl` | Caddy binds **127.0.0.1 only** (tunnel is the sole ingress) and uses internal self-signed for the origin↔tunnel hop. |
-| **Private LAN / IP-only install** | `HOST=192.168.1.50 ./deployment/docker/setup.sh` | `.\deployment\docker\setup.ps1 -DoableHost 192.168.1.50 -InstallTrust` | Self-signed cert for the LAN IP. Add `--install-trust` / `-InstallTrust` only when the server is also the browser machine. (`-DoableHost` instead of `-Host` because `$Host` is a reserved PowerShell variable.) |
-| **Pre-built ghcr.io images** (≈30s install) | Add `--prebuilt` to any of the above | Add `-Prebuilt` to any of the above | Pulls `ghcr.io/doable-me/doable-{api,ws,web,migrate}:latest`. Falls back to source build if the pull is denied. |
+| **Private LAN / IP-only install** | `HOST=192.168.1.50 ./deployment/docker/setup.sh` | `.\deployment\docker\setup.ps1 -OrbinHost 192.168.1.50 -InstallTrust` | Self-signed cert for the LAN IP. Add `--install-trust` / `-InstallTrust` only when the server is also the browser machine. (`-OrbinHost` instead of `-Host` because `$Host` is a reserved PowerShell variable.) |
+| **Pre-built ghcr.io images** (≈30s install) | Add `--prebuilt` to any of the above | Add `-Prebuilt` to any of the above | Pulls `ghcr.io/orbin-me/orbin-{api,ws,web,migrate}:latest`. Falls back to source build if the pull is denied. |
 
 ### Flag / env-var translation
 
 | bash | PowerShell | Behaviour |
 |---|---|---|
 | `DOMAIN=foo` | `-Domain foo` or `$env:DOMAIN='foo'` | Public-domain mode, Let's Encrypt via Caddy ACME |
-| `HOST=192.168.1.50` | `-DoableHost 192.168.1.50` or `$env:HOST='192.168.1.50'` | Private-network / LAN-IP mode |
+| `HOST=192.168.1.50` | `-OrbinHost 192.168.1.50` or `$env:HOST='192.168.1.50'` | Private-network / LAN-IP mode |
 | `EMAIL=you@example.com` | `-Email you@example.com` | LE ACME registration address |
 | `--skip-ssl` | `-SkipSsl` | Bind 127.0.0.1 only + internal self-signed (behind tunnel/proxy) |
 | `--prebuilt` | `-Prebuilt` | Pull from ghcr.io instead of building from source |
 | `--install-trust` | `-InstallTrust` | HOST mode only — force-install mkcert CA into the host trust store |
-| `DOABLE_PREBUILT=true` | `$env:DOABLE_PREBUILT='true'` | Same as `--prebuilt` / `-Prebuilt` |
-| `DOABLE_BEHIND_PROXY=1` | `$env:DOABLE_BEHIND_PROXY='1'` | Same as `--skip-ssl` / `-SkipSsl` |
-| `DOABLE_IMAGE_TAG=v1.2.3` | `$env:DOABLE_IMAGE_TAG='v1.2.3'` | Pin a specific ghcr.io image tag |
-| `DOABLE_SKIP_DISK_CHECK=1` | `$env:DOABLE_SKIP_DISK_CHECK='1'` | Skip the pre-build disk-space check |
+| `ORBIN_PREBUILT=true` | `$env:ORBIN_PREBUILT='true'` | Same as `--prebuilt` / `-Prebuilt` |
+| `ORBIN_BEHIND_PROXY=1` | `$env:ORBIN_BEHIND_PROXY='1'` | Same as `--skip-ssl` / `-SkipSsl` |
+| `ORBIN_IMAGE_TAG=v1.2.3` | `$env:ORBIN_IMAGE_TAG='v1.2.3'` | Pin a specific ghcr.io image tag |
+| `ORBIN_SKIP_DISK_CHECK=1` | `$env:ORBIN_SKIP_DISK_CHECK='1'` | Skip the pre-build disk-space check |
 
 ## Architecture — in-stack TLS via Caddy
 
@@ -66,9 +66,9 @@ writes into `deployment/docker/.env`:
 
 | Env var | Set by setup.sh to | Meaning |
 |---|---|---|
-| `DOABLE_SITE` | The host the browser will hit (e.g. `localhost`, `192.168.1.50`, `app.example.com`) | Caddy's site address |
-| `DOABLE_TLS` | `/certs/cert.pem /certs/key.pem` (local), `you@example.com` (LE), or `internal` (self-signed) | Caddy's `tls` directive |
-| `DOABLE_BIND_ADDR` | `127.0.0.1` (local + behind-proxy) or `0.0.0.0` (direct public) | Which host interface Caddy's ports bind to |
+| `ORBIN_SITE` | The host the browser will hit (e.g. `localhost`, `192.168.1.50`, `app.example.com`) | Caddy's site address |
+| `ORBIN_TLS` | `/certs/cert.pem /certs/key.pem` (local), `you@example.com` (LE), or `internal` (self-signed) | Caddy's `tls` directive |
+| `ORBIN_BIND_ADDR` | `127.0.0.1` (local + behind-proxy) or `0.0.0.0` (direct public) | Which host interface Caddy's ports bind to |
 
 The committed `Caddyfile` reads these via env-var substitution, so a
 single static config covers every install scenario.
@@ -78,7 +78,7 @@ single static config covers every install scenario.
 For `localhost` / `HOST=` modes, `setup.sh` uses
 [**mkcert**](https://github.com/FiloSottile/mkcert) to issue a cert
 signed by a local CA, then installs that CA into the host's trust
-stores. **One-time per machine** — every future Doable install on
+stores. **One-time per machine** — every future Orbin install on
 the same box reuses the same trusted CA.
 
 | Platform | What mkcert installs into | Result |
@@ -104,7 +104,7 @@ Two options:
 1. **Copy + install on the browser laptop manually.** `setup.sh`
    writes `cert-install-instructions.md` next to the cert with
    per-OS copy-paste commands.
-2. **Re-run with `--install-trust`** (or `DOABLE_INSTALL_TRUST=1`)
+2. **Re-run with `--install-trust`** (or `ORBIN_INSTALL_TRUST=1`)
    for the rare case where the server IS the browser machine.
 
 ## One-liner installs
@@ -114,8 +114,8 @@ Two options:
 **Linux / macOS / WSL2 / Git Bash:**
 
 ```bash
-git clone https://github.com/doable-me/doable.git
-cd doable
+git clone https://github.com/Rilan-Dev/Doable.git orbin
+cd orbin
 
 # Local desktop self-host
 ./deployment/docker/setup.sh   # press Enter at prompt
@@ -133,8 +133,8 @@ HOST=192.168.1.50 ./deployment/docker/setup.sh
 **Native Windows (PowerShell):**
 
 ```powershell
-git clone https://github.com/doable-me/doable.git
-cd doable
+git clone https://github.com/Rilan-Dev/Doable.git orbin
+cd orbin
 
 # Local desktop self-host
 .\deployment\docker\setup.ps1            # press Enter at prompt
@@ -146,7 +146,7 @@ cd doable
 .\deployment\docker\setup.ps1 -Domain app.example.com -SkipSsl
 
 # Private LAN with self-signed (browser warning unless -InstallTrust)
-.\deployment\docker\setup.ps1 -DoableHost 192.168.1.50 -InstallTrust
+.\deployment\docker\setup.ps1 -OrbinHost 192.168.1.50 -InstallTrust
 ```
 
 ### Pre-built path (≈30s pull instead of 5–10min build)
@@ -154,12 +154,12 @@ cd doable
 **Linux / macOS:**
 
 ```bash
-mkdir doable && cd doable
-curl -O https://raw.githubusercontent.com/doable-me/doable/main/deployment/docker/docker-compose.prod.yml
-curl -O https://raw.githubusercontent.com/doable-me/doable/main/deployment/docker/setup.sh
-curl -O https://raw.githubusercontent.com/doable-me/doable/main/deployment/docker/init.sql
-curl -O https://raw.githubusercontent.com/doable-me/doable/main/deployment/docker/02-roles.sh
-curl -O https://raw.githubusercontent.com/doable-me/doable/main/deployment/docker/Caddyfile
+mkdir orbin && cd orbin
+curl -O https://raw.githubusercontent.com/orbin-me/orbin/main/deployment/docker/docker-compose.prod.yml
+curl -O https://raw.githubusercontent.com/orbin-me/orbin/main/deployment/docker/setup.sh
+curl -O https://raw.githubusercontent.com/orbin-me/orbin/main/deployment/docker/init.sql
+curl -O https://raw.githubusercontent.com/orbin-me/orbin/main/deployment/docker/02-roles.sh
+curl -O https://raw.githubusercontent.com/orbin-me/orbin/main/deployment/docker/Caddyfile
 chmod +x setup.sh
 
 DOMAIN=app.example.com EMAIL=you@example.com ./setup.sh --prebuilt
@@ -168,8 +168,8 @@ DOMAIN=app.example.com EMAIL=you@example.com ./setup.sh --prebuilt
 **Native Windows (PowerShell):**
 
 ```powershell
-mkdir doable ; cd doable
-$base = 'https://raw.githubusercontent.com/doable-me/doable/main/deployment/docker'
+mkdir orbin ; cd orbin
+$base = 'https://raw.githubusercontent.com/orbin-me/orbin/main/deployment/docker'
 foreach ($f in 'docker-compose.prod.yml','setup.ps1','init.sql','02-roles.sh','Caddyfile') {
     Invoke-WebRequest -Uri "$base/$f" -OutFile $f -UseBasicParsing
 }
@@ -177,9 +177,9 @@ foreach ($f in 'docker-compose.prod.yml','setup.ps1','init.sql','02-roles.sh','C
 .\setup.ps1 -Domain app.example.com -Email you@example.com -Prebuilt
 ```
 
-`--prebuilt` (or `DOABLE_PREBUILT=true ./setup.sh` / `$env:DOABLE_PREBUILT='true'`) pulls
-`ghcr.io/doable-me/doable-{api,ws,web,migrate}:latest`. Pin a specific
-release with `DOABLE_IMAGE_TAG=v1.2.3`. If the ghcr.io images are not
+`--prebuilt` (or `ORBIN_PREBUILT=true ./setup.sh` / `$env:ORBIN_PREBUILT='true'`) pulls
+`ghcr.io/orbin-me/orbin-{api,ws,web,migrate}:latest`. Pin a specific
+release with `ORBIN_IMAGE_TAG=v1.2.3`. If the ghcr.io images are not
 publicly accessible, both scripts fall back to source build with a
 warning in the log.
 
@@ -206,7 +206,7 @@ warning in the log.
 | `setup.ps1` | Native-Windows sibling of `setup.sh` (PowerShell 5.1+, no WSL needed) — same flags, same stack |
 | `Caddyfile` | Caddy TLS terminator + reverse-proxy config (env-var driven) |
 | `init.sql` | Postgres extensions (pgvector, pgcrypto, pg_trgm) |
-| `02-roles.sh` | Postgres init script — creates non-superuser `doable_app` role for api+ws runtime |
+| `02-roles.sh` | Postgres init script — creates non-superuser `orbin_app` role for api+ws runtime |
 | `seccomp-bwrap.json` | Custom seccomp profile for the multi-tenant AI sandbox overlay |
 | `certs/` | mkcert-issued certs (gitignored — never committed) |
 | `tmux-entrypoint.sh` | Container entrypoint for tmux session management |
@@ -224,23 +224,23 @@ without them:
 | `JWT_SECRET` | `openssl rand -hex 32` | api signs/verifies access + refresh tokens |
 | `ENCRYPTION_KEY` | `openssl rand -hex 32` | api row-level encryption |
 | `INTERNAL_SECRET` | `openssl rand -hex 32` | api↔ws shared-secret auth + OTLP forwarding |
-| `DOABLE_KEK` | `openssl rand -base64 32` | envelope key for BYOK provider keys + OAuth client secrets at rest |
+| `ORBIN_KEK` | `openssl rand -base64 32` | envelope key for BYOK provider keys + OAuth client secrets at rest |
 | `POSTGRES_PASSWORD` | `openssl rand -hex 16` | postgres owner (used only by `migrate` for DDL) |
-| `DOABLE_APP_PASSWORD` | `openssl rand -hex 16` | postgres runtime role (api+ws — CRUD only, no DDL) |
+| `ORBIN_APP_PASSWORD` | `openssl rand -hex 16` | postgres runtime role (api+ws — CRUD only, no DDL) |
 | `CORS_ORIGINS` | The public origin of the install (e.g. `https://app.example.com`) | api allow-list |
 
 ### CLI flags / env vars
 
 | Flag | Env var equivalent | Effect |
 |---|---|---|
-| `--prebuilt` | `DOABLE_PREBUILT=true` | Pull from ghcr.io instead of source build |
-| `--skip-ssl` | `DOABLE_BEHIND_PROXY=1` | Behind CF Tunnel / reverse proxy. Caddy uses internal self-signed AND binds 127.0.0.1 |
-| `--install-trust` | `DOABLE_INSTALL_TRUST=1` | In HOST mode, force the cert auto-trust install (default: skipped because server ≠ browser) |
+| `--prebuilt` | `ORBIN_PREBUILT=true` | Pull from ghcr.io instead of source build |
+| `--skip-ssl` | `ORBIN_BEHIND_PROXY=1` | Behind CF Tunnel / reverse proxy. Caddy uses internal self-signed AND binds 127.0.0.1 |
+| `--install-trust` | `ORBIN_INSTALL_TRUST=1` | In HOST mode, force the cert auto-trust install (default: skipped because server ≠ browser) |
 | n/a | `DOMAIN=app.example.com` | Public domain mode. Let's Encrypt cert via Caddy. Requires :80 publicly reachable. |
 | n/a | `EMAIL=you@example.com` | Contact email for the Let's Encrypt ACME account (renewal notifications) |
 | n/a | `HOST=192.168.1.50` | Private LAN IP. Self-signed cert. |
-| n/a | `DOABLE_IMAGE_TAG=v1.2.3` | Pin a specific tag instead of `latest` (`--prebuilt` mode) |
-| n/a | `DOABLE_SKIP_DISK_CHECK=1` | Skip the pre-build disk-space check (source builds peak ~22GB) |
+| n/a | `ORBIN_IMAGE_TAG=v1.2.3` | Pin a specific tag instead of `latest` (`--prebuilt` mode) |
+| n/a | `ORBIN_SKIP_DISK_CHECK=1` | Skip the pre-build disk-space check (source builds peak ~22GB) |
 
 ## Common operations
 
@@ -275,9 +275,9 @@ docker compose -f deployment/docker/docker-compose.yml up -d --build api web
 ## Security
 
 - **In-stack TLS** — Caddy terminates TLS; no plaintext on the wire between browser and the docker stack
-- **Loopback-only by default** — `DOABLE_BIND_ADDR=127.0.0.1` for local installs; only DOMAIN mode with direct public ingress sets `0.0.0.0`
+- **Loopback-only by default** — `ORBIN_BIND_ADDR=127.0.0.1` for local installs; only DOMAIN mode with direct public ingress sets `0.0.0.0`
 - **Capability stripping** — every service runs with `cap_drop: [ALL]` and `no-new-privileges:true`. Postgres re-adds only the 5 caps gosu needs for first-volume init; Caddy re-adds only `NET_BIND_SERVICE` for port 80/443
-- **Database role separation** — runtime api+ws connect as `doable_app` (CRUD-only, no DDL); the owner `doable` role is used only by the one-shot `migrate` service
+- **Database role separation** — runtime api+ws connect as `orbin_app` (CRUD-only, no DDL); the owner `orbin` role is used only by the one-shot `migrate` service
 - **Read-only init scripts** — `init.sql` and `02-roles.sh` mount `:ro`
 - **Secrets file** — `deployment/docker/.env` chmod 600
 - **Firewall** — handled by the operator (UFW on Linux, OS firewall on Mac/Win). With CF Tunnel mode (`--skip-ssl`) the host doesn't need any public ports open at all.
@@ -285,7 +285,7 @@ docker compose -f deployment/docker/docker-compose.yml up -d --build api web
 ### Multi-tenant AI sandbox (opt-in)
 
 The default stack assumes one trusted operator. For multi-tenant
-installs (hosting Doable for arbitrary signups) layer the sandbox
+installs (hosting Orbin for arbitrary signups) layer the sandbox
 overlay to confine AI-spawned subprocesses inside a per-project
 bubblewrap jail:
 
@@ -297,7 +297,7 @@ docker compose \
 ```
 
 What it changes:
-- `DOABLE_HARDENING=full` + `DOABLE_HARDENING_LEVEL=prod` + `DOABLE_SANDBOX_INSTALL=1`
+- `ORBIN_HARDENING=full` + `ORBIN_HARDENING_LEVEL=prod` + `ORBIN_SANDBOX_INSTALL=1`
 - `cap_add: [SYS_ADMIN]` on the api container (everything else still dropped)
 - Custom seccomp profile `seccomp-bwrap.json` that adds exactly 4 syscalls to Docker's default (`mount`, `umount2`, `pivot_root`, `keyctl`) — NOT `seccomp=unconfined`
 
@@ -309,17 +309,17 @@ role and DDL is gated behind the owner:
 ```bash
 # Who's connected as which role
 docker compose -f deployment/docker/docker-compose.yml exec -T postgres \
-  psql -U doable -At -c "SELECT usename, COUNT(*) FROM pg_stat_activity WHERE datname='doable' GROUP BY 1"
-# Expect: doable_app | 5  (postgres.js api+ws pools)
+  psql -U orbin -At -c "SELECT usename, COUNT(*) FROM pg_stat_activity WHERE datname='orbin' GROUP BY 1"
+# Expect: orbin_app | 5  (postgres.js api+ws pools)
 
-# doable_app cannot DROP a table
+# orbin_app cannot DROP a table
 docker compose -f deployment/docker/docker-compose.yml exec -T postgres \
-  psql -U doable_app -d doable -At -c "DROP TABLE users CASCADE" 2>&1 \
+  psql -U orbin_app -d orbin -At -c "DROP TABLE users CASCADE" 2>&1 \
   | grep -iE "permission denied|must be owner"
 
-# doable_app CAN do normal CRUD
+# orbin_app CAN do normal CRUD
 docker compose -f deployment/docker/docker-compose.yml exec -T postgres \
-  psql -U doable_app -d doable -At -c "SELECT current_user, count(*) FROM users"
+  psql -U orbin_app -d orbin -At -c "SELECT current_user, count(*) FROM users"
 ```
 
 ## Troubleshooting
@@ -347,7 +347,7 @@ mkcert's CA isn't trusted by the browser yet. Common causes:
 
 ### Cloudflare Tunnel can't reach the origin
 
-Check that `DOABLE_BIND_ADDR=127.0.0.1` is set in `.env` (it should
+Check that `ORBIN_BIND_ADDR=127.0.0.1` is set in `.env` (it should
 be, automatically, when you used `--skip-ssl`). The tunnel daemon
 runs on the host and connects to `127.0.0.1:443` — your tunnel's
 ingress rule should point at `https://localhost:443` (HTTPS with

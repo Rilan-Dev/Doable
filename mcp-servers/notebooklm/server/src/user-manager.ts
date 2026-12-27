@@ -6,7 +6,7 @@
  *   cookies/<token>.json — one cookie file per user (isolated writes, no shared corruption)
  *   cookies/__legacy__.json — fallback for extension installs with no token set
  *
- * The token is the user's Doable user ID (set manually in the extension popup).
+ * The token is the user's Orbin user ID (set manually in the extension popup).
  */
 
 import * as fs from 'node:fs';

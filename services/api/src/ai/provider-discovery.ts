@@ -11,7 +11,7 @@
 export type { ValidationResult, DiscoveredModel, ProviderConfig } from "./provider-discovery-helpers.js";
 import type { ValidationResult, DiscoveredModel, ProviderConfig, CacheEntry } from "./provider-discovery-helpers.js";
 import { classifyError, buildHeaders, buildModelsUrl, parseModelsResponse, presetModelsToDiscovered } from "./provider-discovery-helpers.js";
-import { PROVIDER_BY_ID } from "@doable/shared/ai/provider-catalog.js";
+import { PROVIDER_BY_ID } from "@orbin/shared/ai/provider-catalog.js";
 
 
 // ─── Discovery Service ────────────────────────────────

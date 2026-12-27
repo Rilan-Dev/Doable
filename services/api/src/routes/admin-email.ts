@@ -19,7 +19,7 @@ import { z } from "zod";
 import { sql } from "../db/index.js";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { ENCRYPTION_KEY } from "../lib/secrets.js";
-import { featureFlagQueries } from "@doable/db";
+import { featureFlagQueries } from "@orbin/db";
 import { oauthApps } from "../integrations/credential-vault.js";
 import {
   getEmailQueueStats,
@@ -190,7 +190,7 @@ adminEmailRoutes.post("/test", async (c) => {
 
   const success = await sendEmail({
     to: userEmail,
-    subject: "Doable — Test Email",
+    subject: "Orbin — Test Email",
     html: `
       <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
         <h2 style="color: #6366f1; margin-bottom: 16px;">Email is working!</h2>
@@ -198,7 +198,7 @@ adminEmailRoutes.post("/test", async (c) => {
           This test email confirms that your email provider is correctly configured.
         </p>
         <p style="color: #6b7280; font-size: 13px; margin-top: 24px;">
-          Sent at ${new Date().toISOString()} from Doable.
+          Sent at ${new Date().toISOString()} from Orbin.
         </p>
       </div>
     `,
@@ -456,7 +456,7 @@ adminEmailRoutes.get("/google/callback", async (c) => {
     VALUES (
       'google',
       ${`Gmail (${emailUser})`},
-      ${`Doable <${emailUser}>`},
+      ${`Orbin <${emailUser}>`},
       pgp_sym_encrypt(${credJson}, ${ENCRYPTION_KEY}),
       ${userId},
       true

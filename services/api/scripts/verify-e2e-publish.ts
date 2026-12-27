@@ -6,7 +6,7 @@
  *      ${PROJECTS_ROOT}/{slug}/.next/standalone/server.js — a real Node
  *      HTTP listener that binds to a unix socket from $PORT/$HOSTNAME and
  *      replies to every request with a known body.
- *   2. Call DoableCloudAdapter.deploy() — stages dist-server/ via the
+ *   2. Call OrbinCloudAdapter.deploy() — stages dist-server/ via the
  *      Wave 12-14 detection branches.
  *   3. Call nodeStandaloneAdapter.start() — writes the systemd drop-in,
  *      enables the socket-activated unit, and waits for the .sock file.
@@ -94,7 +94,7 @@ const port = parseInt(process.env.PORT ?? "3000", 10);
 const hostname = process.env.HOSTNAME ?? "127.0.0.1";
 const server = http.createServer((req, res) => {
   res.writeHead(200, { "content-type": "text/plain" });
-  res.end("e2e ok " + (process.env.DOABLE_PROJECT_SLUG ?? "no-slug") + "\\n");
+  res.end("e2e ok " + (process.env.ORBIN_PROJECT_SLUG ?? "no-slug") + "\\n");
 });
 server.listen(port, hostname, () => {
   console.log("listening on tcp", hostname, port);
@@ -103,12 +103,12 @@ server.listen(port, hostname, () => {
   await writeFile(path.join(standaloneDir, "server.js"), synthServer, "utf-8");
   step("fixture-create", true, `synthetic standalone at ${standaloneDir}`);
 
-  // Step 2 — doable-cloud deploy
+  // Step 2 — orbin-cloud deploy
   process.env.PROJECTS_ROOT = PROJECTS_ROOT;
-  const { DoableCloudAdapter } = await import(
-    path.resolve(HERE, "../src/deploy/adapters/doable-cloud.js")
+  const { OrbinCloudAdapter } = await import(
+    path.resolve(HERE, "../src/deploy/adapters/orbin-cloud.js")
   );
-  const adapter = new DoableCloudAdapter();
+  const adapter = new OrbinCloudAdapter();
   await adapter.deploy({
     projectId: SLUG,
     projectSlug: SLUG,
@@ -166,7 +166,7 @@ server.listen(port, hostname, () => {
   );
 
   // Step 6 — systemd show
-  const r = spawnSync("systemctl", ["show", `doable-app@${SLUG}.service`, "--property=ActiveState", "--property=ExecMainStatus", "--no-pager"], { encoding: "utf-8" });
+  const r = spawnSync("systemctl", ["show", `orbin-app@${SLUG}.service`, "--property=ActiveState", "--property=ExecMainStatus", "--no-pager"], { encoding: "utf-8" });
   step(
     "systemd-show",
     r.status === 0,
@@ -217,13 +217,13 @@ async function runStaticSpaFlow(): Promise<void> {
   );
   step("static:fixture-create", true, `dist/index.html + dist/assets/app.js`);
 
-  // Step 2 — doable-cloud deploy (no framework-specific staging branch
+  // Step 2 — orbin-cloud deploy (no framework-specific staging branch
   // matches a plain dist/index.html, so this exercises the base
   // static-spa cp into /data/sites/{slug}/test/).
-  const { DoableCloudAdapter } = await import(
-    path.resolve(HERE, "../src/deploy/adapters/doable-cloud.js")
+  const { OrbinCloudAdapter } = await import(
+    path.resolve(HERE, "../src/deploy/adapters/orbin-cloud.js")
   );
-  const adapter = new DoableCloudAdapter();
+  const adapter = new OrbinCloudAdapter();
   await adapter.deploy({
     projectId: slug,
     projectSlug: slug,
@@ -318,15 +318,15 @@ def root():
   );
   step("py:fixture-create", true, `main.py + requirements.txt`);
 
-  // Step 2 — doable-cloud deploy. The FastAPI block in doable-cloud.ts
+  // Step 2 — orbin-cloud deploy. The FastAPI block in orbin-cloud.ts
   // detects main.py + requirements.txt, copies the project source to
   // dist-server/, and calls setupPythonVenv() which creates .venv and
   // pip-installs requirements (Wave 17).
   process.env.PROJECTS_ROOT = PROJECTS_ROOT;
-  const { DoableCloudAdapter } = await import(
-    path.resolve(HERE, "../src/deploy/adapters/doable-cloud.js")
+  const { OrbinCloudAdapter } = await import(
+    path.resolve(HERE, "../src/deploy/adapters/orbin-cloud.js")
   );
-  const adapter = new DoableCloudAdapter();
+  const adapter = new OrbinCloudAdapter();
   try {
     await adapter.deploy({
       projectId: slug,
@@ -384,7 +384,7 @@ def root():
   );
 
   // Step 5 — systemd state
-  const r = spawnSync("systemctl", ["show", `doable-app@${slug}.service`, "--property=ActiveState", "--property=ExecMainStatus", "--no-pager"], { encoding: "utf-8" });
+  const r = spawnSync("systemctl", ["show", `orbin-app@${slug}.service`, "--property=ActiveState", "--property=ExecMainStatus", "--no-pager"], { encoding: "utf-8" });
   step("py:systemd-show", r.status === 0, r.stdout?.replace(/\n/g, " ").trim() ?? `error: ${r.stderr?.trim()}`);
 
   // Step 6 — teardown

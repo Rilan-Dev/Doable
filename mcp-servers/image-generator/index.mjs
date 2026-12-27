@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Image Generator — a Doable built-in MCP App.
+ * Image Generator — a Orbin built-in MCP App.
  * --------------------------------------------------------
  * Standards-compliant per modelcontextprotocol.io/extensions/apps:
  * the tool returns a UIResource card rendered as a sandboxed iframe by the
- * Doable host (and any other MCP-Apps-compatible host).
+ * Orbin host (and any other MCP-Apps-compatible host).
  *
  *   `generate_image({ prompt, aspect_ratio? })`
  *      Calls the provider, then returns:

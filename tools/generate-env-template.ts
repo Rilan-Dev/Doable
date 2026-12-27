@@ -263,7 +263,7 @@ function generateEnvTemplate(groups: ProviderGroup[]): string {
 
   lines.push(
     "# ═══════════════════════════════════════════════════════════════════",
-    "# Doable Integration OAuth Credentials",
+    "# Orbin Integration OAuth Credentials",
     "# ═══════════════════════════════════════════════════════════════════",
     "#",
     "# This file lists all OAuth2 integrations that need platform-level",
@@ -271,7 +271,7 @@ function generateEnvTemplate(groups: ProviderGroup[]): string {
     "#",
     "# Redirect URI for ALL integrations:",
     "#   Local:      http://127.0.0.1:4000/integrations/oauth/callback",
-    "#   Production: https://api.doable.me/integrations/oauth/callback",
+    "#   Production: https://api.orbin.example/integrations/oauth/callback",
     "#",
     "# Override with: INTEGRATIONS_OAUTH_REDIRECT_URI=https://...",
     "#",

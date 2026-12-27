@@ -1,5 +1,5 @@
 /**
- * Pure, DB-free constants and helpers for the builtin doable.data connector.
+ * Pure, DB-free constants and helpers for the builtin orbin.data connector.
  * Importable in tests without a database connection.
  */
 

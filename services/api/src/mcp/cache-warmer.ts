@@ -19,12 +19,12 @@
  *   can never make chat hang.
  *
  *   Generic by construction — works for any MCP server on any install
- *   (docker / baremetal / doable-cli) because it operates entirely on the
+ *   (docker / baremetal / orbin-cli) because it operates entirely on the
  *   already-existing connector row + ConnectorManager.testConnection path.
  */
 
 import { sql } from "../db/index.js";
-import { connectorQueries, type McpConnectorRow } from "@doable/db";
+import { connectorQueries, type McpConnectorRow } from "@orbin/db";
 import { BUILTIN_MCP_APPS } from "./builtin-connectors.js";
 import { getConnectorManager } from "./connector-manager.js";
 import type { McpConnectorConfig, McpToolDefinition } from "./types.js";

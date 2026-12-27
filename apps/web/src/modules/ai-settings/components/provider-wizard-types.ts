@@ -1,4 +1,4 @@
-import type { ProviderPreset } from "@doable/shared";
+import type { ProviderPreset } from "@orbin/shared";
 
 // ─── Types ───────────────────────────────────────────────────
 

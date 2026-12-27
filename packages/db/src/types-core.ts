@@ -8,7 +8,7 @@ import type {
   ApiKeyEnvironment,
   ConnectorType,
   ConnectorStatus,
-} from "@doable/shared";
+} from "@orbin/shared";
 
 // ─── Database Row Types ─────────────────────────────────────
 // These mirror the exact column types from PostgreSQL.
@@ -156,7 +156,7 @@ export interface TemplateRow {
   description: string | null;
   category: string | null;
   code_files: Record<string, unknown> | null;
-  doable_context: Record<string, unknown> | null;
+  orbin_context: Record<string, unknown> | null;
   preview_image_url: string | null;
   is_official: boolean;
   usage_count: number;

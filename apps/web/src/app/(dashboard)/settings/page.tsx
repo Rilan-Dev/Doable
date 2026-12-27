@@ -34,7 +34,7 @@ export default function SettingsPage() {
 
   const [theme, setTheme] = useState<"dark" | "light" | "system">(() => {
     if (typeof window === "undefined") return "dark";
-    const stored = localStorage.getItem("doable_theme") as "dark" | "light" | "system" | null;
+    const stored = localStorage.getItem("orbin_theme") as "dark" | "light" | "system" | null;
     return stored ?? "dark";
   });
   const { brandTheme, changeBrandTheme } = useBrandTheme();
@@ -58,7 +58,7 @@ export default function SettingsPage() {
     setProfileSuccess(false);
     setProfileError(null);
     try {
-      const token = localStorage.getItem("doable_access_token");
+      const token = localStorage.getItem("orbin_access_token");
       const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
       const res = await fetch(`${API_URL}/auth/me`, {
         method: "PATCH",
@@ -93,7 +93,7 @@ export default function SettingsPage() {
     }
     setPasswordSaving(true);
     try {
-      const token = localStorage.getItem("doable_access_token");
+      const token = localStorage.getItem("orbin_access_token");
       const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
       const res = await fetch(`${API_URL}/auth/change-password`, {
         method: "POST",
@@ -119,7 +119,7 @@ export default function SettingsPage() {
 
   function handleThemeChange(newTheme: "dark" | "light" | "system") {
     setTheme(newTheme);
-    localStorage.setItem("doable_theme", newTheme);
+    localStorage.setItem("orbin_theme", newTheme);
     const root = document.documentElement;
     const resolved =
       newTheme === "system"
@@ -136,7 +136,7 @@ export default function SettingsPage() {
     if (deleteConfirmation !== "DELETE") return;
     setIsDeleting(true);
     try {
-      const token = localStorage.getItem("doable_access_token");
+      const token = localStorage.getItem("orbin_access_token");
       const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
       await fetch(`${API_URL}/auth/delete-account`, { method: "DELETE", headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
     } catch { /* proceed with logout */ }

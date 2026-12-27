@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join, dirname, normalize } from "node:path";
 import { existsSync } from "node:fs";
 
-const PROJECTS_ROOT = process.env.DOABLE_PROJECTS_DIR ?? join(process.cwd(), "projects");
+const PROJECTS_ROOT = process.env.ORBIN_PROJECTS_DIR ?? join(process.cwd(), "projects");
 const PERSIST_DEBOUNCE_MS = 500;
 const GC_GRACE_PERIOD_MS = 30_000;
 

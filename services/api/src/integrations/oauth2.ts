@@ -60,7 +60,7 @@ function decryptState(state: string): Record<string, unknown> {
 
 // ─── PKCE Code Verifier Store ────────────────────────────
 // PKCE code verifiers — backed by shared KV store (in-memory or Redis)
-import { getKVStore } from "@doable/shared/kv-store.js";
+import { getKVStore } from "@orbin/shared/kv-store.js";
 
 const CODE_VERIFIER_TTL_MS = 5 * 60 * 1000; // 5 minutes
 

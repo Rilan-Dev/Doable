@@ -31,7 +31,7 @@ function getCategoryColor(category: string | null): string {
     case "dashboard":
       return "bg-indigo-500/15 text-indigo-400 border-indigo-500/20";
     case "marketing":
-      return "bg-purple-500/15 text-purple-400 border-purple-500/20";
+      return "bg-brand-500/15 text-brand-400 border-brand-500/20";
     case "ecommerce":
       return "bg-amber-500/15 text-amber-400 border-amber-500/20";
     case "content":
@@ -50,7 +50,7 @@ function getCategoryGradient(category: string | null): string {
     case "dashboard":
       return "from-indigo-900/40 to-indigo-950/30";
     case "marketing":
-      return "from-purple-900/40 to-purple-950/30";
+      return "from-brand-900/40 to-brand-950/30";
     case "ecommerce":
       return "from-amber-900/40 to-amber-950/30";
     case "content":

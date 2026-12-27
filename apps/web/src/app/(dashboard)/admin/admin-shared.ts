@@ -5,7 +5,7 @@ import {
   ROLE_META,
   PLAN_LABELS,
   ROLE_LABELS,
-} from "@doable/shared";
+} from "@orbin/shared";
 
 // ─── Role / Plan display helpers ────────────────────────────
 

@@ -30,7 +30,7 @@ export function EditorSidebar() {
   // Resolve workspaceId from localStorage (same pattern as EditorToolbar)
   const workspaceId =
     typeof window !== "undefined"
-      ? localStorage.getItem("doable_active_workspace_id")
+      ? localStorage.getItem("orbin_active_workspace_id")
       : null;
 
   return (

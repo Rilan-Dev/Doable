@@ -2,7 +2,7 @@
 # rotate-secrets.sh
 #
 # Operator-run script to rotate JWT_SECRET, INTERNAL_SECRET, and/or
-# ENCRYPTION_KEY in the Doable .env file.  Must be run ON the server as root.
+# ENCRYPTION_KEY in the Orbin .env file.  Must be run ON the server as root.
 #
 # Usage:
 #   ./rotate-secrets.sh jwt          # rotate JWT_SECRET (invalidates all sessions)
@@ -33,10 +33,10 @@ set -euo pipefail
 # -------------------------------------------------------------------
 # Config
 # -------------------------------------------------------------------
-DOABLE_HOME="${DOABLE_HOME:-/root/doable}"
-ENV_FILE="${DOABLE_HOME}/.env"
-BACKUP_DIR="/var/backups/doable"
-DB_NAME="${DB_NAME:-doable}"
+ORBIN_HOME="${ORBIN_HOME:-/root/orbin}"
+ENV_FILE="${ORBIN_HOME}/.env"
+BACKUP_DIR="/var/backups/orbin"
+DB_NAME="${DB_NAME:-orbin}"
 
 APPLY=0
 SUBCOMMAND=""
@@ -163,7 +163,7 @@ rotate_jwt() {
   phase "JWT_SECRET rotation"
   warn "⚠  Rotating JWT_SECRET invalidates ALL active user sessions immediately."
   warn "   Users will be logged out and must re-authenticate."
-  warn "   Restart: doable API (window 'api' in tmux doable session)."
+  warn "   Restart: orbin API (window 'api' in tmux orbin session)."
 
   local old_val new_val
   old_val="$(read_env_val JWT_SECRET)"
@@ -186,10 +186,10 @@ rotate_jwt() {
   cat <<'RESTART'
 
   Restart required (API only):
-    systemctl restart doable.service
+    systemctl restart orbin.service
     # or, if running in tmux:
-    tmux send-keys -t doable:api C-c '' Enter
-    # (tsx watch auto-restarts on SIGINT in the doable tmux setup)
+    tmux send-keys -t orbin:api C-c '' Enter
+    # (tsx watch auto-restarts on SIGINT in the orbin tmux setup)
 
 RESTART
 }
@@ -221,9 +221,9 @@ rotate_internal() {
   cat <<'RESTART'
 
   Restart required (API + WS, in quick succession):
-    systemctl restart doable.service
+    systemctl restart orbin.service
     # WS is in the same systemd unit; verify both windows come back:
-    tmux list-windows -t doable
+    tmux list-windows -t orbin
     # Expected: api, web, ws all running
 
 RESTART
@@ -286,12 +286,12 @@ rotate_encryption() {
 -- Instructions:
 --   1. Inspect this file carefully before running.
 --   2. Run BEFORE restarting the API with the new ENCRYPTION_KEY.
---      psql -d doable -v ON_ERROR_STOP=1 -f ${sql_dest}
---   3. After psql succeeds, restart doable.service.
+--      psql -d orbin -v ON_ERROR_STOP=1 -f ${sql_dest}
+--   3. After psql succeeds, restart orbin.service.
 --   4. Verify with the queries at the end of docs/SECRET_ROTATION.md.
 --
 -- Tables covered:
---   ai_messages   (column: content_encrypted, when DOABLE_ENCRYPT_AI_MESSAGES=1)
+--   ai_messages   (column: content_encrypted, when ORBIN_ENCRYPT_AI_MESSAGES=1)
 --   ai_providers  (column: encrypted_api_key)
 --   integration_credentials (column: credentials_encrypted)
 --   oauth_apps    (column: client_secret_encrypted)
@@ -299,7 +299,7 @@ rotate_encryption() {
 BEGIN;
 
 -- ── ai_messages ──────────────────────────────────────────────────────────────
--- Only applies when DOABLE_ENCRYPT_AI_MESSAGES=1 (column exists and is in use).
+-- Only applies when ORBIN_ENCRYPT_AI_MESSAGES=1 (column exists and is in use).
 -- Safe no-op if the column is NULL everywhere.
 DO \$\$
 BEGIN
@@ -381,7 +381,7 @@ SQL
   printf '\n'
   warn "STOP — do NOT restart the API yet."
   warn "Inspect the SQL file, then run:"
-  printf '   psql -d doable -v ON_ERROR_STOP=1 -f %s\n\n' "${sql_dest}"
+  printf '   psql -d orbin -v ON_ERROR_STOP=1 -f %s\n\n' "${sql_dest}"
   warn "Only after psql reports success, update .env and restart."
   printf '\n'
 
@@ -402,7 +402,7 @@ SQL
   cat <<'RESTART'
 
   Restart required (after SQL migration succeeds):
-    systemctl restart doable.service
+    systemctl restart orbin.service
 
 RESTART
 }

@@ -1,5 +1,5 @@
 /**
- * Doable-specific tools for Copilot agent sessions.
+ * Orbin-specific tools for Copilot agent sessions.
  *
  * These provide real filesystem operations so the AI can create, edit,
  * and read files in the project directory. Vite hot-reloads changes.
@@ -135,13 +135,13 @@ function emitToolEvent(projectId: string, toolName: string, status: "start" | "e
   if (handler) handler(toolName, status, args);
 }
 
-export interface DoableToolOptions {
+export interface OrbinToolOptions {
   userId?: string;
   workspaceId?: string;
   hasSupabase?: boolean;
 }
 
-export function createDoableTools(projectId: string, userId?: string, workspaceId?: string, options?: DoableToolOptions): Tool[] {
+export function createOrbinTools(projectId: string, userId?: string, workspaceId?: string, options?: OrbinToolOptions): Tool[] {
   const hasSupabase = options?.hasSupabase ?? false;
   return ([
     defineTool("create_file", {
@@ -348,9 +348,9 @@ export function createDoableTools(projectId: string, userId?: string, workspaceI
         // proxy — the SAME URL the editor iframe loads (see getDevServerUrl:
         // "works from any machine"). Build it from the PUBLIC API base so the URL
         // is fetchable off-box (e.g. by the model's web_fetch), which the previous
-        // hardcoded `https://preview-<uuid>.doable.dev` was not (it doesn't
+        // hardcoded `https://preview-<uuid>.orbin.dev` was not (it doesn't
         // resolve/serve — verified http=000 on dev). See
-        // doableinfo/Lovable_import_deploy_preview_unreachable_url_fix.md.
+        // orbininfo/Lovable_import_deploy_preview_unreachable_url_fix.md.
         const rel = getDevServerUrl(projectId); // "/preview/<id>/" or null when not running
         if (!rel) {
           return {
@@ -435,7 +435,7 @@ export function createDoableTools(projectId: string, userId?: string, workspaceI
           const { writeFile: fsWrite, mkdir } = await import("node:fs/promises");
           const { join } = await import("node:path");
           const projectPath = getProjectPath(projectId);
-          await mkdir(join(projectPath, ".doable"), { recursive: true });
+          await mkdir(join(projectPath, ".orbin"), { recursive: true });
           let md = `# Plan\n\nPlan ID: ${planId}\n\n${args.summary}\n\n**Complexity:** ${args.complexity}\n\n`;
           for (const step of steps) {
             md += `## ${step.order}. ${step.title}\n\n${step.description}\n\n`;
@@ -443,7 +443,7 @@ export function createDoableTools(projectId: string, userId?: string, workspaceI
             if (step.filePaths?.length) md += `**Files:** ${step.filePaths.join(", ")}\n\n`;
           }
           md += `\n---\nAfter each step, call mark_step_complete(stepId, planId).\n`;
-          await fsWrite(join(projectPath, ".doable", "plan.md"), md, "utf-8");
+          await fsWrite(join(projectPath, ".orbin", "plan.md"), md, "utf-8");
         } catch { /* non-fatal */ }
 
         emitToolEvent(projectId, "create_plan", "start", {});
@@ -566,7 +566,7 @@ export function createDoableTools(projectId: string, userId?: string, workspaceI
       },
     }),
 
-    // PRD ch 13: Doable-owned bash overrides SDK built-in; routes through sandbox orchestrator.
+    // PRD ch 13: Orbin-owned bash overrides SDK built-in; routes through sandbox orchestrator.
     createBashTool({ projectId, workspaceId: workspaceId ?? null, userId: userId ?? "", sessionId: projectId }),
   ] as Tool[]);
 }

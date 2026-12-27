@@ -18,7 +18,7 @@ import { metrics, type UpDownCounter, type Histogram, type Counter } from "@open
 // Meter + instruments (lazily initialised once)
 // ---------------------------------------------------------------------------
 
-const METER_NAME = "doable.app-db";
+const METER_NAME = "orbin.app-db";
 
 // Bounds from PRD 07 §Telemetry
 const QUERY_DURATION_BOUNDARIES = [1, 5, 10, 25, 50, 100, 250, 1000, 5000];
@@ -35,7 +35,7 @@ function meter() {
 
 function workerCount(): UpDownCounter {
   if (!_workerCount) {
-    _workerCount = meter().createUpDownCounter("doable.db.worker.count", {
+    _workerCount = meter().createUpDownCounter("orbin.db.worker.count", {
       description: "Number of live app-DB worker processes by status",
       unit: "{worker}",
     });
@@ -45,7 +45,7 @@ function workerCount(): UpDownCounter {
 
 function queryDuration(): Histogram {
   if (!_queryDuration) {
-    _queryDuration = meter().createHistogram("doable.db.query.duration_ms", {
+    _queryDuration = meter().createHistogram("orbin.db.query.duration_ms", {
       description: "Duration of app-DB query execution in milliseconds",
       unit: "ms",
       advice: { explicitBucketBoundaries: QUERY_DURATION_BOUNDARIES },
@@ -56,7 +56,7 @@ function queryDuration(): Histogram {
 
 function poolEvictions(): Counter {
   if (!_poolEvictions) {
-    _poolEvictions = meter().createCounter("doable.db.pool.evictions", {
+    _poolEvictions = meter().createCounter("orbin.db.pool.evictions", {
       description: "Number of worker evictions from the pool",
       unit: "{eviction}",
     });
@@ -66,7 +66,7 @@ function poolEvictions(): Counter {
 
 function queryErrors(): Counter {
   if (!_queryErrors) {
-    _queryErrors = meter().createCounter("doable.db.query.errors", {
+    _queryErrors = meter().createCounter("orbin.db.query.errors", {
       description: "Number of app-DB query errors",
       unit: "{error}",
     });
@@ -76,7 +76,7 @@ function queryErrors(): Counter {
 
 function spawnDuration(): Histogram {
   if (!_spawnDuration) {
-    _spawnDuration = meter().createHistogram("doable.db.worker.spawn_duration_ms", {
+    _spawnDuration = meter().createHistogram("orbin.db.worker.spawn_duration_ms", {
       description: "Duration of worker spawn (bwrap/Job Object setup) in milliseconds",
       unit: "ms",
     });

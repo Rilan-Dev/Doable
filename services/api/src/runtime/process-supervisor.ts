@@ -5,10 +5,10 @@
  * Why this exists
  * ───────────────
  * The {@link node-standalone} runtime adapter activates a published SSR app by
- * writing a `/etc/systemd/system/doable-app@<slug>.service.d` drop-in and
+ * writing a `/etc/systemd/system/orbin-app@<slug>.service.d` drop-in and
  * running `systemctl`. That assumes the API can manage systemd — i.e. it runs
  * as root. The secure-by-default install runs the API as an UNPRIVILEGED user
- * (`doable`) whose sudoers allow-list grants only `sandbox-spawn` + scoped
+ * (`orbin`) whose sudoers allow-list grants only `sandbox-spawn` + scoped
  * `chown`/`chmod` — NOT `systemctl` and NOT writing `/etc/systemd`. So the
  * systemd path throws EACCES, the app server never starts, and the published
  * URL falls through Caddy's wildcard to the platform site.
@@ -47,8 +47,8 @@ import path from "node:path";
 import { sql } from "../db/index.js";
 import { getProjectPath } from "../ai/project-files.js";
 
-const PIDFILE = ".doable-runtime.json";
-const LOGFILE = ".doable-server.log";
+const PIDFILE = ".orbin-runtime.json";
+const LOGFILE = ".orbin-server.log";
 
 interface RuntimeState {
   pid: number;
@@ -244,7 +244,7 @@ export async function reconcileProcessAppsOnBoot(): Promise<void> {
       FROM project_runtime
       WHERE runtime_kind = 'process'
         AND state = 'running'
-        AND systemd_unit LIKE 'doable-proc:%'
+        AND systemd_unit LIKE 'orbin-proc:%'
         AND listen_addr IS NOT NULL
     `;
   } catch {

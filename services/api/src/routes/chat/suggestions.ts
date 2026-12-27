@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../../db/index.js";
-import { aiSettingsQueries, platformAiDefaultsQueries } from "@doable/db";
+import { aiSettingsQueries, platformAiDefaultsQueries } from "@orbin/db";
 import { type ByokProviderConfig } from "../../ai/providers/copilot.js";
 import { getCopilotManager } from "../../ai/providers/copilot-manager.js";
 import type { AuthEnv } from "../../middleware/auth.js";

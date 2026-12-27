@@ -276,7 +276,7 @@ async function probeMcpEndpoint(
         params: {
           protocolVersion: "2025-03-26",
           capabilities: {},
-          clientInfo: { name: "doable-discovery", version: "1.0.0" },
+          clientInfo: { name: "orbin-discovery", version: "1.0.0" },
         },
       }),
     }, DISCOVERY_TIMEOUT_MS);

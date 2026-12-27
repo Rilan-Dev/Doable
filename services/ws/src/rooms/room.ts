@@ -2,7 +2,7 @@ import type { WebSocket } from "ws";
 import * as Y from "yjs";
 import { YjsDocumentManager } from "../collaboration/yjs-document-manager.js";
 
-// ─── Local WS Types (until promoted to @doable/shared) ──
+// ─── Local WS Types (until promoted to @orbin/shared) ──
 export interface PresenceUser {
   userId: string;
   displayName: string | null;

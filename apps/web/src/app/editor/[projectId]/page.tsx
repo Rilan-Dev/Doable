@@ -120,7 +120,7 @@ import { CollaborativeMonacoWrapper } from "@/modules/editor/code-editor/collabo
 import { useVisualEdit } from "@/modules/editor/visual-edit/use-visual-edit";
 import { VisualEditToolbar } from "@/modules/editor/visual-edit/visual-edit-toolbar";
 import { DesignCommentsLayer } from "@/modules/editor/visual-edit/sticky-notes/design-comments-layer";
-import type { ClarificationQuestion, Plan } from "@doable/shared/types/ai";
+import type { ClarificationQuestion, Plan } from "@orbin/shared/types/ai";
 import { ClarificationFlow, PlanCard, PlanProgress } from "@/modules/editor/chat/plan";
 import { SupabaseProvisionDialog } from "@/modules/integrations/supabase-provision-dialog";
 import { IntegrationConnectDialog } from "@/modules/integrations/integration-connect-dialog";
@@ -288,7 +288,7 @@ const MORE_MENU_ITEMS: MoreMenuItem[] = [
 function loadPinnedItems(): ActiveTab[] {
   if (typeof window === "undefined") return [];
   try {
-    const stored = localStorage.getItem("doable_pinned_toolbar");
+    const stored = localStorage.getItem("orbin_pinned_toolbar");
     if (stored) return JSON.parse(stored) as ActiveTab[];
   } catch {
     // ignore
@@ -299,7 +299,7 @@ function loadPinnedItems(): ActiveTab[] {
 /** Save pinned toolbar items to localStorage */
 function savePinnedItems(items: ActiveTab[]) {
   try {
-    localStorage.setItem("doable_pinned_toolbar", JSON.stringify(items));
+    localStorage.setItem("orbin_pinned_toolbar", JSON.stringify(items));
   } catch {
     // ignore
   }
@@ -1757,7 +1757,7 @@ function EditorPageInner() {
   const [resolvedProjectId] = useState<string>(() => {
     if (rawProjectId !== "new") return rawProjectId;
     // Check sessionStorage first — if user refreshes, reuse the same project
-    const storageKey = "doable_new_project_id";
+    const storageKey = "orbin_new_project_id";
     const stored = typeof window !== "undefined" ? sessionStorage.getItem(storageKey) : null;
     if (stored) return stored;
     const newId = generateProjectId();
@@ -1835,12 +1835,12 @@ function EditorPageInner() {
   // user's last-chosen mode instead of flicker-through a default.
   const [chatMode, setChatMode] = useState<ChatMode>(() => {
     if (typeof window === "undefined") return "agent";
-    const saved = localStorage.getItem("doable_chat_mode");
+    const saved = localStorage.getItem("orbin_chat_mode");
     return saved === "plan" || saved === "agent" ? (saved as ChatMode) : "agent";
   });
   useEffect(() => {
     if (typeof window === "undefined") return;
-    localStorage.setItem("doable_chat_mode", chatMode);
+    localStorage.setItem("orbin_chat_mode", chatMode);
   }, [chatMode]);
 
   // Plan Mode V2 state
@@ -1870,15 +1870,15 @@ function EditorPageInner() {
   // ── AI Model Selection ──
   const [selectedModelId, setSelectedModelId] = useState(() => {
     if (typeof window === "undefined") return "";
-    return localStorage.getItem("doable_selected_model") ?? "";
+    return localStorage.getItem("orbin_selected_model") ?? "";
   });
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
-    return localStorage.getItem("doable_selected_provider_id") ?? null;
+    return localStorage.getItem("orbin_selected_provider_id") ?? null;
   });
   const [selectedCopilotAccountId, setSelectedCopilotAccountId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
-    return localStorage.getItem("doable_selected_copilot_account") ?? null;
+    return localStorage.getItem("orbin_selected_copilot_account") ?? null;
   });
   const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
 
@@ -1957,11 +1957,11 @@ function EditorPageInner() {
     setSelectedModelId(modelId);
     setSelectedProviderId(providerId);
     setSelectedCopilotAccountId(copilotAccountId);
-    localStorage.setItem("doable_selected_model", modelId);
-    if (providerId) localStorage.setItem("doable_selected_provider_id", providerId);
-    else localStorage.removeItem("doable_selected_provider_id");
-    if (copilotAccountId) localStorage.setItem("doable_selected_copilot_account", copilotAccountId);
-    else localStorage.removeItem("doable_selected_copilot_account");
+    localStorage.setItem("orbin_selected_model", modelId);
+    if (providerId) localStorage.setItem("orbin_selected_provider_id", providerId);
+    else localStorage.removeItem("orbin_selected_provider_id");
+    if (copilotAccountId) localStorage.setItem("orbin_selected_copilot_account", copilotAccountId);
+    else localStorage.removeItem("orbin_selected_copilot_account");
   }, [effectiveAiConfig?.enforce_ai]);
 
   const [deviceMode, setDeviceMode] = useState<DeviceMode>("desktop");
@@ -1969,7 +1969,7 @@ function EditorPageInner() {
     // Restore chat history from localStorage on mount
     if (typeof window === "undefined") return [];
     try {
-      const stored = localStorage.getItem(`doable_chat_${resolvedProjectId}`);
+      const stored = localStorage.getItem(`orbin_chat_${resolvedProjectId}`);
       if (stored) {
         const parsed = JSON.parse(stored) as ChatMsg[];
         // Strip any leftover streaming state from a previous session
@@ -2166,17 +2166,17 @@ function EditorPageInner() {
     }
   }, [resolvedProjectId]);
 
-  // ─── Sync Doable theme into preview iframe ──────────────────
-  // Watches host <html>.dark and posts {type:"doable-theme"} to the
+  // ─── Sync Orbin theme into preview iframe ──────────────────
+  // Watches host <html>.dark and posts {type:"orbin-theme"} to the
   // preview iframe so the bridge inside it can toggle <html class="dark">
   // and run its dark-shim. Also responds to the iframe's
-  // "doable-theme-ready" handshake by re-pushing the current theme.
+  // "orbin-theme-ready" handshake by re-pushing the current theme.
   useEffect(() => {
     function pushTheme() {
       const t = document.documentElement.classList.contains("dark") ? "dark" : "light";
       try {
         iframeRef.current?.contentWindow?.postMessage(
-          { type: "doable-theme", theme: t },
+          { type: "orbin-theme", theme: t },
           "*",
         );
       } catch { /* ignore */ }
@@ -2184,7 +2184,7 @@ function EditorPageInner() {
     function handleReady(e: MessageEvent) {
       // Only accept theme-ready from our preview iframe
       if (iframeRef.current && e.source !== iframeRef.current.contentWindow) return;
-      if (e?.data?.type === "doable-theme-ready") pushTheme();
+      if (e?.data?.type === "orbin-theme-ready") pushTheme();
     }
     pushTheme();
     window.addEventListener("message", handleReady);
@@ -2261,22 +2261,22 @@ function EditorPageInner() {
         if (effectiveAiConfig.user_source === "custom") {
           if (effectiveAiConfig.user_provider_id) {
             setSelectedProviderId(effectiveAiConfig.user_provider_id);
-            localStorage.setItem("doable_selected_provider_id", effectiveAiConfig.user_provider_id);
+            localStorage.setItem("orbin_selected_provider_id", effectiveAiConfig.user_provider_id);
           }
           setSelectedCopilotAccountId(null);
           if (effectiveAiConfig.user_provider_model) {
             setSelectedModelId(effectiveAiConfig.user_provider_model);
-            localStorage.setItem("doable_selected_model", effectiveAiConfig.user_provider_model);
+            localStorage.setItem("orbin_selected_model", effectiveAiConfig.user_provider_model);
           }
         } else {
           if (effectiveAiConfig.user_copilot_account_id) {
             setSelectedCopilotAccountId(effectiveAiConfig.user_copilot_account_id);
-            localStorage.setItem("doable_selected_copilot_account", effectiveAiConfig.user_copilot_account_id);
+            localStorage.setItem("orbin_selected_copilot_account", effectiveAiConfig.user_copilot_account_id);
           }
           setSelectedProviderId(null);
           if (effectiveAiConfig.user_copilot_model) {
             setSelectedModelId(effectiveAiConfig.user_copilot_model);
-            localStorage.setItem("doable_selected_model", effectiveAiConfig.user_copilot_model);
+            localStorage.setItem("orbin_selected_model", effectiveAiConfig.user_copilot_model);
           }
         }
       } else {
@@ -2284,22 +2284,22 @@ function EditorPageInner() {
         if (effectiveAiConfig.default_source === "custom") {
           if (effectiveAiConfig.default_provider_id) {
             setSelectedProviderId(effectiveAiConfig.default_provider_id);
-            localStorage.setItem("doable_selected_provider_id", effectiveAiConfig.default_provider_id);
+            localStorage.setItem("orbin_selected_provider_id", effectiveAiConfig.default_provider_id);
           }
           setSelectedCopilotAccountId(null);
           if (effectiveAiConfig.default_provider_model) {
             setSelectedModelId(effectiveAiConfig.default_provider_model);
-            localStorage.setItem("doable_selected_model", effectiveAiConfig.default_provider_model);
+            localStorage.setItem("orbin_selected_model", effectiveAiConfig.default_provider_model);
           }
         } else {
           if (effectiveAiConfig.default_copilot_account_id) {
             setSelectedCopilotAccountId(effectiveAiConfig.default_copilot_account_id);
-            localStorage.setItem("doable_selected_copilot_account", effectiveAiConfig.default_copilot_account_id);
+            localStorage.setItem("orbin_selected_copilot_account", effectiveAiConfig.default_copilot_account_id);
           }
           setSelectedProviderId(null);
           if (effectiveAiConfig.default_copilot_model) {
             setSelectedModelId(effectiveAiConfig.default_copilot_model);
-            localStorage.setItem("doable_selected_model", effectiveAiConfig.default_copilot_model);
+            localStorage.setItem("orbin_selected_model", effectiveAiConfig.default_copilot_model);
           }
         }
       }
@@ -2604,7 +2604,7 @@ function EditorPageInner() {
   // PRD 10 — connector-bridge JWT delivery to opaque-origin preview iframes.
   // The SPA inside the iframe cannot read same-origin cookies (sandbox=
   // "allow-scripts" without "allow-same-origin"), so it postMessages
-  // "doable:connector-proxy-ready" on load, and we reply with a 15-min
+  // "orbin:connector-proxy-ready" on load, and we reply with a 15-min
   // JWT fetched from the project's auth-protected token endpoint.
   useEffect(() => {
     if (!rawProjectId || rawProjectId === "new") return;
@@ -2637,12 +2637,12 @@ function EditorPageInner() {
 
     async function handleReady(ev: MessageEvent) {
       if (!ev.data || typeof ev.data !== "object") return;
-      if (ev.data.type !== "doable:connector-proxy-ready") return;
+      if (ev.data.type !== "orbin:connector-proxy-ready") return;
       if (iframeRef.current && ev.source !== iframeRef.current.contentWindow) return;
       const t = await fetchToken();
       if (t && iframeRef.current?.contentWindow) {
         iframeRef.current.contentWindow.postMessage(
-          { type: "doable:connector-proxy-token", token: t },
+          { type: "orbin:connector-proxy-token", token: t },
           "*",
         );
       }
@@ -2653,8 +2653,8 @@ function EditorPageInner() {
   }, [rawProjectId]);
 
   // ─── MCP Call Bridge (DEPRECATED — connector-proxy handles all MCP calls) ─────
-  // Generated apps now use @doable/sdk's doable.mcp.call() which goes through
-  // /__doable/connector-proxy/mcp/:toolName directly. No postMessage needed.
+  // Generated apps now use @orbin/sdk's orbin.mcp.call() which goes through
+  // /__orbin/connector-proxy/mcp/:toolName directly. No postMessage needed.
 
   useEffect(() => {
     const handlePreviewMessage = (event: MessageEvent) => {
@@ -2663,7 +2663,7 @@ function EditorPageInner() {
       if (iframeRef.current && event.source !== iframeRef.current.contentWindow) return;
 
       // Handle preview error reports
-      if (event.data.type === "doable-preview-error") {
+      if (event.data.type === "orbin-preview-error") {
         const errors = event.data.errors as Array<{
           message: string;
           source?: string;
@@ -2694,7 +2694,7 @@ function EditorPageInner() {
         const sameSigCount = autoFixHistoryRef.current.filter((a) => a.signature === sig).length;
         if (sameSigCount >= 3) {
           console.warn(
-            `[Doable] Auto-fix kill-switch: same error fired ${sameSigCount + 1}× in 5min, pausing.`,
+            `[Orbin] Auto-fix kill-switch: same error fired ${sameSigCount + 1}× in 5min, pausing.`,
           );
           setAutoFixPausedReason({ kind: "hard", signature: sig, attempts: sameSigCount + 1 });
           setLiveStatus("");
@@ -2707,7 +2707,7 @@ function EditorPageInner() {
         const attempt: AutoFixAttempt = { signature: sig, ts: now, madeToolCall: false };
         autoFixHistoryRef.current.push(attempt);
 
-        console.log("[Doable] Preview error detected, auto-fixing:", errorSummary);
+        console.log("[Orbin] Preview error detected, auto-fixing:", errorSummary);
 
         // Show status immediately
         setLiveStatus("Found a preview issue — fixing it...");
@@ -2727,7 +2727,7 @@ function EditorPageInner() {
         })
           .then(async (res) => {
             if (!res.ok) {
-              console.warn("[Doable] Auto-fix request failed:", res.status);
+              console.warn("[Orbin] Auto-fix request failed:", res.status);
               autoFixInFlightRef.current = false;
               setLiveStatus("");
               return;
@@ -2833,7 +2833,7 @@ function EditorPageInner() {
               const until = Date.now() + 2 * 60_000;
               autoFixPausedUntilRef.current = until;
               setAutoFixPausedReason({ kind: "soft", until });
-              console.warn("[Doable] Auto-fix soft-pause: AI made no tool call this turn.");
+              console.warn("[Orbin] Auto-fix soft-pause: AI made no tool call this turn.");
             }
 
             // Refresh preview + file tree after fix
@@ -2845,7 +2845,7 @@ function EditorPageInner() {
             setTimeout(() => {
               if (iframeRef.current) {
                 try {
-                  iframeRef.current.contentWindow?.postMessage({ type: "doable-refresh" }, "*");
+                  iframeRef.current.contentWindow?.postMessage({ type: "orbin-refresh" }, "*");
                 } catch {
                   if (previewUrl) {
                     iframeRef.current.src = previewUrl + "?t=" + Date.now();
@@ -2861,7 +2861,7 @@ function EditorPageInner() {
       }
 
       // Handle preview loaded event
-      if (event.data.type === "doable-preview-loaded") {
+      if (event.data.type === "orbin-preview-loaded") {
         // Preview loaded successfully — clear any error status
         if (liveStatus.includes("issue") || liveStatus.includes("error") || liveStatus.includes("Fixing")) {
           setLiveStatus("");
@@ -2912,7 +2912,7 @@ function EditorPageInner() {
     if (messages.length === 0) return;
     try {
       localStorage.setItem(
-        `doable_chat_${resolvedProjectId}`,
+        `orbin_chat_${resolvedProjectId}`,
         JSON.stringify(messages),
       );
     } catch {
@@ -3433,7 +3433,7 @@ function EditorPageInner() {
       const bridge = consumeBridge(resolvedProjectId);
       if (bridge && messages.length === 0) {
         // Clean up sessionStorage (bridge makes it redundant)
-        const storageKey = `doable_initial_prompt_${resolvedProjectId}`;
+        const storageKey = `orbin_initial_prompt_${resolvedProjectId}`;
         sessionStorage.removeItem(storageKey);
 
         const trimmed = bridge.prompt.trim();
@@ -3670,10 +3670,10 @@ function EditorPageInner() {
 
     // Gap #7: a just-imported project that uses Supabase but has no Supabase
     // connection yet. Open the connect-Supabase dialog automatically so the
-    // user is prompted (and Doable then injects the creds into the sandbox)
+    // user is prompted (and Orbin then injects the creds into the sandbox)
     // instead of the app silently rendering "Supabase is not configured".
     // One-shot: consume the flag so it never re-opens on later mounts.
-    const supabaseSetupKey = `doable_supabase_setup_required_${resolvedProjectId}`;
+    const supabaseSetupKey = `orbin_supabase_setup_required_${resolvedProjectId}`;
     if (sessionStorage.getItem(supabaseSetupKey) === "1") {
       sessionStorage.removeItem(supabaseSetupKey);
       setSupabaseProvisionRequest({
@@ -3684,7 +3684,7 @@ function EditorPageInner() {
     }
 
     // ── Strategy 2: fallback — read from sessionStorage / URL param ──
-    const storageKey = `doable_initial_prompt_${resolvedProjectId}`;
+    const storageKey = `orbin_initial_prompt_${resolvedProjectId}`;
     const stored = sessionStorage.getItem(storageKey);
     const fromUrl = new URLSearchParams(window.location.search).get("prompt");
     if (stored) sessionStorage.removeItem(storageKey);
@@ -3913,9 +3913,9 @@ function EditorPageInner() {
             // Skip if we're currently showing an HTML web-slides artifact.
             if (/\/artifacts\//.test(iframeRef.current.src ?? "")) return;
             try {
-              // Use postMessage to trigger reload via injected doable-refresh listener
+              // Use postMessage to trigger reload via injected orbin-refresh listener
               // This works cross-origin (Cloudflare tunnel) without a full src reset
-              iframeRef.current.contentWindow?.postMessage({ type: "doable-refresh" }, "*");
+              iframeRef.current.contentWindow?.postMessage({ type: "orbin-refresh" }, "*");
             } catch {
               // Final fallback: reset src with cache-bust
               if (previewUrl) {
@@ -4301,7 +4301,7 @@ function EditorPageInner() {
   // ─── Visual Edit Hook ─────────────────────────────────────
   const isDesignMode = activeTab === "design";
   const visualEdit = useVisualEdit({ iframeRef, projectId: resolvedProjectId, onSendMessage: sendMessage, onSaveComplete: () => {
-    window.dispatchEvent(new CustomEvent("doable:preview-refresh"));
+    window.dispatchEvent(new CustomEvent("orbin:preview-refresh"));
   }});
 
   // Auto-activate visual edit when entering design mode
@@ -5125,14 +5125,14 @@ function EditorPageInner() {
       <header className="flex h-12 flex-shrink-0 items-center justify-between border-b border-border bg-card px-2 md:px-3">
         {/* Left: Logo + Back arrow + Project name with dropdown */}
         <div className="flex items-center gap-2.5 min-w-0">
-          {/* Doable logo icon */}
+          {/* Orbin logo icon */}
           <button
             onClick={() => router.push("/dashboard")}
             className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-brand-100 border border-brand-600 dark:bg-gradient-to-br dark:from-brand-600 dark:to-brand-700 dark:border-transparent shadow-sm shadow-brand-700/20 dark:shadow-brand-900/30 hover:brightness-95 transition-all"
             title="Back to dashboard"
           >
-            <span className="text-sm font-bold text-brand-700 dark:text-white self-end mb-0.5">D</span>
-            <span className="h-1.5 w-1.5 rounded-full bg-violet-700 dark:bg-violet-400 self-end mb-1.5 ml-0.5 shrink-0" />
+            <span className="text-sm font-bold text-brand-700 dark:text-white self-end mb-0.5">O</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-brand-700 dark:bg-brand-400 self-end mb-1.5 ml-0.5 shrink-0" />
           </button>
 
           {/* Editable project name with dropdown chevron + status subtitle */}
@@ -5581,7 +5581,7 @@ function EditorPageInner() {
                     Start a conversation
                   </h3>
                   <p className="text-[13px] text-muted-foreground max-w-[280px]">
-                    Describe what you want to build and Doable AI will generate
+                    Describe what you want to build and Orbin AI will generate
                     the code for you.
                   </p>
                   {/* Mode indicator in empty state */}
@@ -5747,7 +5747,7 @@ function EditorPageInner() {
                                 : "text-brand-700 dark:text-brand-400"
                             }`}
                           >
-                            {msg.isError ? "Error" : "Doable AI"}
+                            {msg.isError ? "Error" : "Orbin AI"}
                           </span>
                           <span className="text-[10px] text-muted-foreground">
                             {msg.timestamp}
@@ -5892,7 +5892,7 @@ function EditorPageInner() {
                                 <div className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-brand-500/20 blur-[60px] pointer-events-none rounded-full" />
                                 
                                 <div className="flex flex-col items-center relative z-10 w-full text-center">
-                                  <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-400/20 via-purple-500/20 to-transparent border border-border shadow-[0_0_30px_rgba(168,85,247,0.3)]">
+                                  <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-400/20 via-brand-500/20 to-transparent border border-border shadow-[0_0_30px_rgba(168,85,247,0.3)]">
                                     {msg.isStreaming ? (
                                       <>
                                         <Sparkles className="h-7 w-7 text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.8)] animate-pulse" />
@@ -6262,7 +6262,7 @@ function EditorPageInner() {
                       // Trigger the AI to start building — pass "agent" mode explicitly
                       setTimeout(() => {
                         sendMessage(
-                          `Start building! Here's the approved plan:\n\n**${summary}**\n\n${stepList}\n\nBuild each step in order. The full plan details are in .doable/plan.md.`,
+                          `Start building! Here's the approved plan:\n\n**${summary}**\n\n${stepList}\n\nBuild each step in order. The full plan details are in .orbin/plan.md.`,
                           undefined,
                           "agent"
                         );
@@ -6360,7 +6360,7 @@ function EditorPageInner() {
                   className="flex items-center gap-2 rounded-full border border-border bg-secondary px-4 py-2 text-[13px] font-medium text-foreground shadow-lg shadow-md hover:bg-accent hover:border-border transition-all backdrop-blur-sm"
                 >
                   <Square className="h-3 w-3 fill-current" />
-                  Stop Doable
+                  Stop Orbin
                 </button>
               </div>
             )}
@@ -6458,7 +6458,7 @@ function EditorPageInner() {
                         }
                       }}
                       onPaste={fileAttachments.handlePaste}
-                      placeholder={inputValue.length > 0 ? "" : "Ask Doable..."}
+                      placeholder={inputValue.length > 0 ? "" : "Ask Orbin..."}
                       rows={1}
                       disabled={isStreaming}
                       className="w-full max-h-[40vh] min-h-[48px] resize-none bg-transparent px-4 py-3.5 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/70 outline-none disabled:opacity-50"
@@ -7608,11 +7608,11 @@ function EditorPageInner() {
           // User cancelled the Connect popup. For ElevenLabs / voice, the AI
           // paused mid-build waiting on the connection (awaitingIntegrationConnect),
           // so it will never resume on its own. Re-prompt it to finish the voice
-          // feature using the doable.voice helper, which transparently falls back
+          // feature using the orbin.voice helper, which transparently falls back
           // to the browser's built-in speech API when ElevenLabs isn't connected.
           if (req.integrationId === "elevenlabs") {
             sendMessage(
-              "I don't want to connect ElevenLabs right now. Please continue building the voice feature using the built-in doable.voice helper — it will automatically use the browser's built-in speech API as a fallback.",
+              "I don't want to connect ElevenLabs right now. Please continue building the voice feature using the built-in orbin.voice helper — it will automatically use the browser's built-in speech API as a fallback.",
             );
           }
         }}
@@ -7625,7 +7625,7 @@ function EditorPageInner() {
           setTimeout(() => {
             if (req.integrationId === "elevenlabs") {
               sendMessage(
-                "ElevenLabs is now connected. Please continue building the voice feature using the doable.voice helper — it will now use real ElevenLabs voices.",
+                "ElevenLabs is now connected. Please continue building the voice feature using the orbin.voice helper — it will now use real ElevenLabs voices.",
               );
             } else {
               sendMessage(

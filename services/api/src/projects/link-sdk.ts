@@ -1,8 +1,8 @@
 /**
- * Links the private @doable/* workspace packages into a generated project's
+ * Links the private @orbin/* workspace packages into a generated project's
  * node_modules:
- *   - @doable/sdk   — connector-proxy / runtime helpers
- *   - @doable/data  — per-app PGlite database client (import { db } from "@doable/data")
+ *   - @orbin/sdk   — connector-proxy / runtime helpers
+ *   - @orbin/data  — per-app PGlite database client (import { db } from "@orbin/data")
  *
  * These are private workspace packages (not on npm). Generated projects use
  * `npm install`, which can't resolve workspace:* references, so we copy each
@@ -20,7 +20,7 @@ import path from "node:path";
  * ../../packages); in the Docker image the cwd is /app with packages at
  * /app/packages. The old code assumed only the dev layout, so in containers
  * it computed /packages/... and silently skipped linking — leaving
- * @doable/sdk (and @doable/data) unresolvable in every deployed app. Probe
+ * @orbin/sdk (and @orbin/data) unresolvable in every deployed app. Probe
  * the known layouts and return the first that exists.
  */
 function resolvePackageSrcDir(dirName: string): string | null {
@@ -39,7 +39,7 @@ function resolvePackageSrcDir(dirName: string): string | null {
  * Copy a private workspace package into a project's node_modules. Re-copies on
  * every call so the linked copy tracks the current source. Returns true on
  * success. The target path is derived from the package's own "name" field
- * (e.g. "@doable/data" → node_modules/@doable/data).
+ * (e.g. "@orbin/data" → node_modules/@orbin/data).
  */
 async function linkWorkspacePackage(
   projectPath: string,
@@ -63,7 +63,7 @@ async function linkWorkspacePackage(
     return false;
   }
 
-  // node_modules/@doable/sdk (split so the scope dir is created too)
+  // node_modules/@orbin/sdk (split so the scope dir is created too)
   const targetDir = path.join(projectPath, "node_modules", ...pkgName.split("/"));
   await mkdir(path.join(targetDir, "src"), { recursive: true });
 
@@ -102,15 +102,15 @@ async function linkWorkspacePackage(
 }
 
 /**
- * Link the private @doable/* workspace packages into a project's node_modules.
+ * Link the private @orbin/* workspace packages into a project's node_modules.
  * Idempotent; safe to call on every dev-server start.
  */
-export async function linkDoableSdk(projectPath: string): Promise<void> {
-  await linkWorkspacePackage(projectPath, "doable-sdk", ["index.ts", "react.ts", "server.ts"]);
-  // @doable/data — per-app DB client (src/index.ts only; index.test.ts is
+export async function linkOrbinSdk(projectPath: string): Promise<void> {
+  await linkWorkspacePackage(projectPath, "orbin-sdk", ["index.ts", "react.ts", "server.ts"]);
+  // @orbin/data — per-app DB client (src/index.ts only; index.test.ts is
   // intentionally excluded so node:test never reaches the Vite bundle).
-  await linkWorkspacePackage(projectPath, "doable-data", ["index.ts"]);
-  // @doable/ai — runtime AI client (chat + embed). Same exclusion of tests so
+  await linkWorkspacePackage(projectPath, "orbin-data", ["index.ts"]);
+  // @orbin/ai — runtime AI client (chat + embed). Same exclusion of tests so
   // they never reach the Vite bundle. Reuses the same project-scoped token
   // injected by the CONNECTOR_BRIDGE_SNIPPET (preview) and the index.html
   // snippet baked in by deploy/auto-api-key.ts:injectDataToken (published).
@@ -118,5 +118,5 @@ export async function linkDoableSdk(projectPath: string): Promise<void> {
   // thinking.ts MUST be copied too — otherwise Vite's dep pre-bundle fails to
   // resolve that re-export and the WHOLE module errors with "does not provide
   // an export named 'ai'", white-screening any generated app that imports it.
-  await linkWorkspacePackage(projectPath, "doable-ai", ["index.ts", "thinking.ts"]);
+  await linkWorkspacePackage(projectPath, "orbin-ai", ["index.ts", "thinking.ts"]);
 }

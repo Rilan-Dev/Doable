@@ -2,16 +2,16 @@
 
 When the generated app needs to interact with MCP (Model Context Protocol) servers
 at runtime — for example, querying data from an eDiscovery system, fetching records,
-or calling any connected MCP tool — use `@doable/sdk`.
+or calling any connected MCP tool — use `@orbin/sdk`.
 
 ## Usage
 
 ```ts
-import { createDoableClient } from "@doable/sdk";
-const doable = createDoableClient();
+import { createOrbinClient } from "@orbin/sdk";
+const orbin = createOrbinClient();
 
 // Call an MCP tool
-const result = await doable.mcp.call("mcp_connector_name_tool_name", {
+const result = await orbin.mcp.call("mcp_connector_name_tool_name", {
   param1: "value",
   param2: 123,
 });
@@ -26,11 +26,11 @@ if (result.success) {
 ## Discovering Available Tools
 
 ```ts
-const response = await doable.mcp.list();
+const response = await orbin.mcp.list();
 if (response.success) {
   response.data.forEach(tool => {
     console.log(tool.fullName, tool.description);
-    // tool.fullName: "mcp_hpca_mcp_search_documents" (use this in doable.mcp.call())
+    // tool.fullName: "mcp_hpca_mcp_search_documents" (use this in orbin.mcp.call())
     // tool.connectorName: "HPCA MCP"
     // tool.toolName: "search_documents"
     // tool.description: "Search documents in a case folder"
@@ -41,17 +41,17 @@ if (response.success) {
 ## React Pattern
 
 ```tsx
-import { createDoableClient } from "@doable/sdk";
+import { createOrbinClient } from "@orbin/sdk";
 import { useState, useEffect } from "react";
 
-const doable = createDoableClient();
+const orbin = createOrbinClient();
 
 function CasesList() {
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    doable.mcp.call("mcp_hpca_mcp_list_cases_and_folders", {})
+    orbin.mcp.call("mcp_hpca_mcp_list_cases_and_folders", {})
       .then(res => {
         if (res.success) setCases(res.data?.cases ?? []);
       })
@@ -65,22 +65,22 @@ function CasesList() {
 
 ## AI Chatbot / Assistant over MCP — use `runMcpAgent` (do NOT hand-roll)
 
-For a DASHBOARD or widget that displays specific data, call `doable.mcp.call(...)`
+For a DASHBOARD or widget that displays specific data, call `orbin.mcp.call(...)`
 directly in a `useEffect` (see the React Pattern above) and render `result.data`.
 
 For an AI CHATBOT / ASSISTANT — where the user asks free-form questions and the
 assistant must decide which tool(s) to call and answer from the results — DO NOT
 write your own model↔tool loop and DO NOT parse tool calls yourself. Use the
-built-in agent helper from `@doable/ai`. It discovers tools, runs the ReAct loop,
+built-in agent helper from `@orbin/ai`. It discovers tools, runs the ReAct loop,
 calls the right MCP tool, feeds the REAL result back to the model, and returns a
 final answer:
 
 ```tsx
-import { runMcpAgent } from "@doable/ai";
-import { createDoableClient } from "@doable/sdk";
+import { runMcpAgent } from "@orbin/ai";
+import { createOrbinClient } from "@orbin/sdk";
 import { useState } from "react";
 
-const doable = createDoableClient();
+const orbin = createOrbinClient();
 
 function Assistant() {
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
@@ -90,7 +90,7 @@ function Assistant() {
     setMessages((m) => [...m, { role: "user", content: userText }]);
     setBusy(true);
     const { answer } = await runMcpAgent({
-      mcp: doable.mcp,
+      mcp: orbin.mcp,
       prompt: userText,
       // optional: carry prior turns so the assistant has context
       history: messages.map((m) => ({ role: m.role, content: m.content })),
@@ -113,7 +113,7 @@ to the MCP server (`loginUrl`).
 `answer` is already CLEAN — tool results are incorporated and model "thinking" is
 already stripped. Render it directly. Do NOT write your own thinking /
 `<reasoning>` stripper or any regex over the answer. If you genuinely need to
-strip thinking from some other text, import `stripThinking` from `@doable/ai` —
+strip thinking from some other text, import `stripThinking` from `@orbin/ai` —
 never hand-write a regex literal for it (a single unescaped `/` is an "Invalid
 regular expression flag" build error that white-screens the app).
 
@@ -136,20 +136,20 @@ Tool names follow this pattern: `mcp_{connectorName}_{toolName}`
 
 Example: Connector "HPCA MCP" + Tool "get_user_info" → `mcp_hpca_mcp_get_user_info`
 
-**IMPORTANT:** This pattern applies ONLY to MCP servers. For Activepieces integrations (Slack, Gmail, ElevenLabs, etc.), use `useIntegration(integrationId, actionName)` or `doable.integrations.run(integrationId, actionName)` — do NOT prefix with `mcp_`.
+**IMPORTANT:** This pattern applies ONLY to MCP servers. For Activepieces integrations (Slack, Gmail, ElevenLabs, etc.), use `useIntegration(integrationId, actionName)` or `orbin.integrations.run(integrationId, actionName)` — do NOT prefix with `mcp_`.
 
 ## Auth — Handled Automatically
 
 Same as integrations:
-- **In preview**: Token arrives via postMessage from the Doable editor
-- **When deployed**: Uses `VITE_DOABLE_PROJECT_KEY` env var
+- **In preview**: Token arrives via postMessage from the Orbin editor
+- **When deployed**: Uses `VITE_ORBIN_PROJECT_KEY` env var
 
 ## Rules
 
 - NEVER implement a custom postMessage bridge for MCP calls
 - NEVER hardcode MCP server URLs or credentials
 - NEVER use raw fetch() to MCP endpoints
-- ALWAYS use `@doable/sdk` — it handles auth, retries, and error normalization
-- `@doable/sdk` is pre-installed — just import it, do NOT add it to package.json or call install_package for it
-- For chat/assistant UIs over MCP, ALWAYS use `runMcpAgent` from `@doable/ai` — NEVER hand-roll the tool-calling loop or parse tool calls with a regex
-- `@doable/ai` is pre-installed too — just `import { runMcpAgent, ai } from "@doable/ai"`, do NOT add it to package.json
+- ALWAYS use `@orbin/sdk` — it handles auth, retries, and error normalization
+- `@orbin/sdk` is pre-installed — just import it, do NOT add it to package.json or call install_package for it
+- For chat/assistant UIs over MCP, ALWAYS use `runMcpAgent` from `@orbin/ai` — NEVER hand-roll the tool-calling loop or parse tool calls with a regex
+- `@orbin/ai` is pre-installed too — just `import { runMcpAgent, ai } from "@orbin/ai"`, do NOT add it to package.json

@@ -11,7 +11,7 @@
 
 // Try relative import first (during local development before package
 // resolution is settled); the .js extension follows the repo's Node ESM
-// convention. Once @doable/dovault exports `defaultProfile` and the
+// convention. Once @orbin/dovault exports `defaultProfile` and the
 // SandboxProfile type, callers can switch to the named import.
 import {
   defaultProfile,

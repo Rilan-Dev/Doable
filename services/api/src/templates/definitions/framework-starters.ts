@@ -10,7 +10,7 @@ function starter(id: string, name: string, framework: string, files: Record<stri
 
 export const viteJsBlankTemplate = starter("vite-js-blank", "JavaScript (Vite)", "vite-js", {
   "package.json": JSON.stringify({
-    name: "doable-vite-js", private: true, type: "module",
+    name: "orbin-vite-js", private: true, type: "module",
     scripts: { dev: "vite", build: "vite build", preview: "vite preview" },
     devDependencies: { vite: "^8.0.0" },
   }, null, 2),
@@ -41,7 +41,7 @@ button.addEventListener("click", () => { button.textContent = "Count: " + (++cou
 
 export const tanstackStartBlankTemplate = starter("tanstack-start-blank", "TanStack Start", "tanstack-start", {
   "package.json": JSON.stringify({
-    name: "doable-tanstack-start", private: true, type: "module",
+    name: "orbin-tanstack-start", private: true, type: "module",
     scripts: { dev: "vite dev", build: "vite build" },
     dependencies: {
       "@tanstack/react-start": "^1.170.3", "@tanstack/react-router": "^1.170.3",

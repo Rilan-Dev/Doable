@@ -45,7 +45,7 @@ export function scaffolder(sql: postgres.Sql) {
      * Scaffold a project from a template.
      * Creates the full project directory structure including:
      * - All source files from the template definition
-     * - .doable/ context files (knowledge.md, instructions.md, identity.md)
+     * - .orbin/ context files (knowledge.md, instructions.md, identity.md)
      * - package.json with correct dependencies
      * - Vite config, tsconfig, tailwind config
      */
@@ -79,9 +79,9 @@ export function scaffolder(sql: postgres.Sql) {
         }
       }
 
-      // 4. Ensure .doable/ context files are written as project files too
+      // 4. Ensure .orbin/ context files are written as project files too
       // so they appear in the file tree for user visibility
-      await writeDoableContextFiles(
+      await writeOrbinContextFiles(
         sql,
         options.projectId,
         template
@@ -178,7 +178,7 @@ async function writeCodeFiles(
 
     // Replace placeholder project name if provided
     if (projectName) {
-      content = content.replace(/doable-project/g, slugify(projectName));
+      content = content.replace(/orbin-project/g, slugify(projectName));
     }
 
     await sql`
@@ -195,10 +195,10 @@ async function writeCodeFiles(
 }
 
 /**
- * Write .doable/ context files as project files so they appear
+ * Write .orbin/ context files as project files so they appear
  * in the project file tree.
  */
-async function writeDoableContextFiles(
+async function writeOrbinContextFiles(
   sql: postgres.Sql,
   projectId: string,
   template: TemplateDefinition
@@ -225,9 +225,9 @@ async function writeDoableContextFiles(
     contextFiles["instructions.md"] = buildInstructionsContent(template);
   }
 
-  // Write each context file as a .doable/ project file
+  // Write each context file as a .orbin/ project file
   for (const [filename, content] of Object.entries(contextFiles)) {
-    const filePath = `.doable/${filename}`;
+    const filePath = `.orbin/${filename}`;
     await sql`
       INSERT INTO project_files (project_id, file_path, content)
       VALUES (${projectId}, ${filePath}, ${content})

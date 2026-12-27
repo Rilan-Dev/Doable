@@ -7,7 +7,7 @@ import { detectRuntime } from "../detect-runtime.js";
 import { prepareNextPreview } from "../next-preview-workspace.js";
 
 function fixture(files: Record<string,string>, run: (root: string) => void) {
-  const root = mkdtempSync(join(tmpdir(),"doable-runtime-"));
+  const root = mkdtempSync(join(tmpdir(),"orbin-runtime-"));
   try {
     for (const [name,content] of Object.entries(files)) {
       const target = join(root,name);

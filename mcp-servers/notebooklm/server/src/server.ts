@@ -48,7 +48,7 @@ const HTTP_PORT = Number(process.env.PORT) || 3001;
 // URL, NOT localhost. In local dev the browser and server share a host, so the
 // localhost default works. In a hosted deployment, set NOTEBOOKLM_PUBLIC_URL to
 // the same public origin the Chrome extension already uses to reach this server
-// (e.g. https://staging-api.doable.me). Trailing slash is trimmed so we can
+// (e.g. https://staging-api.orbin.example). Trailing slash is trimmed so we can
 // safely append paths.
 const PUBLIC_BASE_URL = (process.env.NOTEBOOKLM_PUBLIC_URL || `http://localhost:${HTTP_PORT}`).replace(/\/+$/, "");
 
@@ -149,7 +149,7 @@ function generateJobId(): string {
 // keyed by job_id, so ANY process serving port 3001 can serve them. This matters
 // because the tool call (which runs the job and holds job.imageData in memory)
 // and the HTTP server that answers GET /infographic-image are often DIFFERENT
-// processes: Doable spawns its own stdio child for tool calls, while a separate
+// processes: Orbin spawns its own stdio child for tool calls, while a separate
 // background instance owns the HTTP port. In-memory job state is not shared
 // across those processes; the filesystem is.
 const INFOGRAPHIC_DIR = path.resolve(__dirname, "../user_data/infographics");
@@ -401,7 +401,7 @@ function registerTools(server: McpServer) {
                     `STOP here — do NOT guess or auto-pick one. Ask the user which notebook they want to use (show them the titles above), and WAIT for their reply before doing anything else. ` +
                     `Once they answer, call this same tool again with the identical url and notebook_id set to the notebookId of the one they chose.`
             }],
-            // Machine-readable "ask the user and WAIT" marker. Doable's host
+            // Machine-readable "ask the user and WAIT" marker. Orbin's host
             // reads structuredContent.userInputRequest, pauses the turn, shows a
             // choice card, and re-invokes this tool with `notebook_id` set — the
             // model never gets to auto-pick. Clients that ignore it fall back to
@@ -431,7 +431,7 @@ function registerTools(server: McpServer) {
     // the SAME call, and getClient() picks up the fresh cookies (the
     // /sync-cookies handler evicts the stale cached client).
     //
-    // isError stays true so non-Doable clients (ChatGPT / Claude Desktop), which
+    // isError stays true so non-Orbin clients (ChatGPT / Claude Desktop), which
     // ignore structuredContent, still see a proper failure with the text below.
     function buildReauthResponse(userToken: string | undefined, context: string) {
         const reauthKey = userToken || '__legacy__';
@@ -441,13 +441,13 @@ function registerTools(server: McpServer) {
             content: [{
                 type: "text" as const,
                 text: `🔐 **NotebookLM needs you to sign in again.**\n\n` +
-                    `Your Google session isn't synced. Open the Doable Chrome extension, make sure you're signed in to NotebookLM, and let it sync your cookies.\n\n` +
+                    `Your Google session isn't synced. Open the Orbin Chrome extension, make sure you're signed in to NotebookLM, and let it sync your cookies.\n\n` +
                     `STOP here — do NOT retry on your own and do NOT tell the user it simply failed. Ask the user to re-sync, WAIT for them to confirm, then call this same tool again with the identical arguments.`
             }],
             structuredContent: {
                 userInputRequest: {
                     kind: "reauth_required",
-                    prompt: "NotebookLM isn't signed in. Open the Doable Chrome extension and sync your Google session, then hit Retry.",
+                    prompt: "NotebookLM isn't signed in. Open the Orbin Chrome extension and sync your Google session, then hit Retry.",
                     choices: [
                         { label: "I've synced — retry", value: "retry" },
                         { label: "Cancel", value: "cancel" },
@@ -799,7 +799,7 @@ function registerTools(server: McpServer) {
                                         `- regenerate=false to reuse the existing infographic\n` +
                                         `- regenerate=true to generate a new one`
                                 }],
-                                // See buildDisambiguationResponse: Doable's host pauses
+                                // See buildDisambiguationResponse: Orbin's host pauses
                                 // the turn on this marker and re-invokes with `regenerate`
                                 // set to the user's choice (string coerced to boolean).
                                 structuredContent: {
@@ -1471,7 +1471,7 @@ function startHttpServer(server: McpServer) {
     //
     // Resolution order: in-memory job (same-process fast path) → on-disk file.
     // The disk fallback is essential: the process that RAN the job (often
-    // Doable's stdio child) and the process serving THIS port (a separate
+    // Orbin's stdio child) and the process serving THIS port (a separate
     // background instance) don't share memory, but they do share the
     // INFOGRAPHIC_DIR filesystem, where every completed job's image is persisted.
     expressApp.get("/infographic-image/:job_id", (req, res) => {

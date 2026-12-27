@@ -1,15 +1,15 @@
 /**
  * Runtime AI data-plane proxy (PRD ChatBotInfra ch01).
  *
- * Sibling of /__doable/data/*: same auth shape (project JWT for preview,
+ * Sibling of /__orbin/data/*: same auth shape (project JWT for preview,
  * dpk_* for deployed apps), same rate-limit window, same connector_audit
  * table. The only difference downstream is that instead of forwarding SQL to
  * the per-project PGlite worker, we forward a chat/embed payload to the
  * workspace-configured AI provider (OpenAI-compatible or Anthropic).
  *
  * Routes (mounted at "/"):
- *   POST /__doable/ai/chat   — streaming chat (SSE) by default
- *   POST /__doable/ai/embed  — batch embeddings (JSON)
+ *   POST /__orbin/ai/chat   — streaming chat (SSE) by default
+ *   POST /__orbin/ai/embed  — batch embeddings (JSON)
  *
  * Security invariants (per ch01 + ch05):
  *   - projectId/userId come from resolveAuth — never from the request body.
@@ -17,7 +17,7 @@
  *     holds a fenced, project-scoped token.
  *   - Model allow-list enforcement (ch05 §4) before the provider call.
  *   - Per-project token budget cap (ch05 §2) before the provider call.
- *   - app_user_id (x-doable-app-user) honoured ONLY on server-tier keys
+ *   - app_user_id (x-orbin-app-user) honoured ONLY on server-tier keys
  *     (impersonation guard from app-data.ts) — guarantees per-user metering
  *     cannot be spoofed by browser-exposed credentials.
  *   - Every call writes connector_audit + ai_usage_log rows.
@@ -39,15 +39,15 @@ import {
   resolveEmbeddingEngine,
   type ResolvedEmbeddingEngine,
 } from "../ai/embedding-resolver.js";
-import { createThinkingStripper } from "@doable/ai";
+import { createThinkingStripper } from "@orbin/ai";
 import {
-  DOABLE_APP_AI_MAX_INPUT_TOKENS,
-  DOABLE_APP_AI_MAX_OUTPUT_TOKENS,
-  DOABLE_APP_AI_MAX_MESSAGES,
-  DOABLE_APP_AI_MAX_EMBED_BATCH,
-  DOABLE_APP_AI_MAX_EMBED_CHARS,
-  DOABLE_APP_AI_DEFAULT_EMBED_MODEL,
-  DOABLE_APP_AI_DEFAULT_EMBED_DIMS,
+  ORBIN_APP_AI_MAX_INPUT_TOKENS,
+  ORBIN_APP_AI_MAX_OUTPUT_TOKENS,
+  ORBIN_APP_AI_MAX_MESSAGES,
+  ORBIN_APP_AI_MAX_EMBED_BATCH,
+  ORBIN_APP_AI_MAX_EMBED_CHARS,
+  ORBIN_APP_AI_DEFAULT_EMBED_MODEL,
+  ORBIN_APP_AI_DEFAULT_EMBED_DIMS,
 } from "../ai/runtime-config.js";
 
 // ── Public router ─────────────────────────────────────────────────────────
@@ -188,11 +188,11 @@ export function toolNotAllowed(auth: ResolvedAuth, op: AiOp): boolean {
   return !auth.allowedTools.includes(`ai.${op}`);
 }
 
-/** Impersonation guard — only server-tier keys may assert x-doable-app-user. */
+/** Impersonation guard — only server-tier keys may assert x-orbin-app-user. */
 export function appUserId(c: Context, auth: ResolvedAuth): string | null {
   const trustedBackend = auth.authMode === "api-key" && auth.tier === "server";
   if (trustedBackend) {
-    const hdr = c.req.header("x-doable-app-user");
+    const hdr = c.req.header("x-orbin-app-user");
     return hdr && hdr.length > 0 ? hdr : null;
   }
   return null;
@@ -338,7 +338,7 @@ export function enforceModelAllowList(
   resolvedModel: string | undefined,
   settings: ProjectAiSettings,
 ): { ok: true; model: string } | { ok: false; code: string; message: string } {
-  // Priority: chat_model_override (Doable AI tab) >
+  // Priority: chat_model_override (Orbin AI tab) >
   //           legacy default_model > workspace/engine-resolved default.
   const model = settings.chatModelOverride ?? settings.defaultModel ?? resolvedModel ?? "";
   if (!model) {
@@ -373,7 +373,7 @@ async function audit(opts: {
       INSERT INTO connector_audit
         (project_id, integration, action, user_id, status, duration_ms, error_code)
       VALUES
-        (${opts.projectId}, 'doable.ai', ${`ai.${opts.op}`}, ${opts.userId ?? null},
+        (${opts.projectId}, 'orbin.ai', ${`ai.${opts.op}`}, ${opts.userId ?? null},
          ${opts.status}, ${opts.durationMs}, ${opts.errorCode ?? null})
     `;
   } catch (err) {
@@ -400,7 +400,7 @@ async function recordUsage(opts: {
          is_runtime, app_user_id, owner_user_id, owner_workspace_id, embed_dims)
       VALUES
         (${opts.auth.userId}, ${opts.auth.workspaceId}, ${opts.auth.projectId},
-         'doable.ai', ${opts.model}, ${`runtime-${opts.op}`},
+         'orbin.ai', ${opts.model}, ${`runtime-${opts.op}`},
          ${opts.promptTokens}, ${opts.completionTokens}, ${total}, ${opts.durationMs},
          true, ${opts.appUserId}, ${opts.auth.userId}, ${opts.auth.workspaceId},
          ${opts.embedDims ?? null})
@@ -641,9 +641,9 @@ async function defaultEmbedExecutor(ctx: {
   // Matryoshka-capable models (gemini-embedding-001, text-embedding-3-*)
   // honor an OpenAI-style `dimensions` param to truncate the vector; models
   // that don't support it reject the request (400/422), so we transparently
-  // retry without the param. DOABLE_APP_AI_DEFAULT_EMBED_DIMS (default 1536,
+  // retry without the param. ORBIN_APP_AI_DEFAULT_EMBED_DIMS (default 1536,
   // matching the app-prompt's `vector(1536)` template) is the requested cap.
-  const requestedDims = DOABLE_APP_AI_DEFAULT_EMBED_DIMS;
+  const requestedDims = ORBIN_APP_AI_DEFAULT_EMBED_DIMS;
   const postEmbeddings = (includeDims: boolean) =>
     fetch(url, {
       method: "POST",
@@ -673,7 +673,7 @@ async function defaultEmbedExecutor(ctx: {
   return {
     vectors,
     model: ctx.model,
-    dimensions: vectors[0]?.length ?? DOABLE_APP_AI_DEFAULT_EMBED_DIMS,
+    dimensions: vectors[0]?.length ?? ORBIN_APP_AI_DEFAULT_EMBED_DIMS,
     prompt_tokens: json.usage?.prompt_tokens ?? 0,
   };
 }
@@ -691,8 +691,8 @@ function parseChatBody(c: Context, body: Record<string, unknown>): ChatRequestBo
   if (!Array.isArray(body.messages) || body.messages.length === 0) {
     return jsonError(c, 400, "PARAMS_INVALID", "messages[] is required and must be non-empty");
   }
-  if (body.messages.length > DOABLE_APP_AI_MAX_MESSAGES) {
-    return jsonError(c, 400, "PARAMS_INVALID", `messages[] exceeds ${DOABLE_APP_AI_MAX_MESSAGES}`);
+  if (body.messages.length > ORBIN_APP_AI_MAX_MESSAGES) {
+    return jsonError(c, 400, "PARAMS_INVALID", `messages[] exceeds ${ORBIN_APP_AI_MAX_MESSAGES}`);
   }
   for (const m of body.messages) {
     if (!isMessage(m)) {
@@ -710,13 +710,13 @@ function parseEmbedBody(c: Context, body: Record<string, unknown>): { texts: str
   if (!Array.isArray(body.texts) || body.texts.length === 0) {
     return jsonError(c, 400, "PARAMS_INVALID", "texts[] is required and must be non-empty");
   }
-  if (body.texts.length > DOABLE_APP_AI_MAX_EMBED_BATCH) {
-    return jsonError(c, 400, "PARAMS_INVALID", `texts[] exceeds ${DOABLE_APP_AI_MAX_EMBED_BATCH}`);
+  if (body.texts.length > ORBIN_APP_AI_MAX_EMBED_BATCH) {
+    return jsonError(c, 400, "PARAMS_INVALID", `texts[] exceeds ${ORBIN_APP_AI_MAX_EMBED_BATCH}`);
   }
   for (const t of body.texts) {
     if (typeof t !== "string") return jsonError(c, 400, "PARAMS_INVALID", "texts[] entries must be strings");
-    if (t.length > DOABLE_APP_AI_MAX_EMBED_CHARS) {
-      return jsonError(c, 400, "PARAMS_INVALID", `texts[] entry exceeds ${DOABLE_APP_AI_MAX_EMBED_CHARS} chars`);
+    if (t.length > ORBIN_APP_AI_MAX_EMBED_CHARS) {
+      return jsonError(c, 400, "PARAMS_INVALID", `texts[] entry exceeds ${ORBIN_APP_AI_MAX_EMBED_CHARS} chars`);
     }
   }
   return { texts: body.texts as string[] };
@@ -724,7 +724,7 @@ function parseEmbedBody(c: Context, body: Record<string, unknown>): { texts: str
 
 // ── /chat handler ────────────────────────────────────────────────────────
 
-aiProxyRoutes.post("/__doable/ai/chat", async (c) => {
+aiProxyRoutes.post("/__orbin/ai/chat", async (c) => {
   const started = Date.now();
   const auth = await resolveAuth(c);
   if (auth instanceof Response) return auth;
@@ -746,7 +746,7 @@ aiProxyRoutes.post("/__doable/ai/chat", async (c) => {
 
   const settings = await (settingsResolver ?? getProjectAiSettings)(auth.projectId);
   if (!settings.enabled) {
-    return jsonError(c, 503, "AI_DISABLED_FOR_PROJECT", "Doable AI is disabled for this project");
+    return jsonError(c, 503, "AI_DISABLED_FOR_PROJECT", "Orbin AI is disabled for this project");
   }
 
   const aiConfig = engineResolver
@@ -761,7 +761,7 @@ aiProxyRoutes.post("/__doable/ai/chat", async (c) => {
   // Inject pinned system prompt server-side (never echoed to client).
   // Priority: explicit per-call request (caller is trusted via project JWT
   // only for the request body — system prompts come from settings):
-  //   1. settings.systemPromptOverride (from the Doable AI tab)
+  //   1. settings.systemPromptOverride (from the Orbin AI tab)
   //   2. settings.systemPrompt (legacy field; kept for backward-compat)
   // We concatenate when BOTH are present so a workspace admin's pinned
   // safety prompt can't be silently replaced by a per-project override.
@@ -777,8 +777,8 @@ aiProxyRoutes.post("/__doable/ai/chat", async (c) => {
   // OOB floor: MCP-tool-driven in-app assistants feed real tool JSON back into the
   // model, which easily exceeds the legacy 8000 default. Use at least 32k unless a
   // project has set its own explicit maxInputTokens (which still takes precedence).
-  const inputCap = settings.maxInputTokens ?? Math.max(DOABLE_APP_AI_MAX_INPUT_TOKENS, 32000);
-  const outputCap = settings.maxOutputTokens ?? DOABLE_APP_AI_MAX_OUTPUT_TOKENS;
+  const inputCap = settings.maxInputTokens ?? Math.max(ORBIN_APP_AI_MAX_INPUT_TOKENS, 32000);
+  const outputCap = settings.maxOutputTokens ?? ORBIN_APP_AI_MAX_OUTPUT_TOKENS;
   const requestedMax = parsed.max_tokens ?? outputCap;
   const maxTokens = Math.min(requestedMax, outputCap);
 
@@ -947,7 +947,7 @@ aiProxyRoutes.post("/__doable/ai/chat", async (c) => {
 
 // ── /embed handler ───────────────────────────────────────────────────────
 
-aiProxyRoutes.post("/__doable/ai/embed", async (c) => {
+aiProxyRoutes.post("/__orbin/ai/embed", async (c) => {
   const started = Date.now();
   const auth = await resolveAuth(c);
   if (auth instanceof Response) return auth;
@@ -969,13 +969,13 @@ aiProxyRoutes.post("/__doable/ai/embed", async (c) => {
 
   const settings = await (settingsResolver ?? getProjectAiSettings)(auth.projectId);
   if (!settings.enabled) {
-    return jsonError(c, 503, "AI_DISABLED_FOR_PROJECT", "Doable AI is disabled for this project");
+    return jsonError(c, 503, "AI_DISABLED_FOR_PROJECT", "Orbin AI is disabled for this project");
   }
 
   // Embedding-specific resolver — different from chat. Walks project →
   // workspace → platform-default (set in /setup or /admin/embedding-provider).
   // `embedding_model_override` (096) wins over `embedding_model` (095) so the
-  // Doable AI tab can rebind a project to a new model without dropping the
+  // Orbin AI tab can rebind a project to a new model without dropping the
   // legacy column (which may still be used by older project_ai_settings rows).
   const effectiveEmbeddingModel =
     settings.embeddingModelOverride ?? settings.embeddingModel;
@@ -994,7 +994,7 @@ aiProxyRoutes.post("/__doable/ai/embed", async (c) => {
       "No embedding provider configured. Set one in /setup or /admin/ai-settings.",
     );
   }
-  const model = embedConfig.model || DOABLE_APP_AI_DEFAULT_EMBED_MODEL;
+  const model = embedConfig.model || ORBIN_APP_AI_DEFAULT_EMBED_MODEL;
   const provider = embedConfig.provider;
 
   const endUser = appUserId(c, auth);
@@ -1043,13 +1043,13 @@ aiProxyRoutes.post("/__doable/ai/embed", async (c) => {
 
 // ── CORS preflight ───────────────────────────────────────────────────────
 
-aiProxyRoutes.options("/__doable/ai/*", (c) =>
+aiProxyRoutes.options("/__orbin/ai/*", (c) =>
   new Response(null, {
     status: 204,
     headers: {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "content-type, authorization, x-doable-app-user",
+      "Access-Control-Allow-Headers": "content-type, authorization, x-orbin-app-user",
       "Access-Control-Max-Age": "86400",
     },
   }),

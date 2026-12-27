@@ -3,12 +3,12 @@ import { sql } from "../db/index.js";
 import { reconcileProcessAppsOnBoot, startProcessApp } from "./process-supervisor.js";
 import { getProjectPath } from "../ai/project-files.js";
 
-/** Managed detached-process apps carry a `doable-proc:<slug>:<pid>` marker in
+/** Managed detached-process apps carry a `orbin-proc:<slug>:<pid>` marker in
  *  systemd_unit instead of a real unit name. The systemd-specific loops below
  *  (boot reconcile, idle-stop) must skip these — they're owned by
  *  process-supervisor.ts, not systemctl. */
 function isProcessUnit(systemdUnit: string | null | undefined): boolean {
-  return typeof systemdUnit === "string" && systemdUnit.startsWith("doable-proc:");
+  return typeof systemdUnit === "string" && systemdUnit.startsWith("orbin-proc:");
 }
 
 interface SupervisorHandle {
@@ -16,7 +16,7 @@ interface SupervisorHandle {
 }
 
 /**
- * Subscribe to systemd journal for doable-app@* unit state changes.
+ * Subscribe to systemd journal for orbin-app@* unit state changes.
  * On unit failure: bump fail_count, set state='failed'.
  * On unit active: set state='running'.
  * On unit inactive: set state='stopped'.
@@ -48,11 +48,11 @@ export function startSupervisor(): SupervisorHandle {
   function attach(): void {
     if (stopped) return;
     // journalctl emits one JSON object per line on stdout.
-    // -u 'doable-app@*' matches the per-app units.
+    // -u 'orbin-app@*' matches the per-app units.
     // -f follows; -o json gives structured output; --no-pager required for streaming.
     child = spawn(
       "journalctl",
-      ["-u", "doable-app@*.service", "-f", "-o", "json", "--no-pager", "-n", "0"],
+      ["-u", "orbin-app@*.service", "-f", "-o", "json", "--no-pager", "-n", "0"],
       { stdio: ["ignore", "pipe", "pipe"] },
     );
 
@@ -112,7 +112,7 @@ async function handleJournalLine(line: string): Promise<void> {
   }
 
   const unit = typeof entry["_SYSTEMD_UNIT"] === "string" ? entry["_SYSTEMD_UNIT"] : null;
-  if (!unit || !unit.startsWith("doable-app@") || !unit.endsWith(".service")) return;
+  if (!unit || !unit.startsWith("orbin-app@") || !unit.endsWith(".service")) return;
 
   // We're interested in unit-state messages: MESSAGE_ID 39f53479d3a045ac8e11786248231fbf is "unit started"
   // and 7d4958e842da4a758f6c1cedaedd8c9a is "unit failed". Simpler: parse the MESSAGE field.
@@ -145,7 +145,7 @@ async function reconcileOnBoot(): Promise<void> {
     SELECT project_id, systemd_unit
     FROM project_runtime
     WHERE state IN ('running','starting') AND systemd_unit IS NOT NULL
-      AND systemd_unit NOT LIKE 'doable-proc:%'
+      AND systemd_unit NOT LIKE 'orbin-proc:%'
   `;
   for (const row of rows) {
     if (!row.systemd_unit) continue;
@@ -323,7 +323,7 @@ export function startIdleDetection(): { stop: () => void } {
         WHERE state = 'running'
           AND runtime_kind = 'process'
           AND systemd_unit IS NOT NULL
-          AND systemd_unit NOT LIKE 'doable-proc:%'
+          AND systemd_unit NOT LIKE 'orbin-proc:%'
           AND (
             last_active_at IS NULL
             OR last_active_at < now() - interval '30 minutes'

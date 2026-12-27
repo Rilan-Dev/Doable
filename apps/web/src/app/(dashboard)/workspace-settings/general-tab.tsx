@@ -39,7 +39,7 @@ import { apiGetAiDefaults, apiUpdateAiDefaults } from "@/lib/api";
 
 // Mirrors `services/api/src/frameworks/init.ts:DEFAULT_ENABLED`. The 6
 // other framework adapters were removed; backups are at
-// ~/Documents/doable-disabled-frameworks-backup-<date>/.
+// ~/Documents/orbin-disabled-frameworks-backup-<date>/.
 const FRAMEWORK_OPTIONS = [
   { id: "", label: "No default (let users choose)" },
   { id: "vite-react", label: "React (Vite)" },
@@ -85,8 +85,8 @@ function DefaultFrameworkSection({ workspaceId, isAdmin }: { workspaceId: string
   return (
     <section className="rounded-xl border border-border bg-card p-6 mb-6">
       <div className="flex items-center gap-3 mb-5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-600/20">
-          <Layers className="h-5 w-5 text-violet-400" />
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-600/20">
+          <Layers className="h-5 w-5 text-brand-400" />
         </div>
         <div>
           <h2 className="text-lg font-semibold text-foreground">Default framework</h2>
@@ -308,8 +308,8 @@ export function GeneralTab({
       {isAdmin && invites.length > 0 && (
         <section className="rounded-xl border border-border bg-card p-6 mb-6">
           <div className="flex items-center gap-3 mb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-600/20">
-              <Mail className="h-5 w-5 text-purple-400" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-600/20">
+              <Mail className="h-5 w-5 text-brand-400" />
             </div>
             <div>
               <h2 className="text-lg font-semibold text-foreground">Pending Invites</h2>

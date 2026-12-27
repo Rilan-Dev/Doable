@@ -17,14 +17,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-process.env.DOABLE_APP_DB_READY_MS = process.env.DOABLE_APP_DB_READY_MS ?? "60000";
+process.env.ORBIN_APP_DB_READY_MS = process.env.ORBIN_APP_DB_READY_MS ?? "60000";
 
 const { runOnProject, shutdownDataPool } = await import("../../../../../data-worker/pool.js");
 const { DataBuiltinTransport } = await import("../../transport.js");
 import type { WorkerRequest, WorkerResponse } from "../../../../../data-worker/types.js";
 
 let tmp: string;
-before(async () => { tmp = await mkdtemp(path.join(tmpdir(), "doable-mcpdata-")); });
+before(async () => { tmp = await mkdtemp(path.join(tmpdir(), "orbin-mcpdata-")); });
 after(async () => { await shutdownDataPool(); await rm(tmp, { recursive: true, force: true }).catch(() => {}); });
 
 function rpc(method: string, params?: Record<string, unknown>) {
@@ -38,7 +38,7 @@ test("migrate (idempotent) + ::text RLS + data.inspect threads identity", { time
   const projectId = randomUUID();
   const dataDir = path.join(tmp, projectId, "app.db");
   const endpoint = process.platform === "win32"
-    ? `\\\\.\\pipe\\doable-db-mcp-${projectId}`
+    ? `\\\\.\\pipe\\orbin-db-mcp-${projectId}`
     : path.join(tmp, projectId, "db.sock");
 
   const exec = (pid: string, req: Omit<WorkerRequest, "id">): Promise<WorkerResponse> =>
@@ -61,13 +61,13 @@ test("migrate (idempotent) + ::text RLS + data.inspect threads identity", { time
   assert.equal(m2.reason, "already_applied");
   assert.equal(m2.sql_hash_matches, true);
 
-  // data.schema sees the table with RLS enabled + a policy (and hides _doable_migrations).
+  // data.schema sees the table with RLS enabled + a policy (and hides _orbin_migrations).
   const schema = content(await t.sendRequest(rpc("tools/call", { name: "data.schema" })));
   const tables = schema.tables as Array<{ name: string; rls_enabled: boolean; policies: unknown[] }>;
   const leads = tables.find((x) => x.name === "leads")!;
   assert.equal(leads.rls_enabled, true);
   assert.equal(leads.policies.length >= 1, true);
-  assert.equal(tables.some((x) => x.name.startsWith("_doable_")), false);
+  assert.equal(tables.some((x) => x.name.startsWith("_orbin_")), false);
 
   // Insert two rows as different users via data.query.
   await t.sendRequest(rpc("tools/call", { name: "data.query", arguments: { sql: "INSERT INTO leads(created_by,title) VALUES ($1,$2)", params: ["u1", "one"], app_user_id: "u1" } }));

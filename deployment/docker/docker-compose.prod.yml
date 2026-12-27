@@ -1,18 +1,18 @@
 # ==============================================================================
-# Doable — Pre-built production compose (pulls from ghcr.io)
+# Orbin — Pre-built production compose (pulls from ghcr.io)
 # ==============================================================================
 # Same service topology as docker-compose.yml, but `image:` instead of `build:`.
 # Use this when you don't want to build from source — `docker compose pull`
 # fetches the published images in ~30s instead of a 5-10min multi-stage build.
 #
 # Quick start:
-#   curl -O https://raw.githubusercontent.com/doable-me/doable/main/deployment/docker/docker-compose.prod.yml
-#   curl -O https://raw.githubusercontent.com/doable-me/doable/main/deployment/docker/setup.sh
+#   curl -O https://raw.githubusercontent.com/orbin-me/orbin/main/deployment/docker/docker-compose.prod.yml
+#   curl -O https://raw.githubusercontent.com/orbin-me/orbin/main/deployment/docker/setup.sh
 #   chmod +x setup.sh
-#   DOMAIN=app.example.com DOABLE_PREBUILT=true ./setup.sh
+#   DOMAIN=app.example.com ORBIN_PREBUILT=true ./setup.sh
 #
 # To pin a specific release instead of `latest`:
-#   DOABLE_IMAGE_TAG=v1.2.3 docker compose -f docker-compose.prod.yml up -d
+#   ORBIN_IMAGE_TAG=v1.2.3 docker compose -f docker-compose.prod.yml up -d
 #
 # To use the source-build path instead (for development or local forks), use
 # docker-compose.yml — same env contract, builds locally.
@@ -22,10 +22,10 @@ services:
   # --- PostgreSQL with pgvector ---
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: doable-postgres
+    container_name: orbin-postgres
     restart: unless-stopped
     # No host port — postgres is reached only over docker internal DNS
-    # (`postgres:5432`). Use `docker compose exec postgres psql -U doable`
+    # (`postgres:5432`). Use `docker compose exec postgres psql -U orbin`
     # for local debugging.
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-doable}
@@ -33,7 +33,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-doable}
       # Password for the runtime-only doable_app role. See docker-compose.yml
       # for the full rationale + 02-roles.sh for what it creates.
-      DOABLE_APP_PASSWORD: ${DOABLE_APP_PASSWORD:?Set DOABLE_APP_PASSWORD in deployment/docker/.env — run ./deployment/docker/setup.sh to generate}
+      ORBIN_APP_PASSWORD: ${ORBIN_APP_PASSWORD:?Set ORBIN_APP_PASSWORD in deployment/docker/.env — run ./deployment/docker/setup.sh to generate}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
@@ -56,8 +56,8 @@ services:
 
   # --- Run database migrations ---
   migrate:
-    image: ghcr.io/doable-me/doable-migrate:${DOABLE_IMAGE_TAG:-latest}
-    container_name: doable-migrate
+    image: ghcr.io/orbin-me/orbin-migrate:${ORBIN_IMAGE_TAG:-latest}
+    container_name: orbin-migrate
     depends_on:
       postgres:
         condition: service_healthy
@@ -72,8 +72,8 @@ services:
 
   # --- API server (Hono) ---
   api:
-    image: ghcr.io/doable-me/doable-api:${DOABLE_IMAGE_TAG:-latest}
-    container_name: doable-api
+    image: ghcr.io/orbin-me/orbin-api:${ORBIN_IMAGE_TAG:-latest}
+    container_name: orbin-api
     restart: unless-stopped
     # No host port — api is reached only via Caddy's /api/* reverse proxy
     # and by ws/migrate/web over docker internal DNS (`api:4000`).
@@ -90,10 +90,10 @@ services:
     environment:
       # Runtime-only role (CRUD on public, no DDL). See docker-compose.yml +
       # 02-roles.sh for the role-separation rationale.
-      DATABASE_URL: postgres://doable_app:${DOABLE_APP_PASSWORD:?DOABLE_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}@postgres:5432/${POSTGRES_DB:-doable}
+      DATABASE_URL: postgres://doable_app:${ORBIN_APP_PASSWORD:?ORBIN_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}@postgres:5432/${POSTGRES_DB:-doable}
       DATABASE_POOL_SIZE: 20
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in deployment/docker/.env}
-      JWT_ISSUER: doable
+      JWT_ISSUER: orbin
       JWT_ACCESS_TOKEN_EXPIRES_IN: 15m
       JWT_REFRESH_TOKEN_EXPIRES_IN: 7d
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in deployment/docker/.env}
@@ -147,20 +147,20 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       PROJECTS_ROOT: ./projects
       REDIS_URL: ${REDIS_URL:-}
-      DOABLE_KEK: ${DOABLE_KEK:?Set DOABLE_KEK in deployment/docker/.env — openssl rand -base64 32}
+      ORBIN_KEK: ${ORBIN_KEK:?Set ORBIN_KEK in deployment/docker/.env — openssl rand -base64 32}
       INSTALL_BOOTSTRAP_TOKEN: ${INSTALL_BOOTSTRAP_TOKEN:-}
       INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT: ${INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT:-}
       RATE_LIMIT_DISABLED: ${RATE_LIMIT_DISABLED:-}
       # AI subprocess sandbox — see docker-compose.yml for the full rationale
       # on why both env vars must be set in lockstep and why the OOB default
       # is `off` (bwrap's mount() is blocked by Docker's default seccomp).
-      DOABLE_HARDENING: ${DOABLE_HARDENING:-off}
-      DOABLE_HARDENING_LEVEL: ${DOABLE_HARDENING_LEVEL:-off}
-      DOABLE_SANDBOX_INSTALL: ${DOABLE_SANDBOX_INSTALL:-0}
-      # Per-app database + AI runtime. ON by default; set DOABLE_APP_DB_ENABLED=0
-      # / DOABLE_APP_AI_ENABLED=0 in deployment/docker/.env to disable.
-      DOABLE_APP_DB_ENABLED: ${DOABLE_APP_DB_ENABLED:-1}
-      DOABLE_APP_AI_ENABLED: ${DOABLE_APP_AI_ENABLED:-1}
+      ORBIN_HARDENING: ${ORBIN_HARDENING:-off}
+      ORBIN_HARDENING_LEVEL: ${ORBIN_HARDENING_LEVEL:-off}
+      ORBIN_SANDBOX_INSTALL: ${ORBIN_SANDBOX_INSTALL:-0}
+      # Per-app database + AI runtime. ON by default; set ORBIN_APP_DB_ENABLED=0
+      # / ORBIN_APP_AI_ENABLED=0 in deployment/docker/.env to disable.
+      ORBIN_APP_DB_ENABLED: ${ORBIN_APP_DB_ENABLED:-1}
+      ORBIN_APP_AI_ENABLED: ${ORBIN_APP_AI_ENABLED:-1}
     volumes:
       - api_projects:/app/services/api/projects
       - api_thumbnails:/app/services/api/thumbnails
@@ -171,8 +171,8 @@ services:
 
   # --- WebSocket server (Yjs CRDT) ---
   ws:
-    image: ghcr.io/doable-me/doable-ws:${DOABLE_IMAGE_TAG:-latest}
-    container_name: doable-ws
+    image: ghcr.io/orbin-me/orbin-ws:${ORBIN_IMAGE_TAG:-latest}
+    container_name: orbin-ws
     restart: unless-stopped
     # No host port — ws is reached only via Caddy at /ws (browser → caddy
     # → ws:4001) and by api over docker internal DNS. Healthcheck uses
@@ -188,7 +188,7 @@ services:
         condition: service_completed_successfully
     environment:
       # Same runtime role as api. See docker-compose.yml.
-      DATABASE_URL: postgres://doable_app:${DOABLE_APP_PASSWORD:?DOABLE_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}@postgres:5432/${POSTGRES_DB:-doable}
+      DATABASE_URL: postgres://doable_app:${ORBIN_APP_PASSWORD:?ORBIN_APP_PASSWORD is required — run ./deployment/docker/setup.sh to generate}@postgres:5432/${POSTGRES_DB:-doable}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in deployment/docker/.env}
       WS_PORT: 4001
       WS_HOST: 127.0.0.1
@@ -196,9 +196,9 @@ services:
       API_URL: http://api:4000
       NODE_ENV: ${NODE_ENV:-production}
       REDIS_URL: ${REDIS_URL:-}
-      DOABLE_KEK: ${DOABLE_KEK:?Set DOABLE_KEK in deployment/docker/.env — openssl rand -base64 32}
+      ORBIN_KEK: ${ORBIN_KEK:?Set ORBIN_KEK in deployment/docker/.env — openssl rand -base64 32}
       # See docker-compose.yml for why this env is needed.
-      DOABLE_PROJECTS_DIR: /app/services/ws/projects
+      ORBIN_PROJECTS_DIR: /app/services/ws/projects
     volumes:
       - ws_projects:/app/services/ws/projects
     security_opt:
@@ -208,8 +208,8 @@ services:
 
   # --- Web frontend (Next.js) ---
   web:
-    image: ghcr.io/doable-me/doable-web:${DOABLE_IMAGE_TAG:-latest}
-    container_name: doable-web
+    image: ghcr.io/orbin-me/orbin-web:${ORBIN_IMAGE_TAG:-latest}
+    container_name: orbin-web
     restart: unless-stopped
     # No host port — web is reached only through Caddy (browser → caddy
     # catch-all → web:3000 via docker internal DNS).
@@ -245,14 +245,14 @@ services:
   # uses the same `caddy:2-alpine` image (no ghcr-prebuilt variant needed).
   caddy:
     image: caddy:2-alpine
-    container_name: doable-caddy
+    container_name: orbin-caddy
     restart: unless-stopped
     ports:
-      - "${DOABLE_BIND_ADDR:-127.0.0.1}:80:80"
-      - "${DOABLE_BIND_ADDR:-127.0.0.1}:443:443"
+      - "${ORBIN_BIND_ADDR:-127.0.0.1}:80:80"
+      - "${ORBIN_BIND_ADDR:-127.0.0.1}:443:443"
     environment:
-      DOABLE_SITE: ${DOABLE_SITE:-localhost}
-      DOABLE_TLS: ${DOABLE_TLS:-/certs/cert.pem /certs/key.pem}
+      ORBIN_SITE: ${ORBIN_SITE:-localhost}
+      ORBIN_TLS: ${ORBIN_TLS:-/certs/cert.pem /certs/key.pem}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/certs:ro

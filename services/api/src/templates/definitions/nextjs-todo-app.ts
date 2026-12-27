@@ -19,7 +19,7 @@ const APP_PAGE = `"use client";
 import { useState, useEffect, useCallback } from "react";
 import type { Todo, TodoFilter, Priority } from "./types";
 
-const STORAGE_KEY = "doable-nextjs-todos";
+const STORAGE_KEY = "orbin-nextjs-todos";
 
 function loadTodos(): Todo[] {
   if (typeof window === "undefined") return [];

@@ -1,6 +1,6 @@
 import { createMiddleware } from "hono/factory";
 import { recordSpan } from "../integrations/xray.js";
-import { getKVStore } from "@doable/shared/kv-store.js";
+import { getKVStore } from "@orbin/shared/kv-store.js";
 
 interface RateLimitOptions {
   /** Time window in milliseconds */

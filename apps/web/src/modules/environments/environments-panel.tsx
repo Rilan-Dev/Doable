@@ -37,7 +37,7 @@ function InstalledMarketplaceListings({ workspaceId, onChange }: { workspaceId: 
     <div className="rounded-lg border bg-card">
       <div className="flex items-center justify-between border-b px-3 py-2">
         <div className="flex items-center gap-2">
-          <Store className="h-3.5 w-3.5 text-violet-400" />
+          <Store className="h-3.5 w-3.5 text-brand-400" />
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Installed from Marketplace</h3>
           <Badge variant="secondary" className="text-[10px]">{installs.length}</Badge>
         </div>
@@ -48,7 +48,7 @@ function InstalledMarketplaceListings({ workspaceId, onChange }: { workspaceId: 
       <ul className="divide-y">
         {installs.map((inst) => (
           <li key={inst.id} className="flex items-center gap-3 px-3 py-2.5">
-            <Store className="h-4 w-4 shrink-0 text-violet-400" />
+            <Store className="h-4 w-4 shrink-0 text-brand-400" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-foreground truncate">
                 {inst.listing_title ?? "Marketplace listing"}

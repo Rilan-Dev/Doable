@@ -47,7 +47,7 @@ export function EnvironmentsTab({ project }: { project: ApiProject }) {
   }, [workspaceId, project.id]);
 
   const COLOR_MAP: Record<string, string> = {
-    blue: "bg-blue-500", green: "bg-green-500", purple: "bg-purple-500",
+    blue: "bg-blue-500", green: "bg-green-500", purple: "bg-brand-500",
     orange: "bg-orange-500", pink: "bg-pink-500", yellow: "bg-yellow-500",
     red: "bg-red-500", teal: "bg-teal-500",
   };

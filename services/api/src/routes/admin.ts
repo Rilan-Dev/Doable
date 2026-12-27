@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { sql } from "../db/index.js";
-import { featureFlagQueries } from "@doable/db";
+import { featureFlagQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { adminFeatureRoutes } from "./admin-features.js";
 import { adminUserRoutes } from "./admin-users.js";

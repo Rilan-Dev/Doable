@@ -1,4 +1,4 @@
-import type { AiProviderType } from "@doable/shared";
+import type { AiProviderType } from "@orbin/shared";
 
 /**
  * Whether an AI account/provider is shared with the whole workspace

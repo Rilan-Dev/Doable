@@ -4,12 +4,12 @@
  * Currently ships only `vite-react` and `nextjs-app`. Six other adapters
  * (nuxt, sveltekit, astro, django, fastapi, hono) were removed along with
  * their templates and AI prompt files — see
- * `~/Documents/doable-disabled-frameworks-backup-<date>/` for the
+ * `~/Documents/orbin-disabled-frameworks-backup-<date>/` for the
  * removed sources. To bring them back: restore the files, re-add the
  * imports + register() calls below, and add their entries to the dialog
  * in `apps/web/src/modules/dashboard/components/create-project-dialog.tsx`.
  *
- * `DOABLE_ENABLED_FRAMEWORKS` env (comma-separated ids) further gates
+ * `ORBIN_ENABLED_FRAMEWORKS` env (comma-separated ids) further gates
  * which of the registered adapters are actually exposed to the UI. Default
  * matches the shipped set, so leaving it unset is the right behaviour.
  *
@@ -54,7 +54,7 @@ export function setCachedEnabledFrameworks(ids: Set<string>): void {
  *  If the admin has updated frameworks at runtime, uses the cached value. */
 export function getEnabledFrameworkIds(): Set<string> {
   if (_cachedEnabled) return _cachedEnabled;
-  const raw = (process.env.DOABLE_ENABLED_FRAMEWORKS ?? DEFAULT_ENABLED).trim();
+  const raw = (process.env.ORBIN_ENABLED_FRAMEWORKS ?? DEFAULT_ENABLED).trim();
   return new Set(
     raw
       .split(",")

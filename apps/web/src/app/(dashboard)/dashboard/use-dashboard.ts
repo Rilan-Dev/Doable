@@ -15,13 +15,13 @@ import {
 import { startBridge, onBridgeStatus, type BridgeStatus } from "@/lib/prompt-bridge";
 import { useToasts } from "@/hooks/use-toasts";
 import { DASHBOARD_EVENTS, emitDashboardEvent, type DashboardFilter } from "@/components/dashboard/sidebar";
-import type { Folder } from "@doable/shared";
+import type { Folder } from "@orbin/shared";
 import type { ViewMode, StatusFilter, SortKey, SortDir } from "./dashboard-constants";
 import { VIEW_MODE_KEY } from "./dashboard-constants";
 import { useRotatingGreeting, useContextMenu } from "./dashboard-hooks";
 
 const PAGE_SIZE = 12;
-const WS_KEY = "doable_active_workspace_id";
+const WS_KEY = "orbin_active_workspace_id";
 
 export function useDashboard() {
   const router = useRouter();
@@ -31,7 +31,7 @@ export function useDashboard() {
     setPrompt((prev) => (prev ? prev + " " + transcript : transcript));
   });
   // Surface voice-input failures to the user instead of swallowing them
-  // silently (see doableinfo/microphone_bug.md).
+  // silently (see orbininfo/microphone_bug.md).
   useEffect(() => {
     if (speechRecognition.error) {
       addToast("error", speechRecognition.error);
@@ -256,7 +256,7 @@ export function useDashboard() {
     setIsCreating(true); setCreatingStatus("Creating project…");
     try {
       const text = inputText.trim() || "See attached file(s)";
-      const activeWsId = typeof window !== "undefined" ? localStorage.getItem("doable_active_workspace_id") ?? undefined : undefined;
+      const activeWsId = typeof window !== "undefined" ? localStorage.getItem("orbin_active_workspace_id") ?? undefined : undefined;
       // API caps: name ≤100, description ≤500, prompt ≤5000. Slice each so
       // long prompts don't trip validation on the server.
       const res = await apiCreateProject({
@@ -267,7 +267,7 @@ export function useDashboard() {
         frameworkId: frameworkId ?? undefined,
       });
       const projectId = res.data.id;
-      sessionStorage.setItem(`doable_initial_prompt_${projectId}`, JSON.stringify({ prompt: text, attachments: imageAttachments.attachments }));
+      sessionStorage.setItem(`orbin_initial_prompt_${projectId}`, JSON.stringify({ prompt: text, attachments: imageAttachments.attachments }));
       setCreatingStatus("Connecting to AI…");
       const mode = startMode === "plan" ? "plan" : "agent";
       const { accessToken } = getStoredTokens();

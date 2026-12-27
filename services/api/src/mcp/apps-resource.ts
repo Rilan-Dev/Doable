@@ -32,7 +32,7 @@ export interface ToolDescription {
  * Pass `connectorId` so the event is attributable to the specific connector.
  */
 export function detectAppsInToolList(connectorId: string, tools: ToolDescription[]): void {
-  const tracer = getTracer("doable-api/mcp-apps");
+  const tracer = getTracer("orbin-api/mcp-apps");
   const span = tracer.startSpan("mcp.app.detect", {
     kind: SpanKind.INTERNAL,
     attributes: {
@@ -66,7 +66,7 @@ export async function tracedAppResourceFetch<T>(
   args: { connectorId: string; resourceUri: string },
   fetcher: () => Promise<T>,
 ): Promise<T> {
-  const tracer = getTracer("doable-api/mcp-apps");
+  const tracer = getTracer("orbin-api/mcp-apps");
   const span = tracer.startSpan("mcp.app.resource_fetch", {
     kind: SpanKind.CLIENT,
     attributes: {

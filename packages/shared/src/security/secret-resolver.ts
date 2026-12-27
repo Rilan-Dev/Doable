@@ -49,8 +49,8 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
 const AUTOGEN_SECRETS = ["JWT_SECRET", "ENCRYPTION_KEY", "INTERNAL_SECRET"] as const;
 
 function findRepoRoot(): string {
-  // Walk up from cwd to the monorepo marker. `pnpm --filter @doable/api dev`
-  // and `… @doable/ws dev` may run with cwd set to each package dir, but the
+  // Walk up from cwd to the monorepo marker. `pnpm --filter @orbin/api dev`
+  // and `… @orbin/ws dev` may run with cwd set to each package dir, but the
   // marker lives at the repo root — so both processes converge on the SAME
   // root → the SAME secrets file → identical JWT_SECRET / INTERNAL_SECRET.
   let dir = process.cwd();
@@ -75,10 +75,10 @@ function findRepoRoot(): string {
  * covers read-only repo checkouts. An explicit override short-circuits both.
  */
 function secretsFileCandidates(): string[] {
-  if (process.env.DOABLE_SECRETS_FILE) return [process.env.DOABLE_SECRETS_FILE];
+  if (process.env.ORBIN_SECRETS_FILE) return [process.env.ORBIN_SECRETS_FILE];
   return [
-    path.join(findRepoRoot(), ".doable-data", "dev-secrets.json"),
-    path.join(os.homedir(), ".doable", "dev-secrets.json"),
+    path.join(findRepoRoot(), ".orbin-data", "dev-secrets.json"),
+    path.join(os.homedir(), ".orbin", "dev-secrets.json"),
   ];
 }
 

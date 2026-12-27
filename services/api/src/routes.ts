@@ -58,13 +58,13 @@ import { appDataRoutes } from "./routes/app-data.js";
 import { appAuthRoutes } from "./routes/app-auth.js";
 import { dataTokenRoutes } from "./routes/projects/data-token.js";
 import { mcpAppsDataRoutes } from "./routes/mcp-apps-data.js";
-import { DOABLE_APP_DB_ENABLED } from "./data-worker/config.js";
+import { ORBIN_APP_DB_ENABLED } from "./data-worker/config.js";
 // Runtime AI data-plane (PRD ChatBotInfra). Mounted only when the feature flag is on.
 import { aiProxyRoutes } from "./routes/ai-proxy.js";
 import { aiSettingsRoutes as projectAiSettingsRoutes } from "./routes/projects/ai-settings.js";
 import { embeddingsRoutes as projectEmbeddingsRoutes } from "./routes/projects/embeddings.js";
 import { workspaceAiExtrasRoutes } from "./routes/workspaces/ai-extras.js";
-import { DOABLE_APP_AI_ENABLED } from "./ai/runtime-config.js";
+import { ORBIN_APP_AI_ENABLED } from "./ai/runtime-config.js";
 import { geminiProxyRoutes } from "./routes/gemini-proxy.js";
 import { compatProxyRoutes } from "./routes/compat-proxy.js";
 
@@ -86,16 +86,16 @@ app.route("/", previewRoutes);
 // BEFORE any subrouter that installs `.use("*", authMiddleware)` on "/" so
 // the extension's tokenless requests don't get intercepted by auth.
 app.route("/", notebooklmRoutes);
-// Connector-bridge proxy — POST /__doable/connector-proxy/:integration/:action.
+// Connector-bridge proxy — POST /__orbin/connector-proxy/:integration/:action.
 // Lets static-kind generated apps reach connected integrations server-side
 // without ever holding the raw secret. JWT-protected, allowlist-gated, audited.
 app.route("/", connectorProxyRoutes);
-// Per-app DB data plane (/__doable/data/*), settings data-token minter, and the
-// MCP Apps inspector resources — gated behind DOABLE_APP_DB_ENABLED. With the
-// flag off there is no /__doable/data/* surface at all (PRD 08 §6 kill switch).
-if (DOABLE_APP_DB_ENABLED) {
+// Per-app DB data plane (/__orbin/data/*), settings data-token minter, and the
+// MCP Apps inspector resources — gated behind ORBIN_APP_DB_ENABLED. With the
+// flag off there is no /__orbin/data/* surface at all (PRD 08 §6 kill switch).
+if (ORBIN_APP_DB_ENABLED) {
   app.route("/", appDataRoutes);
-  // Per-app end-user auth plane (/__doable/auth/{signup,login,me,logout}).
+  // Per-app end-user auth plane (/__orbin/auth/{signup,login,me,logout}).
   // Credentials live in the platform DB (never the per-app DB); the issued
   // session token drives app.user_id so per-user RLS works for the app's own
   // end-users without exposing any password hash. See routes/app-auth.ts.
@@ -103,7 +103,7 @@ if (DOABLE_APP_DB_ENABLED) {
   // mcpAppsDataRoutes defines GET /:resource{.+} — it MUST be mounted under its
   // own prefix, NOT at "/", or the {.+} wildcard swallows every GET request
   // (/workspaces, /projects, …) and 404s the whole app.
-  app.route("/__doable/mcp-apps/data", mcpAppsDataRoutes);
+  app.route("/__orbin/mcp-apps/data", mcpAppsDataRoutes);
   // NOTE: dataTokenRoutes is mounted further down — AFTER chatRoutes — because
   // it applies authMiddlewareWithRls on "/projects/*". Mounting it here (before
   // chat) wrapped the streaming /projects/:id/chat route in the RLS
@@ -111,11 +111,11 @@ if (DOABLE_APP_DB_ENABLED) {
   // concurrent Promise.all() DB queries (AI turns hung 180s, "no tools, no
   // content"). See the mount below.
 }
-// Runtime AI proxy (/__doable/ai/*) — gated behind DOABLE_APP_AI_ENABLED.
+// Runtime AI proxy (/__orbin/ai/*) — gated behind ORBIN_APP_AI_ENABLED.
 // Mirrors the appDataRoutes pattern exactly: an unauthenticated POST surface
 // that resolves identity from the project-scoped token, calls the workspace's
 // configured AI model server-side, and never exposes the provider key.
-if (DOABLE_APP_AI_ENABLED) {
+if (ORBIN_APP_AI_ENABLED) {
   app.route("/", aiProxyRoutes);
 }
 // Per-project runtime status / restart / logs (PRD 06 §4)
@@ -136,13 +136,13 @@ app.route("/", editorRoutes);
 // /projects/:id/chat route, or the chat handler's concurrent Promise.all() DB
 // queries deadlock inside the single-connection RLS transaction (AI turns hang
 // 180s with no output). Same ordering rationale as projectRoutes below.
-if (DOABLE_APP_DB_ENABLED) {
+if (ORBIN_APP_DB_ENABLED) {
   app.route("/projects", dataTokenRoutes);
 }
-// Per-project Doable AI settings (CRUD + usage readout). Mounted AFTER
+// Per-project Orbin AI settings (CRUD + usage readout). Mounted AFTER
 // chatRoutes for the same RLS-deadlock reason documented above for
 // dataTokenRoutes — the router applies authMiddlewareWithRls on "/projects/*".
-if (DOABLE_APP_AI_ENABLED) {
+if (ORBIN_APP_AI_ENABLED) {
   app.route("/projects", projectAiSettingsRoutes);
   app.route("/projects", projectEmbeddingsRoutes);
   app.route("/workspaces", workspaceAiExtrasRoutes);

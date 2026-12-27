@@ -32,7 +32,7 @@ let fields        = [];
 
 backEl.addEventListener("click", () => {
   window.parent.postMessage(
-    { type: "doable.data.navigate", resource: "schema-inspector" },
+    { type: "orbin.data.navigate", resource: "schema-inspector" },
     "*",
   );
 });

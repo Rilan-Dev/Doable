@@ -70,8 +70,8 @@ export const customActions: Record<string, Record<string, CustomAction>> = {
         const audioBuffer = await response.arrayBuffer();
         
         // Save to local file service
-        const { DoableFilesService } = await import("./files-service.js");
-        const filesService = new DoableFilesService();
+        const { OrbinFilesService } = await import("./files-service.js");
+        const filesService = new OrbinFilesService();
         const filename = `${crypto.randomUUID()}.mp3`;
         const publicUrl = await filesService.write({ 
           fileName: filename, 
@@ -153,7 +153,7 @@ export const customActions: Record<string, Record<string, CustomAction>> = {
         // bracketed markers like `[music]`, `[laughter]`, `[outro jingle]`,
         // `[silence]` for non-speech regions, and when a short utterance is
         // followed by silence/ambient (the default 6s mic window in
-        // doable-sdk voice.listen almost always is), Scribe returns ONLY the
+        // orbin-sdk voice.listen almost always is), Scribe returns ONLY the
         // event tag — no words. The caller then renders `[outro jingle]` as
         // the "transcript", which looks broken. `tag_audio_events=false`
         // makes Scribe return the transcript text alone (empty string when

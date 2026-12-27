@@ -40,7 +40,7 @@ export function customDomainQueries(sql: postgres.Sql) {
         VALUES (
           ${data.projectId},
           ${data.domain},
-          ${data.cnameTarget ?? "custom.doable.me"},
+          ${data.cnameTarget ?? "custom.orbin.example"},
           ${data.createdBy}
         )
         RETURNING *

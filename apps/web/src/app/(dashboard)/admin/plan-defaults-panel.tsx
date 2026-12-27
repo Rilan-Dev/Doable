@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { ApiGitHubCopilotAccount, ApiAiProvider } from "@/lib/api";
-import { PLAN_LABELS } from "@doable/shared";
+import { PLAN_LABELS } from "@orbin/shared";
 import {
   useCopilotModels,
   useProviderModels,
@@ -525,7 +525,7 @@ export function PlanDefaultsPanel() {
                       {row.source === "copilot" ? (
                         <><Cpu className="h-3 w-3 text-brand-400" /> Copilot</>
                       ) : (
-                        <><Globe className="h-3 w-3 text-purple-400" /> Custom Provider</>
+                        <><Globe className="h-3 w-3 text-brand-400" /> Custom Provider</>
                       )}
                     </div>
                   </div>

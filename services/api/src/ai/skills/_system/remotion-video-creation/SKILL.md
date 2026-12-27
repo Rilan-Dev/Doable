@@ -1,17 +1,17 @@
 ---
 name: remotion-video-creation
-description: Build programmatic videos with Remotion (React-based video generation framework). Use this skill whenever the user wants to create, script, or render any kind of video using code — slideshows/photo montages, kinetic typography and animated titles, data visualizations (bar chart races, animated counters, line/pie charts), social media content (Reels/Shorts/TikTok captions, audiograms), personalized or data-driven videos (certificates, invoices, recaps generated per-user from a data set), lower-thirds and scene transitions, subtitle/caption burn-ins, or explainer/product-demo videos. Also use for rendering and deployment questions (remotion render CLI, Remotion Lambda, server-side rendering, CI pipelines) and for embedding Three.js/Lottie/audio-reactive visuals inside a video. Trigger on mentions of "Remotion", "programmatic video", "video with React", "render a video from data", "generate a video for every user/row", "animated video", "motion graphics", "video player in my app", or requests to turn a template into a video pipeline. Also use whenever the user wants to export, download, or see a rendered video file. Read this skill BEFORE installing any Remotion package or writing a composition — it documents the Doable-specific setup (no create-video scaffold, install_package, an in-app Player, and in-browser rendering via @remotion/web-renderer that displays the finished MP4 in the preview) and the sandbox limits that make CLI rendering impossible.
+description: Build programmatic videos with Remotion (React-based video generation framework). Use this skill whenever the user wants to create, script, or render any kind of video using code — slideshows/photo montages, kinetic typography and animated titles, data visualizations (bar chart races, animated counters, line/pie charts), social media content (Reels/Shorts/TikTok captions, audiograms), personalized or data-driven videos (certificates, invoices, recaps generated per-user from a data set), lower-thirds and scene transitions, subtitle/caption burn-ins, or explainer/product-demo videos. Also use for rendering and deployment questions (remotion render CLI, Remotion Lambda, server-side rendering, CI pipelines) and for embedding Three.js/Lottie/audio-reactive visuals inside a video. Trigger on mentions of "Remotion", "programmatic video", "video with React", "render a video from data", "generate a video for every user/row", "animated video", "motion graphics", "video player in my app", or requests to turn a template into a video pipeline. Also use whenever the user wants to export, download, or see a rendered video file. Read this skill BEFORE installing any Remotion package or writing a composition — it documents the Orbin-specific setup (no create-video scaffold, install_package, an in-app Player, and in-browser rendering via @remotion/web-renderer that displays the finished MP4 in the preview) and the sandbox limits that make CLI rendering impossible.
 ---
 
 # Remotion Video Creation
 
 Remotion lets you build videos as React components: every frame is a pure function of state, driven by a `frame` counter. This skill covers the core mental model plus a library of video-type recipes with working code.
 
-## ⛔ How Remotion works inside Doable (read this before writing any code)
+## ⛔ How Remotion works inside Orbin (read this before writing any code)
 
-Doable is not a standalone Remotion project, and video is rendered in the browser rather than by the CLI. These constraints are not negotiable — violating them produces a broken app or a promise you cannot keep.
+Orbin is not a standalone Remotion project, and video is rendered in the browser rather than by the CLI. These constraints are not negotiable — violating them produces a broken app or a promise you cannot keep.
 
-1. **The project already exists — never scaffold one.** Every Doable project is a Vite + React 19 + Tailwind v4 app. There is no `create-video` scaffold, no `remotion.config.ts`, and no `src/index.ts` render entry. **Never run `npx create-video@latest`** — it would fight the existing app structure. Just add `src/Root.tsx` (with your `<Composition>`s) and embed it, as described in "The deliverable" below.
+1. **The project already exists — never scaffold one.** Every Orbin project is a Vite + React 19 + Tailwind v4 app. There is no `create-video` scaffold, no `remotion.config.ts`, and no `src/index.ts` render entry. **Never run `npx create-video@latest`** — it would fight the existing app structure. Just add `src/Root.tsx` (with your `<Composition>`s) and embed it, as described in "The deliverable" below.
 
 2. **Install packages with the `install_package` tool, never `npm i` in bash.** `install_package` enforces the blocked-package and workspace sandbox policy *and restarts the Vite dev server* so the new package is actually picked up. A raw `npm i` skips both — the import will keep failing until something else restarts the server. Everywhere a reference file says `npm i X`, call `install_package(["X"])` instead. Pin Remotion add-ons to the **same version as `remotion` itself** (mismatched versions are a top source of failures).
 
@@ -56,7 +56,7 @@ Because these duration/fps values are now written in two places, define them onc
 
 ### Tailwind classes render in the Player but not in `remotion render`
 
-Doable styles come from `@tailwindcss/vite`, a **Vite** plugin. The `<Player>` runs through Vite, so Tailwind classes work in the preview. Remotion's CLI/bundler does **not** use Vite, so a later `remotion render` would drop every Tailwind class and produce an unstyled video. Two consequences:
+Orbin styles come from `@tailwindcss/vite`, a **Vite** plugin. The `<Player>` runs through Vite, so Tailwind classes work in the preview. Remotion's CLI/bundler does **not** use Vite, so a later `remotion render` would drop every Tailwind class and produce an unstyled video. Two consequences:
 
 - For anything visual and layout-critical inside a composition, **prefer inline `style={{…}}` objects over Tailwind classes** (this is also why every recipe in the reference files uses inline styles). Tailwind is fine for the surrounding app chrome outside the `<Player>`.
 - If a project genuinely needs Tailwind inside compositions *and* real rendering, that requires `@remotion/tailwind-v4` plus a `remotion.config.ts` override — out of scope for a build session, and it does not lift the sandbox limits above.
@@ -181,7 +181,7 @@ If the user instead wants rendering **outside the browser** — batch/CI/at-scal
 
 ## Licensing — Remotion is source-available, not open source
 
-Remotion is **free for individuals, non-profits, and for-profit companies with up to 3 employees**; larger for-profit companies must buy a Company License from remotion.pro. This is a real obligation that falls on **whoever ends up running the app**, not just on Doable.
+Remotion is **free for individuals, non-profits, and for-profit companies with up to 3 employees**; larger for-profit companies must buy a Company License from remotion.pro. This is a real obligation that falls on **whoever ends up running the app**, not just on Orbin.
 
 Two things every Remotion build must do:
 
@@ -282,11 +282,11 @@ Every Remotion project needs three packages, not just `remotion` — installing 
 
 Add all three that apply as `devDependencies` (or `dependencies` for `@remotion/player`, since it renders in the browser) at the same version as `remotion` itself — mismatched versions between `remotion`, `@remotion/cli`, and `@remotion/player` are a common source of render failures.
 
-**In Doable, `@remotion/player` is the one that actually matters** — it powers the deliverable. Install it and `remotion` via `install_package`; `@remotion/cli` is only useful for the render command the user runs on their own machine.
+**In Orbin, `@remotion/player` is the one that actually matters** — it powers the deliverable. Install it and `remotion` via `install_package`; `@remotion/cli` is only useful for the render command the user runs on their own machine.
 
 ## General workflow for any request
 
-1. **Install the Remotion packages** with `install_package` — `remotion` and `@remotion/player` at minimum (plus any add-on a recipe needs, at the same version). Never `npx create-video@latest`; the Vite + React project already exists. See the Doable section above.
+1. **Install the Remotion packages** with `install_package` — `remotion` and `@remotion/player` at minimum (plus any add-on a recipe needs, at the same version). Never `npx create-video@latest`; the Vite + React project already exists. See the Orbin section above.
 2. **Define the composition(s)** in `src/Root.tsx` — get `width`/`height`/`fps`/duration right first; changing fps later reflows all frame-based math. Put those values in a shared constants module so `App.tsx` can import the same numbers. **Call `registerRoot(RemotionRoot)`** in that same file (see the code sample above) — a composition file without it is not a valid render entry point.
 3. **Build scene components** — one component per logical scene/beat, composed with `<Sequence>`/`<Series>`. Use inline `style={{…}}` inside compositions rather than Tailwind classes.
 4. **Wire up `<Player>` in the app** — `component={<the video component>}`, not the Root. Drive it from the shared `VIDEO_CONFIG`.
@@ -296,7 +296,7 @@ Add all three that apply as `devDependencies` (or `dependencies` for `@remotion/
 
 ## Common pitfalls to flag proactively
 
-- **Doable-specific, most common of all**: scaffolding with `create-video`, installing with raw `npm i` instead of `install_package`, passing `RemotionRoot` to `<Player>` instead of the video component, Tailwind classes inside compositions, or trying to render through `bash`. See the Doable section at the top.
+- **Orbin-specific, most common of all**: scaffolding with `create-video`, installing with raw `npm i` instead of `install_package`, passing `RemotionRoot` to `<Player>` instead of the video component, Tailwind classes inside compositions, or trying to render through `bash`. See the Orbin section at the top.
 - **`<Player>`, `<Composition>`, and `renderMediaOnWeb` disagreeing on `durationInFrames`/`fps`/dimensions**: all three are configured independently, so a change to one silently truncates, pads, or letterboxes the others. Import all three from one shared `VIDEO_CONFIG` module.
 - **Assuming `@remotion/web-renderer` is installed because it resolves**: it is commonly hoisted into `node_modules` as a transitive dep while absent from `package.json`. Always `install_package` it explicitly.
 - **Leaking object URLs**: every `URL.createObjectURL(blob)` pins a full video in memory until revoked. Revoke the previous URL when replacing it and on unmount.

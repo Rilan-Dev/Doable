@@ -1,9 +1,9 @@
 {
   "_comment": [
-    "Doable — custom seccomp profile that lets bubblewrap (bwrap) build its",
+    "Orbin — custom seccomp profile that lets bubblewrap (bwrap) build its",
     "user-namespace + mount tree without falling back to seccomp=unconfined.",
     "",
-    "Background: Doable's AI sandbox (services/api/src/sandbox/orchestrator.ts +",
+    "Background: Orbin's AI sandbox (services/api/src/sandbox/orchestrator.ts +",
     "packages/dovault) confines AI-spawned subprocesses (install_package, vite,",
     "npm) inside a per-project bubblewrap jail. bwrap calls mount(), umount2(),",
     "unshare(CLONE_NEWUSER|CLONE_NEWNS|...), pivot_root(), keyctl(), and setns()",

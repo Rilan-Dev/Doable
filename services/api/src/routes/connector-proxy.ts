@@ -4,8 +4,8 @@
  * Per devframeworkPRD/10-connector-bridge.md + secureIntegrationsPRD.
  *
  * Endpoints:
- *   POST /__doable/connector-proxy/:integration/:action
- *   GET  /__doable/connector-proxy/available
+ *   POST /__orbin/connector-proxy/:integration/:action
+ *   GET  /__orbin/connector-proxy/available
  *
  * Auth: Bearer <project-scoped JWT> OR Bearer <project API key (dpk_*)>
  *
@@ -25,7 +25,7 @@
  * Security:
  *   - JWT: 15-min lifetime, signed with PROJECT_JWT_SECRET.
  *   - API Key: SHA-256 hashed in DB; plaintext shown once at creation.
- *   - Allowlist: .doable/connector-allowlist.json is checked when present.
+ *   - Allowlist: .orbin/connector-allowlist.json is checked when present.
  *     If absent AND the integration has an active vault connection, the
  *     call is allowed (connected = permitted for SDK callers).
  *   - Per-project rate limiting (in-memory sliding window).
@@ -43,7 +43,7 @@ import { credentialVault } from "../integrations/credential-vault.js";
 import { getIntegration } from "../integrations/registry/index.js";
 import { verifyProjectJwt } from "../auth/project-jwt.js";
 import { getProjectPath } from "../projects/file-manager.js";
-import { connectorQueries } from "@doable/db";
+import { connectorQueries } from "@orbin/db";
 import { getConnectorManager, McpAuthRequiredError } from "../mcp/connector-manager.js";
 import type { McpConnectorConfig } from "../mcp/types.js";
 import { PROJECT_JWT_SECRET } from "../lib/secrets.js";
@@ -179,7 +179,7 @@ export async function resolveAuth(c: Context): Promise<ResolvedAuth | Response> 
 // ─── Discovery endpoint ─────────────────────────────────
 
 connectorProxyRoutes.get(
-  "/__doable/connector-proxy/available",
+  "/__orbin/connector-proxy/available",
   async (c) => {
     const authResult = await resolveAuth(c);
     if (authResult instanceof Response) return authResult;
@@ -230,7 +230,7 @@ connectorProxyRoutes.get(
 // ─── MCP Available (extends /available) ─────────────────
 
 connectorProxyRoutes.get(
-  "/__doable/connector-proxy/mcp/available",
+  "/__orbin/connector-proxy/mcp/available",
   async (c) => {
     const authResult = await resolveAuth(c);
     if (authResult instanceof Response) return authResult;
@@ -261,13 +261,13 @@ connectorProxyRoutes.get(
 );
 
 // ─── MCP Tool Proxy ─────────────────────────────────────
-// POST /__doable/connector-proxy/mcp/:toolName
+// POST /__orbin/connector-proxy/mcp/:toolName
 // Handles MCP tool calls via the same auth (JWT/API key) as integrations.
 // The toolName is the AI-prefixed name like "mcp_hpca_mcp_list_cases_and_folders".
 // Resolves the connector and real tool name internally.
 
 connectorProxyRoutes.post(
-  "/__doable/connector-proxy/mcp/:toolName",
+  "/__orbin/connector-proxy/mcp/:toolName",
   async (c) => {
     const t0 = Date.now();
     const toolName = c.req.param("toolName");
@@ -434,7 +434,7 @@ connectorProxyRoutes.post(
 // ─── Main proxy endpoint ────────────────────────────────
 
 connectorProxyRoutes.post(
-  "/__doable/connector-proxy/:integration/:action",
+  "/__orbin/connector-proxy/:integration/:action",
   async (c) => {
     const t0 = Date.now();
     const integration = c.req.param("integration");
@@ -520,13 +520,13 @@ connectorProxyRoutes.post(
 
 // ─── CORS preflight ─────────────────────────────────────
 
-connectorProxyRoutes.options("/__doable/connector-proxy/*", (c) => {
+connectorProxyRoutes.options("/__orbin/connector-proxy/*", (c) => {
   return new Response(null, {
     status: 204,
     headers: {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "content-type, authorization, x-doable-project-id",
+      "Access-Control-Allow-Headers": "content-type, authorization, x-orbin-project-id",
       "Access-Control-Max-Age": "86400",
     },
   });
@@ -534,7 +534,7 @@ connectorProxyRoutes.options("/__doable/connector-proxy/*", (c) => {
 
 // ─── Integration File Serving ──────────────────────────
 // Serves files written by integration actions (e.g. ElevenLabs TTS MP3s).
-// DoableFilesService writes to DATA_DIR/integration-files/<uuid>.<ext>
+// OrbinFilesService writes to DATA_DIR/integration-files/<uuid>.<ext>
 // and returns a URL like /files/integration/<uuid>.<ext>.
 // No auth required — files are content-addressed (UUID) and ephemeral.
 
@@ -659,7 +659,7 @@ async function loadAllowlist(projectId: string): Promise<Set<string> | null> {
     return cached.entries;
   }
 
-  const file = path.join(getProjectPath(projectId), ".doable", "connector-allowlist.json");
+  const file = path.join(getProjectPath(projectId), ".orbin", "connector-allowlist.json");
   let entries: Set<string> | null = null;
   try {
     const raw = await readFile(file, "utf-8");

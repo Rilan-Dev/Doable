@@ -4,11 +4,11 @@ import { ENCRYPTION_KEY } from "../lib/secrets.js";
 import { encryptForWorkspace, decryptForWorkspace } from "../lib/envelope-crypto.js";
 
 // ─── Envelope rollout flag ─────────────────────────────────
-// When DOABLE_ENVELOPE_ENCRYPTION=1, new writes use per-workspace DEK envelope
+// When ORBIN_ENVELOPE_ENCRYPTION=1, new writes use per-workspace DEK envelope
 // encryption (envelope_v1). Reads always auto-detect via credentials_format so
 // legacy rows keep working regardless of the flag.
 function useEnvelope(): boolean {
-  return process.env.DOABLE_ENVELOPE_ENCRYPTION === "1";
+  return process.env.ORBIN_ENVELOPE_ENCRYPTION === "1";
 }
 
 export const credentialVault = {
@@ -83,7 +83,7 @@ export const credentialVault = {
     // Guard against an empty userId: `integration_connections.user_id` is a uuid
     // column, so binding `""` as a `user_id = ${userId}` parameter fails with
     // Postgres 22P02 (invalid input syntax for type uuid: "") and Hono returns
-    // 500 to the caller. The preview `/preview/:id/__doable/token` endpoint
+    // 500 to the caller. The preview `/preview/:id/__orbin/token` endpoint
     // legitimately mints a JWT without a userId when the viewer can't be
     // identified — those requests must still be able to reach workspace/project
     // scoped connections. Omit the user-scope predicates entirely when userId

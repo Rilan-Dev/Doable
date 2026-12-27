@@ -61,7 +61,7 @@ describe("resolvePublishTopology", () => {
 describe("computePublishLocation — path topology", () => {
   const saved: Record<string, string | undefined> = {};
   beforeEach(() => {
-    for (const k of ["PUBLISH_BASE_URL", "NEXT_PUBLIC_APP_URL", "DOABLE_DOMAIN", "PUBLISH_PATH_PREFIX"]) {
+    for (const k of ["PUBLISH_BASE_URL", "NEXT_PUBLIC_APP_URL", "ORBIN_DOMAIN", "PUBLISH_PATH_PREFIX"]) {
       saved[k] = process.env[k];
       delete process.env[k];
     }
@@ -123,7 +123,7 @@ describe("computePublishLocation — subdomain topology", () => {
 });
 
 describe("adapterNameForTopology", () => {
-  it("maps path → doable-path and subdomain → doable-cloud", () => {
+  it("maps path → orbin-path and subdomain → orbin-cloud", () => {
     assert.equal(adapterNameForTopology("path"), "doable-path");
     assert.equal(adapterNameForTopology("subdomain"), "doable-cloud");
   });

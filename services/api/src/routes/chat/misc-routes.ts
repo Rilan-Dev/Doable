@@ -8,7 +8,7 @@ import { sql } from "../../db/index.js";
 import { getCopilotEngine } from "../../ai/providers/copilot.js";
 import { getCopilotManager } from "../../ai/providers/copilot-manager.js";
 import { getActiveTrace } from "../../ai/trace-collector.js";
-import { aiSettingsQueries, selectMessageContent } from "@doable/db";
+import { aiSettingsQueries, selectMessageContent } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../../middleware/auth.js";
 import { projectSessions, activeRequests } from "./session-state.js";
 import { ENCRYPTION_KEY } from "../../lib/secrets.js";

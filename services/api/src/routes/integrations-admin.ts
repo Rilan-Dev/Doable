@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../db/index.js";
-import { workspaceQueries } from "@doable/db";
+import { workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
 import { oauthApps, platformCredentials } from "../integrations/credential-vault.js";
@@ -121,7 +121,7 @@ integrationAdminRoutes.post(
       // Platform admins can create global OAuth apps (no workspace)
       // Platform admin check handled by the calling frontend (/admin page)
       // Still verify via DB for safety
-      const { featureFlagQueries } = await import("@doable/db");
+      const { featureFlagQueries } = await import("@orbin/db");
       const ff = featureFlagQueries(sql);
       const isPlatformAdmin = await ff.isPlatformAdmin(userId);
       if (!isPlatformAdmin) {
@@ -212,7 +212,7 @@ integrationAdminRoutes.delete("/integrations/admin/oauth-apps/:id", authMiddlewa
   } else {
     // Global row: require platform admin. Pre-existing DELETE behavior allowed
     // any authenticated user to delete global OAuth apps if they knew the id.
-    const { featureFlagQueries } = await import("@doable/db");
+    const { featureFlagQueries } = await import("@orbin/db");
     const ff = featureFlagQueries(sql);
     const isPlatformAdmin = await ff.isPlatformAdmin(userId);
     if (!isPlatformAdmin) {

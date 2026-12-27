@@ -21,9 +21,9 @@ set -uo pipefail
 
 NAME="${1:?service name required}"; HEALTH_URL="${2:?health url or - required}"; shift 2
 CMD="$*"
-INTERVAL="${DOABLE_HEALTH_INTERVAL:-10}"   # seconds between health probes
-MAX_FAILS="${DOABLE_HEALTH_FAILS:-3}"      # consecutive fails before force-restart
-GRACE="${DOABLE_HEALTH_GRACE:-45}"         # seconds to let the service boot before probing
+INTERVAL="${ORBIN_HEALTH_INTERVAL:-10}"   # seconds between health probes
+MAX_FAILS="${ORBIN_HEALTH_FAILS:-3}"      # consecutive fails before force-restart
+GRACE="${ORBIN_HEALTH_GRACE:-45}"         # seconds to let the service boot before probing
 
 log() { echo "[run-service:$NAME] $(date -u +%FT%TZ) $*"; }
 

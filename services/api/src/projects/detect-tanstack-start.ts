@@ -3,7 +3,7 @@
  *
  * Lovable exports two flavours of Vite project: classic Vite + React (CSR,
  * `src/main.tsx` + `createRoot`) and TanStack Start (a native bootstrap
- * `src/start.tsx` + file-based routing under `src/routes/`). Doable runs a
+ * `src/start.tsx` + file-based routing under `src/routes/`). Orbin runs a
  * CLEAN TanStack Start project correctly with NO special handling — it spawns
  * the exact same `vite --config vite.config.platform.mjs` as vite-react, and
  * TanStack's dev middleware serves the client entry. (Proven live:
@@ -24,7 +24,7 @@
  *   - routes/chat/system-prompts.ts        → prompt guidance (prevention)
  *   - ai/project-files.ts:writeProjectFile → hard block (enforcement)
  *
- * See ~/doableinfo/LOVABLE_IMPORT_FIX_PLAN.md (Stories 1 + 3) and
+ * See ~/orbininfo/LOVABLE_IMPORT_FIX_PLAN.md (Stories 1 + 3) and
  * SESSION_LOG_LOVABLE_IMPORT.md §6 for the full root-cause analysis.
  */
 import { existsSync, readFileSync } from "node:fs";

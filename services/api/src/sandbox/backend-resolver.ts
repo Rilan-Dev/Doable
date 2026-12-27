@@ -2,7 +2,7 @@
  * Backend resolver.
  *
  * Selection contract (per SandboxAgnosticSandboxingPRD ch 06):
- *   1. DOABLE_SANDBOX_BACKEND env var (operator escape hatch)
+ *   1. ORBIN_SANDBOX_BACKEND env var (operator escape hatch)
  *   2. Workspace override        (TODO — DB lookup not wired yet)
  *   3. Registry auto-resolve     (best available for the host)
  *
@@ -27,14 +27,14 @@ export async function resolveBackend(
   ctx: SpawnContext,
   registry: SandboxBackendRegistry = getSandboxRegistry(),
 ): Promise<SandboxBackend> {
-  // 1. Env override — `DOABLE_SANDBOX_BACKEND=psroot` etc.
-  const envChoice = process.env.DOABLE_SANDBOX_BACKEND?.trim();
+  // 1. Env override — `ORBIN_SANDBOX_BACKEND=psroot` etc.
+  const envChoice = process.env.ORBIN_SANDBOX_BACKEND?.trim();
   const preferredId = envChoice && envChoice.length > 0 ? envChoice : undefined;
 
   // 2. Workspace override
   // TODO: look up `workspace_sandbox_settings.sandbox_backend` for
   // ctx.workspaceId and apply it here. Requires a queries.ts addition
-  // and a UI knob in the doable-CLI TUI; deferred to chapter-10 wave.
+  // and a UI knob in the orbin-CLI TUI; deferred to chapter-10 wave.
 
   // 3. Registry resolves (env preferred → priority desc → first available).
   let backend: SandboxBackend;

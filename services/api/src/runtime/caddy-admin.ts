@@ -46,7 +46,7 @@ function adminHeaders(extra?: Record<string, string>): Record<string, string> {
 export interface AddProcessRouteInput {
   /** project slug used both for Caddy @id and unix socket path */
   slug: string;
-  /** public hostname Caddy should match — e.g. myapp.doable.me */
+  /** public hostname Caddy should match — e.g. myapp.orbin.example */
   hostname: string;
   /** upstream — either a unix-socket path or "127.0.0.1:port" */
   upstream: { kind: "unix-socket"; path: string } | { kind: "tcp-port"; addr: string };
@@ -70,14 +70,14 @@ export function buildProcessRoute(input: AddProcessRouteInput): CaddyRoute {
       ? `unix/${input.upstream.path}`
       : input.upstream.addr;
 
-  // Doable SDK backend carve-out. Generated apps call SAME-ORIGIN /__doable/*
+  // Orbin SDK backend carve-out. Generated apps call SAME-ORIGIN /__orbin/*
   // (ai chat, data, connector-proxy). Static publishes get this via the
   // wildcard Caddy block; process-kind (SSR: Next/Nuxt/TanStack Start) apps are
-  // reverse-proxied whole-host to their own server, which 404s /__doable/*
+  // reverse-proxied whole-host to their own server, which 404s /__orbin/*
   // (breaking AI/data after deploy though it worked in preview). Route
-  // /__doable/* to the API BEFORE the catch-all app proxy so SSR apps keep the
+  // /__orbin/* to the API BEFORE the catch-all app proxy so SSR apps keep the
   // same behaviour as preview.
-  const apiAddr = process.env.DOABLE_API_ADDR ?? "127.0.0.1:4000";
+  const apiAddr = process.env.ORBIN_API_ADDR ?? "127.0.0.1:4000";
   const fwdHeaders = {
     request: {
       set: {
@@ -95,7 +95,7 @@ export function buildProcessRoute(input: AddProcessRouteInput): CaddyRoute {
         handler: "subroute",
         routes: [
           {
-            match: [{ path: ["/__doable/*"] }],
+            match: [{ path: ["/__orbin/*"] }],
             handle: [
               {
                 handler: "reverse_proxy",
@@ -195,7 +195,7 @@ export async function caddyAdminAvailable(): Promise<boolean> {
 }
 
 function routeId(slug: string): string {
-  return `doable-app-${slug}`;
+  return `orbin-app-${slug}`;
 }
 
 export class CaddyAdminError extends Error {

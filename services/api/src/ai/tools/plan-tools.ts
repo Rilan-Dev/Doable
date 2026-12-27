@@ -6,7 +6,7 @@ import type {
   PlanComplexity,
   PlanStep,
   ToolResult,
-} from "@doable/shared/types/ai.js";
+} from "@orbin/shared/types/ai.js";
 import type { Tool, ToolContext } from "./index.js";
 
 // ─── ask_clarification ───────────────────────────────────

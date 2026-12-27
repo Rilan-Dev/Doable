@@ -12,5 +12,5 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
--- Runtime role separation (doable_app) lives in 02-roles.sh, which reads
--- DOABLE_APP_PASSWORD from env and is therefore not safe to inline here.
+-- Runtime role separation (orbin_app) lives in 02-roles.sh, which reads
+-- ORBIN_APP_PASSWORD from env and is therefore not safe to inline here.

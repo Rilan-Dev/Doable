@@ -14,7 +14,7 @@ const level = process.env.LOG_LEVEL
 export const logger: Logger = pino({
   level,
   base: {
-    service: process.env.SERVICE_NAME ?? "doable-api",
+    service: process.env.SERVICE_NAME ?? "orbin-api",
     env: process.env.NODE_ENV ?? "dev",
     pid: process.pid,
   },

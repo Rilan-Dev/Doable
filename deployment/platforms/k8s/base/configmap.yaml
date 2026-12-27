@@ -1,8 +1,8 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: doable-config
-  namespace: doable
+  name: orbin-config
+  namespace: orbin
 data:
   # ── Public URLs (replace app.example.com with your actual domain) ────────
   NEXT_PUBLIC_API_URL: "https://app.example.com/api"

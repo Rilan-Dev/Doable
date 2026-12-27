@@ -119,7 +119,7 @@ export function extractClientIp(headers: {
 export function getTrackingScript(apiUrl: string): string {
   return `
     (function() {
-      // Doable Analytics Tracker
+      // Orbin Analytics Tracker
       // Privacy-friendly: no cookies, no fingerprinting
 
       var API_URL = '${apiUrl}';
@@ -133,7 +133,7 @@ export function getTrackingScript(apiUrl: string): string {
 
       // Extract project ID from meta tag or script data attribute
       function getProjectId() {
-        var meta = document.querySelector('meta[name="doable-project-id"]');
+        var meta = document.querySelector('meta[name="orbin-project-id"]');
         if (meta) return meta.getAttribute('content');
         var script = document.querySelector('script[data-project-id]');
         if (script) return script.getAttribute('data-project-id');
@@ -316,12 +316,12 @@ export function getTrackingScript(apiUrl: string): string {
  * apps can include via a <script> tag. Loads the full tracker asynchronously.
  *
  * Usage in published HTML:
- *   <meta name="doable-project-id" content="PROJECT_ID_HERE">
- *   <script src="https://api.doable.dev/analytics/script.js" defer></script>
+ *   <meta name="orbin-project-id" content="PROJECT_ID_HERE">
+ *   <script src="https://api.orbin.dev/analytics/script.js" defer></script>
  *
  * Or inline:
  *   <script>{{ getTrackingSnippet(apiUrl, projectId) }}</script>
  */
 export function getTrackingSnippet(apiUrl: string, projectId: string): string {
-  return `<meta name="doable-project-id" content="${projectId}"><script src="${apiUrl}/analytics/script.js" defer></script>`;
+  return `<meta name="orbin-project-id" content="${projectId}"><script src="${apiUrl}/analytics/script.js" defer></script>`;
 }

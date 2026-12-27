@@ -1,4 +1,4 @@
-import type { ContextMergeStrategy } from "@doable/shared";
+import type { ContextMergeStrategy } from "@orbin/shared";
 import type { ContextFileDefinition } from "./defaults-core.js";
 
 export const EXTENDED_CONTEXT_FILES: ContextFileDefinition[] = [

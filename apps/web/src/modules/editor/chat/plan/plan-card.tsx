@@ -2,7 +2,7 @@
 
 import { memo, useState, useCallback, useRef } from "react";
 import { ListChecks, Play, RefreshCw, RotateCcw, Plus, Sparkles } from "lucide-react";
-import type { Plan } from "@doable/shared/types/ai";
+import type { Plan } from "@orbin/shared/types/ai";
 import { PlanStepCard } from "./plan-step";
 
 interface PlanCardProps {
@@ -87,7 +87,7 @@ export const PlanCard = memo(function PlanCard({
   return (
     <div className="rounded-xl border border-white/8 bg-gradient-to-b from-muted/40 to-muted/20 shadow-lg overflow-hidden">
       {/* ── Premium Header ──────────────────────────────── */}
-      <div className="relative flex items-center gap-2.5 px-3 py-2.5 border-b border-white/6 bg-gradient-to-r from-brand-500/10 via-purple-500/5 to-transparent">
+      <div className="relative flex items-center gap-2.5 px-3 py-2.5 border-b border-white/6 bg-gradient-to-r from-brand-500/10 via-brand-500/5 to-transparent">
         {/* Subtle glow orb */}
         <div className="absolute left-0 top-0 h-full w-24 bg-gradient-to-r from-brand-500/8 to-transparent pointer-events-none" />
 

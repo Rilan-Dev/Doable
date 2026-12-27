@@ -24,7 +24,7 @@ import { safeNextPath } from "@/lib/safe-next";
 // fresh 15-min token keeps the user on their destination and the record ages
 // out on its own (so we deliberately do NOT clear it on success — clearing
 // would reset the counter every hop and defeat the breaker).
-const LOOP_KEY = "doable_refresh_recover";
+const LOOP_KEY = "orbin_refresh_recover";
 const LOOP_MAX = 3;
 const LOOP_WINDOW_MS = 10_000;
 

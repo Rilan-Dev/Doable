@@ -23,15 +23,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * The Doable preview proxy serves projects under /preview/<id>/. Without
+ * The Orbin preview proxy serves projects under /preview/<id>/. Without
  * a basePath in next.config.*, Next.js thinks it's at / and returns 404
  * for the iframe URL. Default content for next.config.ts that wires
- * DOABLE_BASE_PATH (passed in the dev env) into next's basePath.
+ * ORBIN_BASE_PATH (passed in the dev env) into next's basePath.
  */
 const DEFAULT_NEXT_CONFIG = `import type { NextConfig } from "next";
 
-const basePath = process.env.DOABLE_BASE_PATH && process.env.DOABLE_BASE_PATH !== "/"
-  ? process.env.DOABLE_BASE_PATH.replace(/\\/$/, "")
+const basePath = process.env.ORBIN_BASE_PATH && process.env.ORBIN_BASE_PATH !== "/"
+  ? process.env.ORBIN_BASE_PATH.replace(/\\/$/, "")
   : "";
 
 const nextConfig: NextConfig = { basePath };
@@ -169,7 +169,7 @@ export const nextjsAppAdapter: FrameworkAdapter = {
   async scaffold(ctx: ScaffoldContext): Promise<ScaffoldResult> {
     const filesWritten = await writeAllFiles(ctx.templateFiles, ctx.projectPath);
     // Install the visual-edit Babel plugin. Drops a CommonJS plugin under
-    // .doable/ and writes .babelrc.json at the project root. NOTE: this
+    // .orbin/ and writes .babelrc.json at the project root. NOTE: this
     // switches Next.js from SWC to Babel for this project — slower compile
     // times in exchange for click-to-edit support in the visual editor.
     await ensureNextjsBabelPlugin(ctx.projectPath);
@@ -205,7 +205,7 @@ export const nextjsAppAdapter: FrameworkAdapter = {
         FORCE_COLOR: "0",
         // Next reads basePath from next.config; passing through env lets the
         // template's next.config.ts pick it up if the user wires it that way.
-        DOABLE_BASE_PATH: ctx.basePath,
+        ORBIN_BASE_PATH: ctx.basePath,
         // Safety net: cap server-side fetch timeouts so that SSR doesn't hang
         // indefinitely when env vars point to unreachable services (e.g.
         // SUPABASE_URL undefined → fetch("undefined/...") hangs on DNS).

@@ -34,7 +34,7 @@ export function marketplaceListingQueries(sql: postgres.Sql) {
         // rejects new empty bundles at publish time; this filter also hides
         // any that were grandfathered in before that gate landed. EXISTS
         // short-circuits so this is cheap even at scale.
-        // See doableinfo/marketplace_bug.md.
+        // See orbininfo/marketplace_bug.md.
         sql`(
           EXISTS (SELECT 1 FROM environment_skill_refs      WHERE environment_id = ml.environment_id)
           OR EXISTS (SELECT 1 FROM environment_rule_refs      WHERE environment_id = ml.environment_id)

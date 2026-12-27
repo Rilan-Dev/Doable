@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProviderPreset } from "@doable/shared";
+import type { ProviderPreset } from "@orbin/shared";
 import { ProviderIcon, PROVIDER_COLORS } from "./provider-icons";
 
 interface ProviderCardProps {

@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import type { AiSessionRow, AiMessageRow } from "../types.js";
-import type { AiSessionMode, AiMessageRole } from "@doable/shared";
+import type { AiSessionMode, AiMessageRole } from "@orbin/shared";
 import {
   selectMessageContent,
   messageContentColumnAndValue,
@@ -53,7 +53,7 @@ export function chatQueries(sql: postgres.Sql) {
     }): Promise<AiMessageRow> {
       // Encryption-aware insert: write to either `content` (plaintext) or
       // `encrypted_content` (pgp_sym_encrypt) based on
-      // DOABLE_ENCRYPT_AI_MESSAGES. Read paths transparently decrypt via
+      // ORBIN_ENCRYPT_AI_MESSAGES. Read paths transparently decrypt via
       // `selectMessageContent()`, so downstream code keeps reading
       // `row.content`.
       const { column, value } = messageContentColumnAndValue(sql, data.content);

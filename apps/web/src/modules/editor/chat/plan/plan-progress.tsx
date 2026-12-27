@@ -9,7 +9,7 @@ import {
   SkipForward,
   XCircle,
 } from "lucide-react";
-import type { Plan } from "@doable/shared/types/ai";
+import type { Plan } from "@orbin/shared/types/ai";
 
 interface PlanProgressProps {
   plan: Plan;
@@ -190,7 +190,7 @@ export const PlanProgress = memo(function PlanProgress({
         <div className="flex items-center gap-2">
           <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
             <div
-              className="h-1.5 rounded-full bg-gradient-to-r from-brand-500 to-purple-500 transition-all duration-700 ease-out"
+              className="h-1.5 rounded-full bg-gradient-to-r from-brand-500 to-brand-500 transition-all duration-700 ease-out"
               style={{ width: `${percentage}%` }}
             />
           </div>

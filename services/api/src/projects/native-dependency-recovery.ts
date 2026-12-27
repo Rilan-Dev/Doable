@@ -67,7 +67,7 @@ export async function nativeRepairPlan(projectPath: string, output: string) {
 export async function repairNativeDependency(projectPath: string, output: string): Promise<boolean> {
   const plan = await nativeRepairPlan(projectPath, output);
   if (!plan) return false;
-  const temp = await mkdtemp(join(tmpdir(), "doable-native-"));
+  const temp = await mkdtemp(join(tmpdir(), "orbin-native-"));
   try {
     await new Promise<void>((resolve, reject) => {
       const child = spawn("npm", ["install", "--prefix", temp, "--no-save", "--package-lock=false",

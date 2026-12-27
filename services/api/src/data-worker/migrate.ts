@@ -1,7 +1,7 @@
 /**
  * Idempotent per-project migration runner (PRD per-app-db 05 §migrate, 06 §data.migrate).
  *
- * The migration ledger `_doable_migrations` lives INSIDE each project's PGlite
+ * The migration ledger `_orbin_migrations` lives INSIDE each project's PGlite
  * DB (self-contained — exports/imports cleanly with the project), per the
  * data-locality bias in 08 §10. Replaying the same migration_id is a no-op and
  * reports whether the body drifted (sql_hash mismatch) without re-running it.
@@ -30,7 +30,7 @@ function sha256(s: string): string {
 }
 
 const LEDGER_DDL =
-  "CREATE TABLE IF NOT EXISTS _doable_migrations (" +
+  "CREATE TABLE IF NOT EXISTS _orbin_migrations (" +
   "migration_id text PRIMARY KEY, sql_hash text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())";
 
 function assertOk(resp: WorkerResponse, what: string): void {
@@ -61,7 +61,7 @@ export async function applyMigration(
   // Has this id been applied? (exec op returns rows for the trailing SELECT.)
   const check = await exec({
     op: "exec",
-    sql: `SELECT sql_hash FROM _doable_migrations WHERE migration_id = '${migrationId}'`,
+    sql: `SELECT sql_hash FROM _orbin_migrations WHERE migration_id = '${migrationId}'`,
   });
   assertOk(check, "ledger lookup");
   const existing = (check as { rows?: Array<{ sql_hash?: string }> }).rows ?? [];
@@ -82,7 +82,7 @@ export async function applyMigration(
   // suspenders so a hypothetical concurrent double-insert is a no-op, not a PK error.
   const body =
     `${stripTrailingSemicolon(sql)};\n` +
-    `INSERT INTO _doable_migrations (migration_id, sql_hash) VALUES ('${migrationId}', '${hash}') ON CONFLICT (migration_id) DO NOTHING`;
+    `INSERT INTO _orbin_migrations (migration_id, sql_hash) VALUES ('${migrationId}', '${hash}') ON CONFLICT (migration_id) DO NOTHING`;
   assertOk(await exec({ op: "exec", sql: body }), "migration body");
 
   return { applied: true, migration_id: migrationId, sql_hash: hash };

@@ -59,19 +59,19 @@ export const PLATFORM_SETTING_KEYS = {
    *   "per_publish" (default) — call Cloudflare API on each publish/unpublish
    *                              to create/delete a per-subdomain CNAME.
    *   "wildcard"              — trust an admin-managed wildcard CNAME
-   *                              (e.g. *.doable.me) already in Cloudflare;
+   *                              (e.g. *.orbin.example) already in Cloudflare;
    *                              skip the per-publish CF API calls entirely.
    *
    * Wildcard mode requires the wildcard cert to actually cover the published
-   * hostname — for multi-level wildcards (e.g. *.staging.doable.me) this
+   * hostname — for multi-level wildcards (e.g. *.staging.orbin.example) this
    * means Cloudflare ACM is enabled on the zone.
    */
   DNS_MODE: "dns_mode",
   /**
    * The actual wildcard hostname the admin configured via the /admin DNS
-   * panel (e.g. "*.doable.me" or "*.dev.doable.me"). Persisted after a
+   * panel (e.g. "*.orbin.example" or "*.dev.orbin.example"). Persisted after a
    * successful auto-wildcard CF API write so the UI can reflect the operator's
-   * real intent on subsequent loads — distinct from `*.${DOABLE_DOMAIN}`,
+   * real intent on subsequent loads — distinct from `*.${ORBIN_DOMAIN}`,
    * which is only the server's *recommendation*. Unset (or empty) means
    * the convention-based recommendedWildcard is still the source of truth.
    */

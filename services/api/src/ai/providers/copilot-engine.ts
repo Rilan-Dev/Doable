@@ -1,8 +1,8 @@
 /**
- * CopilotEngine — Doable's AI session manager backed by docore.
+ * CopilotEngine — Orbin's AI session manager backed by docore.
  *
  * Delegates all session lifecycle (create, resume, send, abort) to
- * docore's DoCorePool + DoCoreEngine. Doable never directly constructs
+ * docore's DoCorePool + DoCoreEngine. Orbin never directly constructs
  * CopilotClient or CopilotSession.
  */
 
@@ -31,7 +31,7 @@ const PLAN_ALLOWED_TOOLS = new Set([
 
 // Tools whose first argument is a project file path that may need
 // pre-permission normalization. Covers both the SDK CLI built-ins
-// (str_replace_editor, view, write) and Doable's custom file tools
+// (str_replace_editor, view, write) and Orbin's custom file tools
 // (create_file, edit_file, read_file).
 //
 // MiniMax-M2.7 and other smaller models emit a mix of
@@ -48,7 +48,7 @@ const PLAN_ALLOWED_TOOLS = new Set([
 // call from those models hits "Path not absolute" then ENOENT in a loop
 // until the model gives up and tries bash. Adding the SDK names lets
 // onPreToolUse rewrite their `path` arg the same way it does for the
-// Doable custom names. The set is intentionally permissive — unknown
+// Orbin custom names. The set is intentionally permissive — unknown
 // names just fall through unchanged.
 const PATH_REWRITE_TOOLS = new Set([
   "str_replace_editor",
@@ -58,7 +58,7 @@ const PATH_REWRITE_TOOLS = new Set([
   "edit_file",
   "read_file",
   // SDK built-ins (docore CLI) — same `path` field shape, different names.
-  // MiniMax was observed picking each of these over Doable's custom names
+  // MiniMax was observed picking each of these over Orbin's custom names
   // during R27 testing. Adding all known SDK file tools defensively.
   "edit",
   "multi_edit",
@@ -143,18 +143,18 @@ const FILE_WRITE_TOOLS = new Set([
 
 /**
  * Deterministic backstop for the per-app database (BUG: generated apps wired to
- * localStorage instead of the inbuilt DB). When DOABLE_APP_DB_ENABLED, deny any
+ * localStorage instead of the inbuilt DB). When ORBIN_APP_DB_ENABLED, deny any
  * app-code write that persists data via localStorage/sessionStorage-as-a-store
  * or by spinning up a browser-side PGlite — the model (esp. MiniMax-M2.7) does
  * this despite explicit prompt guidance. The deny message redirects it to
- * @doable/data. Trivial UI-pref localStorage (a plain string value, no
+ * @orbin/data. Trivial UI-pref localStorage (a plain string value, no
  * JSON.stringify of a collection) is intentionally NOT matched.
  */
 function denyDataStoreMisuse(
   toolName: string,
   toolArgs: unknown,
 ): { permissionDecision: "deny"; permissionDecisionReason: string } | undefined {
-  if (process.env.DOABLE_APP_DB_ENABLED === "0") return undefined;
+  if (process.env.ORBIN_APP_DB_ENABLED === "0") return undefined;
   if (!FILE_WRITE_TOOLS.has(toolName)) return undefined;
   const a = toolArgs as Record<string, unknown> | undefined;
   if (!a) return undefined;
@@ -179,11 +179,11 @@ function denyDataStoreMisuse(
     permissionDecision: "deny",
     permissionDecisionReason:
       "🚫 This project has a built-in SERVER-SIDE database. Persist data ONLY via the inbuilt DB: " +
-      "`import { db } from \"@doable/data\"` then `await db.query(sql, params)` (create tables with the data.migrate tool). " +
+      "`import { db } from \"@orbin/data\"` then `await db.query(sql, params)` (create tables with the data.migrate tool). " +
       "Do NOT use " + (usesPglite ? "@electric-sql/pglite / new PGlite()" : "localStorage/sessionStorage") +
-      " as the data store — it loses every row on reload and is NOT the inbuilt DB. @doable/data is PRE-LINKED (absent from package.json is expected) — import it directly, never install it. " +
+      " as the data store — it loses every row on reload and is NOT the inbuilt DB. @orbin/data is PRE-LINKED (absent from package.json is expected) — import it directly, never install it. " +
       "(A trivial UI preference like a theme toggle may still use localStorage with a plain string value.) " +
-      "Rewrite this file to read and write through @doable/data.",
+      "Rewrite this file to read and write through @orbin/data.",
   };
 }
 
@@ -300,7 +300,7 @@ export class CopilotEngine {
             // Inbuilt-DB backstop: block localStorage/pglite as a data store.
             const dbDeny = denyDataStoreMisuse(input.toolName, effectiveArgs);
             if (dbDeny) {
-              console.log(`[CopilotEngine] Denied inbuilt-DB misuse in ${input.toolName} — redirecting to @doable/data`);
+              console.log(`[CopilotEngine] Denied inbuilt-DB misuse in ${input.toolName} — redirecting to @orbin/data`);
               return dbDeny;
             }
             // Enforce plan mode: deny write/shell tools via SDK hook
@@ -384,7 +384,7 @@ export class CopilotEngine {
               // Inbuilt-DB backstop: block localStorage/pglite as a data store.
               const dbDeny = denyDataStoreMisuse(input.toolName, effectiveArgs);
               if (dbDeny) {
-                console.log(`[CopilotEngine] Denied inbuilt-DB misuse in ${input.toolName} (resume) — redirecting to @doable/data`);
+                console.log(`[CopilotEngine] Denied inbuilt-DB misuse in ${input.toolName} (resume) — redirecting to @orbin/data`);
                 return dbDeny;
               }
               if (currentSessionId && this.sessionModes.get(currentSessionId) === "plan") {

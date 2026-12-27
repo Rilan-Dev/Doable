@@ -14,7 +14,7 @@ import {
   WORKSPACE_ROLES,
   ROLE_LABELS as SHARED_ROLE_LABELS,
   ROLE_META,
-} from "@doable/shared";
+} from "@orbin/shared";
 
 // ─── Role Helpers ───────────────────────────────────────────
 

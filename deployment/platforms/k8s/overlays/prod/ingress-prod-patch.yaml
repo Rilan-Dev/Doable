@@ -3,12 +3,12 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: doable
-  namespace: doable
+  name: orbin
+  namespace: orbin
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   tls:
     - hosts:
         - app.example.com
-      secretName: doable-tls
+      secretName: orbin-tls

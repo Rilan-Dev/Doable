@@ -3,7 +3,7 @@
 // skips initialization entirely, returning the API-level no-op tracer.
 //
 // This is a simplified mirror of services/api/src/tracing/instrumentation.ts.
-// We don't replicate the full DoableSampler / level-registry / redacting
+// We don't replicate the full OrbinSampler / level-registry / redacting
 // processor stack here — the WS surface is small and tightly scoped, and
 // the per-request user/workspace context isn't readily available at sampler
 // time anyway. Instead we read TRACING_LEVEL once at startup and pick a
@@ -60,7 +60,7 @@ export function initTracing(opts: InitOptions = {}): void {
     return;
   }
 
-  const serviceName = opts.serviceName ?? "doable-ws";
+  const serviceName = opts.serviceName ?? "orbin-ws";
   const serviceVersion = opts.serviceVersion ?? process.env.BUILD_SHA ?? "dev";
 
   const provider = new NodeTracerProvider({

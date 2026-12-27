@@ -1,7 +1,7 @@
 /**
  * Shared type definitions for the AI engine layer.
  *
- * These types are used across engine.ts, doable-tools.ts, tool-loader.ts,
+ * These types are used across engine.ts, orbin-tools.ts, tool-loader.ts,
  * and the chat routes. Extracted here to avoid circular dependencies.
  */
 

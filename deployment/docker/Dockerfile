@@ -1,5 +1,5 @@
 # ==============================================================================
-# Doable — Multi-stage Dockerfile
+# Orbin — Multi-stage Dockerfile
 # ==============================================================================
 # Targets: api, ws, web, migrate
 # Usage:   docker compose -f deployment/docker/docker-compose.yml up
@@ -34,7 +34,7 @@ COPY packages/db/package.json packages/db/
 COPY packages/shared/package.json packages/shared/
 COPY packages/docore/package.json packages/docore/
 COPY packages/dovault/package.json packages/dovault/
-COPY packages/doable-sdk/package.json packages/doable-sdk/
+COPY packages/orbin-sdk/package.json packages/orbin-sdk/
 COPY packages/marketplace-bundle/package.json packages/marketplace-bundle/
 COPY mcp-servers/markdown-builder/package.json mcp-servers/markdown-builder/
 COPY mcp-servers/pdf-builder/package.json mcp-servers/pdf-builder/
@@ -78,12 +78,12 @@ FROM deps AS build
 # container start. Local source builds (via docker/docker-compose.yml) still
 # pass real URLs as build args and override the placeholders — the runtime
 # sed then finds nothing to replace (no-op, ~50ms).
-ARG NEXT_PUBLIC_API_URL=__DOABLE_API_URL__
-ARG NEXT_PUBLIC_WS_URL=__DOABLE_WS_URL__
-ARG NEXT_PUBLIC_APP_URL=__DOABLE_APP_URL__
-# Apex domain published apps live under. Self-hosted installs set DOABLE_DOMAIN;
+ARG NEXT_PUBLIC_API_URL=__ORBIN_API_URL__
+ARG NEXT_PUBLIC_WS_URL=__ORBIN_WS_URL__
+ARG NEXT_PUBLIC_APP_URL=__ORBIN_APP_URL__
+# Apex domain published apps live under. Self-hosted installs set ORBIN_DOMAIN;
 # the placeholder is swapped at container start like the URLs above.
-ARG NEXT_PUBLIC_PUBLISH_DOMAIN=__DOABLE_PUBLISH_DOMAIN__
+ARG NEXT_PUBLIC_PUBLISH_DOMAIN=__ORBIN_PUBLISH_DOMAIN__
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
 ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
@@ -94,7 +94,7 @@ COPY . .
 # Build packages that compile cleanly (docore, dovault, web)
 RUN pnpm --filter=docore run build || true
 RUN pnpm --filter=dovault run build || true
-RUN pnpm --filter=@doable/web run build
+RUN pnpm --filter=@orbin/web run build
 
 # --- API service ---
 FROM base AS api
@@ -136,7 +136,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # orchestrator.ts (jailedSpawn) to confine AI-spawned subprocesses
 # (install_package, vite, node) to the per-project directory tree. Without
 # it the orchestrator falls back to a plain spawn that runs with the full
-# api container privileges — DOABLE_HARDENING_LEVEL is effectively ignored.
+# api container privileges — ORBIN_HARDENING_LEVEL is effectively ignored.
 
 COPY --from=build --chown=node:node /app .
 
@@ -151,7 +151,7 @@ COPY --from=build --chown=node:node /app .
 #
 # /data/sites is the SITES_DIR volume the deploy adapters write published
 # static sites into (path publish topology). Same root:root-on-first-mount
-# trap — pre-create it node-owned so the doable_sites volume initialises
+# trap — pre-create it node-owned so the orbin_sites volume initialises
 # writable by USER node.
 RUN mkdir -p /app/services/api/projects /app/services/api/thumbnails /data/sites \
   && chown -R node:node /app/services/api/projects /app/services/api/thumbnails /data/sites \
@@ -208,7 +208,7 @@ FROM base AS web
 WORKDIR /app
 COPY --from=build --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
-# Runtime placeholder rewriter — replaces __DOABLE_*_URL__ placeholders
+# Runtime placeholder rewriter — replaces __ORBIN_*_URL__ placeholders
 # baked at build time with the operator's actual NEXT_PUBLIC_* values from
 # container env. Lets one image work for any deployment URL.
 COPY deployment/docker/web-runtime-entrypoint.sh /usr/local/bin/web-runtime-entrypoint

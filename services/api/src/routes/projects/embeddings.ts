@@ -2,7 +2,7 @@
  * Embedding erase route — DELETE /projects/:id/embeddings
  *
  * Implements the destructive part of the "change embedding model"
- * flow surfaced from the Doable AI tab in Project Settings. The pgvector
+ * flow surfaced from the Orbin AI tab in Project Settings. The pgvector
  * column dimension is fixed per row, so a model change with different
  * `dimensions` invalidates every existing embedding for that project.
  *
@@ -28,7 +28,7 @@ import { authMiddlewareWithRls } from "../../middleware/rls.js";
 import { requireProjectAccess, validateProjectIdParam } from "./helpers.js";
 import { runOnProject } from "../../data-worker/pool.js";
 import {
-  DOABLE_APP_DB_ENABLED,
+  ORBIN_APP_DB_ENABLED,
 } from "../../data-worker/config.js";
 
 export const embeddingsRoutes = new Hono<AuthEnv>({ strict: false });
@@ -55,7 +55,7 @@ embeddingsRoutes.delete("/:id/embeddings", async (c) => {
     }, 400);
   }
 
-  if (!DOABLE_APP_DB_ENABLED) {
+  if (!ORBIN_APP_DB_ENABLED) {
     // Fallback path — the per-app DB isn't enabled in this install. Record
     // a "stale" marker on project_ai_settings so the next embedding call
     // can short-circuit with EMBEDDING_STALE if needed.
@@ -164,7 +164,7 @@ embeddingsRoutes.get("/:id/embeddings/stats", async (c) => {
   const access = await requireProjectAccess(userId, id);
   if (!access) return c.json({ error: "Project not found" }, 404);
 
-  if (!DOABLE_APP_DB_ENABLED) {
+  if (!ORBIN_APP_DB_ENABLED) {
     return c.json({ data: { mode: "fallback", tables: [], totalRows: 0 } });
   }
 

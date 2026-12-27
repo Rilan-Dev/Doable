@@ -4,7 +4,7 @@
  * Reads `sandbox_system_rules` (Migration 080) and caches the result
  * for 60 seconds to avoid per-spawn queries. All hardcoded security
  * constants formerly in `./profiles/constants.ts` are now fully
- * configurable via `doable admin` CLI/TUI.
+ * configurable via `orbin admin` CLI/TUI.
  *
  * Three scopes:
  *   scope='global'          → applies to ALL profiles (hard floors)

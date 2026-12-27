@@ -36,7 +36,7 @@ export function RemoteSelectionOverlays({ iframeRef }: RemoteSelectionOverlaysPr
       try {
         iframe.contentWindow!.postMessage(
           {
-            type: "__doable_get_element_rect",
+            type: "__orbin_get_element_rect",
             selector: sel.selector,
             userId,
           },
@@ -51,7 +51,7 @@ export function RemoteSelectionOverlays({ iframeRef }: RemoteSelectionOverlaysPr
   // Listen for rect responses from the iframe
   useEffect(() => {
     function handleMessage(e: MessageEvent) {
-      if (e.data?.type === "__doable_element_rect_response") {
+      if (e.data?.type === "__orbin_element_rect_response") {
         const { userId, rect } = e.data as {
           type: string;
           userId: string;

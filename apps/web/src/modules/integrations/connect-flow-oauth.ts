@@ -66,7 +66,7 @@ export async function runEnhancedAuthPopup(opts: {
   const top = window.screenY + (window.outerHeight - height) / 2;
   popup = window.open(
     "about:blank",
-    "doable-enhanced-auth",
+    "orbin-enhanced-auth",
     `width=${width},height=${height},left=${left},top=${top},popup=1`,
   );
 
@@ -82,7 +82,7 @@ export async function runEnhancedAuthPopup(opts: {
     messageHandler = (ev: MessageEvent) => {
       const data = ev.data;
       if (!data || typeof data !== "object") return;
-      if (data.type !== "doable:enhanced-auth-complete") return;
+      if (data.type !== "orbin:enhanced-auth-complete") return;
       if (data.integrationId && data.integrationId !== opts.integrationId) return;
       if (data.status === "error" && typeof data.error === "string") {
         opts.onError(`Connection failed: ${data.error}`);

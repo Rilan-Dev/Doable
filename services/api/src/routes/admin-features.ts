@@ -6,10 +6,10 @@ import {
   platformSettingQueries,
   PLATFORM_SETTING_KEYS,
   parseDnsMode,
-} from "@doable/db";
+} from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
-import { WORKSPACE_PLANS, WORKSPACE_ROLES } from "@doable/shared";
+import { WORKSPACE_PLANS, WORKSPACE_ROLES } from "@orbin/shared";
 import { getZoneInfo } from "../lib/cloudflare-zone-info.js";
 import { getCfApiTokenSource, encryptPlatformValue } from "../lib/cloudflare-token.js";
 import {
@@ -17,7 +17,7 @@ import {
   lookupWildcardCname,
   listZoneWildcards,
   deleteCloudflareDns,
-} from "../deploy/adapters/doable-cloud.js";
+} from "../deploy/adapters/orbin-cloud.js";
 
 const featureFlags = featureFlagQueries(sql);
 const platformSettings = platformSettingQueries(sql);
@@ -213,7 +213,7 @@ function computeDnsDiagnostics(
   allWildcards: ZoneWildcard[],
   configuredWildcard: string | null,
 ): DnsDiagnostics {
-  const publishDomain = process.env.DOABLE_DOMAIN ?? "";
+  const publishDomain = process.env.ORBIN_DOMAIN ?? "";
   const tunnelId = process.env.CLOUDFLARED_TUNNEL_ID ?? "";
   const domainDepth = publishDomain ? publishDomain.split(".").length : 0;
   const recommendedWildcard = publishDomain ? `*.${publishDomain}` : "";
@@ -225,7 +225,7 @@ function computeDnsDiagnostics(
   if (!publishDomain) {
     canAutoSetup = false;
     reason = "no-publish-domain";
-    message = "DOABLE_DOMAIN is not set; cannot determine the wildcard to create.";
+    message = "ORBIN_DOMAIN is not set; cannot determine the wildcard to create.";
   } else if (!zone.acmReady) {
     canAutoSetup = false;
     reason = zone.error?.includes("not set") ? "no-cf-creds" : "zone-lookup-failed";
@@ -235,7 +235,7 @@ function computeDnsDiagnostics(
     reason = "no-tunnel-id";
     message = "CLOUDFLARED_TUNNEL_ID is not set. Run setup-server.sh after `cloudflared tunnel login` to provision a tunnel.";
   } else if (domainDepth > 2 && !zone.hasAcm) {
-    // Publish domain like "staging.doable.me" needs *.staging.doable.me which
+    // Publish domain like "staging.orbin.example" needs *.staging.orbin.example which
     // Universal SSL does not cover. Require ACM before we offer auto-setup.
     canAutoSetup = false;
     reason = "free-plan-multilevel";
@@ -263,7 +263,7 @@ function computeDnsDiagnostics(
 
 /** Resolve the hostname to use for the single-hostname lookup. Persisted
  * dns_wildcard_hostname wins; falls back to the convention so deployments
- * that pre-date round 8 still see *.${DOABLE_DOMAIN} surfaced. */
+ * that pre-date round 8 still see *.${ORBIN_DOMAIN} surfaced. */
 async function resolveLookupHostname(publishDomain: string): Promise<{
   hostname: string;
   configured: string | null;
@@ -276,7 +276,7 @@ async function resolveLookupHostname(publishDomain: string): Promise<{
 
 adminFeatureRoutes.get("/dns-mode/diagnostics", async (c) => {
   const zone = await getZoneInfo();
-  const publishDomain = process.env.DOABLE_DOMAIN ?? "";
+  const publishDomain = process.env.ORBIN_DOMAIN ?? "";
   const { hostname: lookupHostname, configured } = await resolveLookupHostname(publishDomain);
   const [existing, allWildcards] = await Promise.all([
     lookupHostname
@@ -288,7 +288,7 @@ adminFeatureRoutes.get("/dns-mode/diagnostics", async (c) => {
 });
 
 const autoWildcardSchema = z.object({
-  // Optional override of *.${DOABLE_DOMAIN}. Must start with "*." and live
+  // Optional override of *.${ORBIN_DOMAIN}. Must start with "*." and live
   // inside the CF zone the server is configured against (validated below
   // against the live zoneName from getZoneInfo so we can't be tricked into
   // attempting cross-zone records the CF API would reject anyway).
@@ -303,7 +303,7 @@ const autoWildcardSchema = z.object({
 
 // DELETE /admin/dns-mode/wildcard removes a specific wildcard CNAME from the
 // configured CF zone. Used by the admin panel so operators can free a
-// wildcard (e.g. *.doable.me) before a different doable server claims it.
+// wildcard (e.g. *.orbin.example) before a different orbin server claims it.
 // In-zone validation: the hostname's base (after the leading "*.") must
 // equal the zone name or be a subdomain of it — refusing cross-zone targets
 // the CF token might happen to accept on multi-zone accounts.
@@ -401,7 +401,7 @@ adminFeatureRoutes.post("/dns-mode/auto-wildcard", async (c) => {
   }
 
   const zone = await getZoneInfo();
-  const publishDomain = process.env.DOABLE_DOMAIN ?? "";
+  const publishDomain = process.env.ORBIN_DOMAIN ?? "";
   const { hostname: lookupHostname, configured } = await resolveLookupHostname(publishDomain);
   const [existing, allWildcards] = await Promise.all([
     lookupHostname
@@ -467,7 +467,7 @@ adminFeatureRoutes.post("/dns-mode/auto-wildcard", async (c) => {
     await platformSettings.set(PLATFORM_SETTING_KEYS.DNS_MODE, "wildcard", userId);
     // Persist the hostname the operator actually configured so /diagnostics
     // can surface it (and the panel can pre-fill the input) on reload —
-    // without this, the UI keeps showing the *.${DOABLE_DOMAIN} convention.
+    // without this, the UI keeps showing the *.${ORBIN_DOMAIN} convention.
     await platformSettings.set(
       PLATFORM_SETTING_KEYS.DNS_WILDCARD_HOSTNAME,
       cnameResult.hostname,

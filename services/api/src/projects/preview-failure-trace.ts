@@ -79,7 +79,7 @@ export function emitPreviewStartFailed(input: PreviewStartFailedInput): void {
 
   // ── Sink 1: OTel span (persisted to otel_spans via PostgresSpanExporter) ──
   try {
-    const tracer = getTracer("doable-api/preview");
+    const tracer = getTracer("orbin-api/preview");
     const span = tracer.startSpan("preview.start.failed", {
       kind: SpanKind.INTERNAL,
       attributes: {

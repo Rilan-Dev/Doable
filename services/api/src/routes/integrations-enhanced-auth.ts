@@ -192,7 +192,7 @@ integrationEnhancedAuthRoutes.get("/integrations/enhanced-auth/callback", async 
           try {
             if (window.opener) {
               window.opener.postMessage({
-                type: "doable:enhanced-auth-complete",
+                type: "orbin:enhanced-auth-complete",
                 integrationId: ${JSON.stringify(integrationId)},
                 displayName: ${JSON.stringify(result.displayName.replace(/["<>\\]/g, ""))},
                 status: "success"
@@ -200,7 +200,7 @@ integrationEnhancedAuthRoutes.get("/integrations/enhanced-auth/callback", async 
             }
           } catch (e) {}
           try {
-            localStorage.setItem("doable_enhanced_auth_complete", JSON.stringify({
+            localStorage.setItem("orbin_enhanced_auth_complete", JSON.stringify({
               integrationId: ${JSON.stringify(integrationId)},
               status: "success",
               at: Date.now(),
@@ -251,13 +251,13 @@ integrationEnhancedAuthRoutes.get("/integrations/enhanced-auth/callback", async 
         <script>
           try {
             if (window.opener) window.opener.postMessage({
-              type: "doable:enhanced-auth-complete",
+              type: "orbin:enhanced-auth-complete",
               integrationId: ${JSON.stringify(integrationId)},
               status: "success"
             }, "*");
           } catch (e) {}
           try {
-            localStorage.setItem("doable_enhanced_auth_complete", JSON.stringify({
+            localStorage.setItem("orbin_enhanced_auth_complete", JSON.stringify({
               integrationId: ${JSON.stringify(integrationId)}, status: "success", at: Date.now()
             }));
           } catch (e) {}
@@ -383,7 +383,7 @@ integrationEnhancedAuthRoutes.post("/integrations/enhanced-auth/:id/complete", a
         try {
           if (window.opener) {
             window.opener.postMessage({
-              type: "doable:enhanced-auth-complete",
+              type: "orbin:enhanced-auth-complete",
               integrationId: ${JSON.stringify(integrationId)},
               displayName: ${JSON.stringify(safeDisplayName)},
               status: "success"
@@ -391,7 +391,7 @@ integrationEnhancedAuthRoutes.post("/integrations/enhanced-auth/:id/complete", a
           }
         } catch (e) { /* opener may be gone */ }
         try {
-          localStorage.setItem("doable_enhanced_auth_complete", JSON.stringify({
+          localStorage.setItem("orbin_enhanced_auth_complete", JSON.stringify({
             integrationId: ${JSON.stringify(integrationId)},
             displayName: ${JSON.stringify(safeDisplayName)},
             status: "success",
@@ -412,7 +412,7 @@ integrationEnhancedAuthRoutes.post("/integrations/enhanced-auth/:id/complete", a
         try {
           if (window.opener) {
             window.opener.postMessage({
-              type: "doable:enhanced-auth-complete",
+              type: "orbin:enhanced-auth-complete",
               integrationId: ${JSON.stringify(integrationId)},
               status: "error",
               error: ${JSON.stringify(msg.slice(0, 300))}

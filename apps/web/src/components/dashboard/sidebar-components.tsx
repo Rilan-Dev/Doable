@@ -17,7 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import type { Folder } from "@doable/shared";
+import type { Folder } from "@orbin/shared";
 import { PROJECT_DRAG_TYPE, emitDashboardEvent, DASHBOARD_EVENTS } from "./sidebar-events";
 
 // ---- Folder tree types ----

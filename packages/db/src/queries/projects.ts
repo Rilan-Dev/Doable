@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import type { ProjectRow, ProjectVersionRow } from "../types.js";
-import type { ProjectStatus, ProjectVisibility } from "@doable/shared";
+import type { ProjectStatus, ProjectVisibility } from "@orbin/shared";
 
 // The DB enum `project_visibility` only has values ('public', 'restricted'),
 // but the API/frontend uses ('public', 'private'). Translate transparently

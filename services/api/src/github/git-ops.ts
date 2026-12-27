@@ -229,8 +229,8 @@ export async function gitClone(
   }
 
   // Set local git identity
-  await execGit(projectPath, ["config", "user.name", "Doable"]);
-  await execGit(projectPath, ["config", "user.email", "noreply@doable.me"]);
+  await execGit(projectPath, ["config", "user.name", "Orbin"]);
+  await execGit(projectPath, ["config", "user.email", "noreply@orbin.example"]);
 }
 
 // ─── Ahead / Behind ─────────────────────────────────────────

@@ -1,5 +1,5 @@
 /**
- * Preload script for Next.js dev servers in Doable sandbox.
+ * Preload script for Next.js dev servers in Orbin sandbox.
  * Patches globalThis.fetch with a 15-second timeout to prevent SSR from
  * hanging indefinitely when env vars are misconfigured (e.g. SUPABASE_URL
  * is undefined → fetch("undefined/...") hangs on DNS forever).

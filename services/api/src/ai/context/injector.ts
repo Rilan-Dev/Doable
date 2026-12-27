@@ -1,4 +1,4 @@
-import type { AiMode, ProjectContext } from "@doable/shared/types/ai.js";
+import type { AiMode, ProjectContext } from "@orbin/shared/types/ai.js";
 import { SYSTEM_PROMPT } from "../prompts/system.js";
 import { toolRegistry } from "../tools/index.js";
 
@@ -58,7 +58,7 @@ export function buildSystemPrompt(
     context.contextFiles["plan.md"]
   ) {
     sections.push(
-      wrapSection("ACTIVE PLAN", "There is an active development plan at `.doable/plan.md`. Read it with read_file before starting work. Follow the plan step by step."),
+      wrapSection("ACTIVE PLAN", "There is an active development plan at `.orbin/plan.md`. Read it with read_file before starting work. Follow the plan step by step."),
     );
   }
 

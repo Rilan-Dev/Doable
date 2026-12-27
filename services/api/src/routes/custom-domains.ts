@@ -3,16 +3,16 @@ import { z } from "zod";
 import type { AuthEnv } from "../middleware/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { sql } from "../db/index.js";
-import { customDomainQueries } from "@doable/db/queries/custom-domains";
-import { projectQueries } from "@doable/db/queries/projects";
-import { workspaceQueries } from "@doable/db/queries/workspaces";
+import { customDomainQueries } from "@orbin/db/queries/custom-domains";
+import { projectQueries } from "@orbin/db/queries/projects";
+import { workspaceQueries } from "@orbin/db/queries/workspaces";
 import {
   addDomain,
   removeDomain,
   checkDomainStatus,
   DomainError,
 } from "../services/domain-service.js";
-import { PLAN_LIMITS } from "@doable/shared";
+import { PLAN_LIMITS } from "@orbin/shared";
 
 const domains = customDomainQueries(sql);
 const projects = projectQueries(sql);

@@ -75,7 +75,7 @@ export function StepCloudflare({ onNext, onBack, onSkip }: StepProps) {
           Cloudflare Tunnel
         </h2>
         <p className="text-sm text-muted-foreground">
-          We strongly recommend running Doable behind a Cloudflare Tunnel.
+          We strongly recommend running Orbin behind a Cloudflare Tunnel.
           Your server never exposes ports 80 or 443 to the public internet — all
           traffic enters through Cloudflare's edge, with built-in DDoS
           protection and TLS.
@@ -105,7 +105,7 @@ export function StepCloudflare({ onNext, onBack, onSkip }: StepProps) {
         ) : status?.detectionMethod === "env_override" ? (
           <p className="text-xs text-muted-foreground pl-7">
             Tunnel posture declared by the operator via{" "}
-            <code className="font-mono">DOABLE_CLOUDFLARE_TUNNEL=1</code>.
+            <code className="font-mono">ORBIN_CLOUDFLARE_TUNNEL=1</code>.
           </p>
         ) : (
         <ul className="text-xs text-muted-foreground space-y-1.5 pl-7 list-disc">
@@ -152,7 +152,7 @@ export function StepCloudflare({ onNext, onBack, onSkip }: StepProps) {
                 </code>
                 Then create + route the tunnel:
                 <code className="block mt-1 rounded bg-background px-2 py-1.5 font-mono text-foreground">
-                  sudo cloudflared tunnel create doable && sudo cloudflared tunnel route dns doable yourdomain.com
+                  sudo cloudflared tunnel create orbin && sudo cloudflared tunnel route dns orbin yourdomain.com
                 </code>
               </li>
             )}

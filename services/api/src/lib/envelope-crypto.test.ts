@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 
 process.env.NODE_ENV = "test";
-process.env.DOABLE_KEK = randomBytes(32).toString("base64");
+process.env.ORBIN_KEK = randomBytes(32).toString("base64");
 
 const HAS_DB = !!process.env.DATABASE_URL;
 
@@ -35,15 +35,15 @@ test("loadKek decodes a 32-byte base64 key", () => {
 });
 
 test("loadKek rejects a wrong-length key outside test env", () => {
-  const prevKek = process.env.DOABLE_KEK;
+  const prevKek = process.env.ORBIN_KEK;
   const prevEnv = process.env.NODE_ENV;
   try {
     process.env.NODE_ENV = "development";
-    process.env.DOABLE_KEK = Buffer.from("too-short").toString("base64");
+    process.env.ORBIN_KEK = Buffer.from("too-short").toString("base64");
     __resetKekCacheForTests();
     assert.throws(() => loadKek(), /32 bytes/);
   } finally {
-    process.env.DOABLE_KEK = prevKek;
+    process.env.ORBIN_KEK = prevKek;
     process.env.NODE_ENV = prevEnv;
     __resetKekCacheForTests();
     loadKek(); // re-warm with test key

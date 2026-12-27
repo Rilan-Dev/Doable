@@ -147,7 +147,7 @@ export interface Template {
   description: string | null;
   category: string | null;
   codeFiles: Record<string, unknown> | null;
-  doableContext: Record<string, unknown> | null;
+  orbinContext: Record<string, unknown> | null;
   previewImageUrl: string | null;
   isOfficial: boolean;
   usageCount: number;

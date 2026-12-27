@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { sql } from "../db/index.js";
-import { workspaceQueries } from "@doable/db";
+import { workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { getIntegration } from "../integrations/registry/index.js";
 import { oauthApps } from "../integrations/credential-vault.js";

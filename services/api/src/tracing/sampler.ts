@@ -1,4 +1,4 @@
-// DoableSampler: custom OpenTelemetry sampler honoring kill-switch hierarchy.
+// OrbinSampler: custom OpenTelemetry sampler honoring kill-switch hierarchy.
 // See packages/db/migrations/053_tracing_tables.sql + level-registry.ts.
 
 import {
@@ -24,7 +24,7 @@ function ratioSampler(r: number): TraceIdRatioBasedSampler {
   return s;
 }
 
-export class DoableSampler implements Sampler {
+export class OrbinSampler implements Sampler {
   shouldSample(
     parentContext: Context,
     traceId: string,
@@ -40,7 +40,7 @@ export class DoableSampler implements Sampler {
       spanName,
     });
 
-    const samplerAttrs: Attributes = { "doable.sampling.level": level };
+    const samplerAttrs: Attributes = { "orbin.sampling.level": level };
 
     if (level === "off") {
       return { decision: SamplingDecision.NOT_RECORD };
@@ -69,6 +69,6 @@ export class DoableSampler implements Sampler {
   }
 
   toString() {
-    return `DoableSampler{global=${getGlobalLevel()}}`;
+    return `OrbinSampler{global=${getGlobalLevel()}}`;
   }
 }

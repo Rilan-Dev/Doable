@@ -1,17 +1,17 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Doable self-hosting setup for native Windows (no WSL, no Git Bash).
+    Orbin self-hosting setup for native Windows (no WSL, no Git Bash).
 
 .DESCRIPTION
     Pure-PowerShell parallel to deployment/docker/setup.sh. Sets up the
-    Doable docker stack on Windows using Docker Desktop as the docker
+    Orbin docker stack on Windows using Docker Desktop as the docker
     daemon. Caddy runs in-stack and terminates TLS -- no host-side nginx,
     certbot, or systemd needed.
 
     Three deployment modes (same as setup.sh):
       1. -Domain app.example.com   public domain with Let's Encrypt SSL
-      2. -DoableHost 192.168.1.50  private network IP/hostname, self-signed
+      2. -OrbinHost 192.168.1.50  private network IP/hostname, self-signed
       3. neither                   localhost with self-signed SSL
 
     For localhost / host mode the script downloads mkcert.exe and installs
@@ -21,9 +21,9 @@
 .PARAMETER Domain
     Public domain -- uses Let's Encrypt for SSL via Caddy ACME.
 
-.PARAMETER DoableHost
+.PARAMETER OrbinHost
     IP or hostname for private-network install -- self-signed SSL.
-    (Named DoableHost to avoid colliding with PowerShell's $Host
+    (Named OrbinHost to avoid colliding with PowerShell's $Host
     automatic variable.)
 
 .PARAMETER Email
@@ -33,11 +33,11 @@
 .PARAMETER SkipSsl
     Behind Cloudflare Tunnel / reverse proxy: Caddy uses internal
     self-signed AND binds 127.0.0.1 only. Same effect as
-    $env:DOABLE_BEHIND_PROXY = '1'.
+    $env:ORBIN_BEHIND_PROXY = '1'.
 
 .PARAMETER Prebuilt
     Pull pre-built images from ghcr.io (~30s) instead of source build
-    (~5-10min). Same effect as $env:DOABLE_PREBUILT = 'true'.
+    (~5-10min). Same effect as $env:ORBIN_PREBUILT = 'true'.
 
 .PARAMETER InstallTrust
     In HOST mode, force-install the mkcert CA into Windows' trust store.
@@ -53,7 +53,7 @@
     # Public domain install -- Caddy auto-fetches Let's Encrypt cert
 
 .EXAMPLE
-    .\deployment\docker\setup.ps1 -DoableHost 192.168.1.50 -InstallTrust
+    .\deployment\docker\setup.ps1 -OrbinHost 192.168.1.50 -InstallTrust
     # Private-network install on this machine; install trust because
     # the browser is local too.
 
@@ -68,7 +68,7 @@
 [CmdletBinding()]
 param(
     [string]$Domain = $env:DOMAIN,
-    [string]$DoableHost = $env:HOST,
+    [string]$OrbinHost = $env:HOST,
     [string]$Email = $env:EMAIL,
     [switch]$SkipSsl,
     [switch]$Prebuilt,
@@ -94,7 +94,7 @@ $ScriptDir  = $PSScriptRoot
 $ProjectDir = Split-Path $ScriptDir -Parent
 $EnvFile    = Join-Path $ScriptDir '.env'
 $CertsDir   = Join-Path $ScriptDir 'certs'
-$UsePrebuilt = $Prebuilt.IsPresent -or ($env:DOABLE_PREBUILT -eq 'true')
+$UsePrebuilt = $Prebuilt.IsPresent -or ($env:ORBIN_PREBUILT -eq 'true')
 $ComposeFile = if ($UsePrebuilt) {
     Join-Path $ScriptDir 'docker-compose.prod.yml'
 } else {
@@ -131,12 +131,12 @@ try {
     $availGB = [int]([math]::Floor($drive.Free / 1GB))
     $minGB = if ($ComposeFile -match 'docker-compose\.prod\.yml') { 5 } else { 25 }
     if ($availGB -lt $minGB) {
-        Write-ErrMsg "Only $availGB GB free on $($drive.Root) -- Doable needs at least $minGB GB."
+        Write-ErrMsg "Only $availGB GB free on $($drive.Root) -- Orbin needs at least $minGB GB."
         if ($minGB -eq 25) {
             Write-ErrMsg "Source builds peak around 22 GB; free disk (docker system prune -a) or re-run with -Prebuilt once ghcr images are public."
         }
-        Write-ErrMsg "Override with `$env:DOABLE_SKIP_DISK_CHECK = '1' if you know what you're doing."
-        if ($env:DOABLE_SKIP_DISK_CHECK -ne '1') { exit 1 }
+        Write-ErrMsg "Override with `$env:ORBIN_SKIP_DISK_CHECK = '1' if you know what you're doing."
+        if ($env:ORBIN_SKIP_DISK_CHECK -ne '1') { exit 1 }
     } else {
         Write-Ok "Disk space: $availGB GB free on $($drive.Root) (need >= $minGB GB)"
     }
@@ -152,18 +152,18 @@ $HostExplicit = $false
 if ($Domain) {
     $Mode = 'domain'; $ListenHost = $Domain; $HostExplicit = $true
     Write-Info "Domain mode -- Let's Encrypt SSL for $Domain"
-} elseif ($DoableHost) {
-    $Mode = 'host'; $ListenHost = $DoableHost; $HostExplicit = $true
-    Write-Info "Private network mode -- self-signed SSL for $DoableHost"
-} elseif ([System.Console]::IsInputRedirected -or $env:DOABLE_AUTO_LOCALHOST -eq '1') {
+} elseif ($OrbinHost) {
+    $Mode = 'host'; $ListenHost = $OrbinHost; $HostExplicit = $true
+    Write-Info "Private network mode -- self-signed SSL for $OrbinHost"
+} elseif ([System.Console]::IsInputRedirected -or $env:ORBIN_AUTO_LOCALHOST -eq '1') {
     # Non-interactive stdin (piped install, CI) -- default to localhost.
     $Mode = 'localhost'; $ListenHost = 'localhost'
-    Write-Info "Non-interactive stdin (or DOABLE_AUTO_LOCALHOST=1) -- defaulting to localhost mode"
+    Write-Info "Non-interactive stdin (or ORBIN_AUTO_LOCALHOST=1) -- defaulting to localhost mode"
 } else {
     Write-Host ""
-    Write-Host "No -Domain or -DoableHost specified."
+    Write-Host "No -Domain or -OrbinHost specified."
     Write-Host "  -Domain app.example.com  -> public domain with Let's Encrypt"
-    Write-Host "  -DoableHost 192.168.1.50 -> private network with self-signed SSL"
+    Write-Host "  -OrbinHost 192.168.1.50 -> private network with self-signed SSL"
     Write-Host ""
     $userInput = Read-Host "Enter domain, IP, or press Enter for localhost"
     if (-not $userInput) {
@@ -219,8 +219,8 @@ function Set-OwnerOnlyAcl {
 # --- Generate .env ---------------------------------------------------------
 if (Test-Path $EnvFile) {
     Write-WarnMsg ".env already exists at $EnvFile"
-    if ([System.Console]::IsInputRedirected -or $env:DOABLE_KEEP_ENV -eq '1') {
-        Write-Info "Keeping existing .env (non-interactive or DOABLE_KEEP_ENV=1)"
+    if ([System.Console]::IsInputRedirected -or $env:ORBIN_KEEP_ENV -eq '1') {
+        Write-Info "Keeping existing .env (non-interactive or ORBIN_KEEP_ENV=1)"
     } else {
         $overwrite = Read-Host "Overwrite? [y/N]"
         if ($overwrite -match '^[Yy]') {
@@ -232,7 +232,7 @@ if (Test-Path $EnvFile) {
 }
 
 # Auto-rewrite stale URLs on DOMAIN change (mirrors setup.sh behaviour).
-if ((Test-Path $EnvFile) -and $HostExplicit -and ($env:DOABLE_KEEP_ENV -ne '1')) {
+if ((Test-Path $EnvFile) -and $HostExplicit -and ($env:ORBIN_KEEP_ENV -ne '1')) {
     $existingAppUrl = (Get-Content $EnvFile -ErrorAction SilentlyContinue |
         Where-Object { $_ -match '^NEXT_PUBLIC_APP_URL=' } | Select-Object -First 1)
     $existingAppUrl = if ($existingAppUrl) { $existingAppUrl -replace '^NEXT_PUBLIC_APP_URL=', '' } else { '' }
@@ -304,23 +304,23 @@ if (-not (Test-Path $EnvFile)) {
 JWT_SECRET=$jwt
 ENCRYPTION_KEY=$encKey
 INTERNAL_SECRET=$intSecret
-DOABLE_KEK=$kek
+ORBIN_KEK=$kek
 
 # --- First-run bootstrap (single-use; auto-closes after first signup) ---
 INSTALL_BOOTSTRAP_TOKEN=$bootToken
 INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT=$bootExp
 
 # --- Database ----------------
-POSTGRES_USER=doable
+POSTGRES_USER=orbin
 POSTGRES_PASSWORD=$pgPass
-POSTGRES_DB=doable
-DOABLE_APP_PASSWORD=$appPass
+POSTGRES_DB=orbin
+ORBIN_APP_PASSWORD=$appPass
 
 # --- Feature flags -----------
 # Per-app database (PRD per-app-db): isolated per-app PGlite DB exposed via
-# /__doable/data/* + the doable.data builtin MCP server. ON by default; set 0 to disable.
-DOABLE_APP_DB_ENABLED=1
-DOABLE_APP_AI_ENABLED=1
+# /__orbin/data/* + the orbin.data builtin MCP server. ON by default; set 0 to disable.
+ORBIN_APP_DB_ENABLED=1
+ORBIN_APP_AI_ENABLED=1
 
 # --- URLs --------------------
 NEXT_PUBLIC_API_URL=$ApiUrl
@@ -351,7 +351,7 @@ STRIPE_WEBHOOK_SECRET=
     Write-Ok "Created $EnvFile with generated secrets (owner-only ACL)"
 }
 
-# --- Back-fill DOABLE_KEK + DOABLE_APP_PASSWORD on older .env (idempotent) -
+# --- Back-fill ORBIN_KEK + ORBIN_APP_PASSWORD on older .env (idempotent) -
 function Test-EnvHasValue {
     param([string]$Var)
     $line = Get-Content $EnvFile -ErrorAction SilentlyContinue |
@@ -371,15 +371,15 @@ function Set-EnvVarInFile {
     }
 }
 
-if ((Test-Path $EnvFile) -and -not (Test-EnvHasValue 'DOABLE_KEK')) {
-    Set-EnvVarInFile 'DOABLE_KEK' (New-RandomBase64 32)
+if ((Test-Path $EnvFile) -and -not (Test-EnvHasValue 'ORBIN_KEK')) {
+    Set-EnvVarInFile 'ORBIN_KEK' (New-RandomBase64 32)
     Set-OwnerOnlyAcl -Path $EnvFile
-    Write-Ok "Back-filled DOABLE_KEK in existing $EnvFile"
+    Write-Ok "Back-filled ORBIN_KEK in existing $EnvFile"
 }
-if ((Test-Path $EnvFile) -and -not (Test-EnvHasValue 'DOABLE_APP_PASSWORD')) {
-    Set-EnvVarInFile 'DOABLE_APP_PASSWORD' (New-RandomHex 16)
+if ((Test-Path $EnvFile) -and -not (Test-EnvHasValue 'ORBIN_APP_PASSWORD')) {
+    Set-EnvVarInFile 'ORBIN_APP_PASSWORD' (New-RandomHex 16)
     Set-OwnerOnlyAcl -Path $EnvFile
-    Write-Ok "Back-filled DOABLE_APP_PASSWORD in existing $EnvFile"
+    Write-Ok "Back-filled ORBIN_APP_PASSWORD in existing $EnvFile"
     # Note: setup.sh also tries to ALTER ROLE on a live postgres container.
     # On Windows we skip that -- operator can run `docker compose down -v && setup.ps1`
     # if they hit auth mismatch on an upgrade.
@@ -389,20 +389,20 @@ if ((Test-Path $EnvFile) -and -not (Test-EnvHasValue 'DOABLE_APP_PASSWORD')) {
 Write-Info "Setting up TLS for $ListenHost (Caddy in docker)..."
 if (-not (Test-Path $CertsDir)) { New-Item -ItemType Directory -Path $CertsDir | Out-Null }
 
-$DoableSite     = $ListenHost
-$DoableBindAddr = '127.0.0.1'
-$DoableTls      = 'internal'
+$OrbinSite     = $ListenHost
+$OrbinBindAddr = '127.0.0.1'
+$OrbinTls      = 'internal'
 
 switch ($Mode) {
     'domain' {
-        if ($SkipSsl.IsPresent -or $env:DOABLE_BEHIND_PROXY -eq '1') {
+        if ($SkipSsl.IsPresent -or $env:ORBIN_BEHIND_PROXY -eq '1') {
             Write-Info "DOMAIN mode + behind-proxy: Caddy binds 127.0.0.1 (tunnel/CDN owns public ingress)"
-            $DoableBindAddr = '127.0.0.1'
-            $DoableTls = 'internal'
+            $OrbinBindAddr = '127.0.0.1'
+            $OrbinTls = 'internal'
         } else {
             Write-Info "DOMAIN mode: Caddy binds 0.0.0.0 + auto-fetches Let's Encrypt cert for $ListenHost"
-            $DoableBindAddr = '0.0.0.0'
-            $DoableTls = if ($Email) { $Email } else { 'internal' }
+            $OrbinBindAddr = '0.0.0.0'
+            $OrbinTls = if ($Email) { $Email } else { 'internal' }
             if (-not $Email) {
                 Write-WarnMsg "Email not set -- Caddy ACME will register without a contact address."
                 Write-WarnMsg "  Re-run with -Email you@example.com for renewal notifications."
@@ -410,14 +410,14 @@ switch ($Mode) {
         }
     }
     { $_ -in 'host','localhost' } {
-        $DoableBindAddr = '127.0.0.1'
-        $DoableTls = '/certs/cert.pem /certs/key.pem'
+        $OrbinBindAddr = '127.0.0.1'
+        $OrbinTls = '/certs/cert.pem /certs/key.pem'
 
         $wantTrust = $false
         if ($Mode -eq 'localhost') {
             $wantTrust = $true
         } elseif ($Mode -eq 'host') {
-            if ($InstallTrust.IsPresent -or $env:DOABLE_INSTALL_TRUST -eq '1') { $wantTrust = $true }
+            if ($InstallTrust.IsPresent -or $env:ORBIN_INSTALL_TRUST -eq '1') { $wantTrust = $true }
         }
 
         $mkcertCmd = Get-Command mkcert -ErrorAction SilentlyContinue
@@ -428,7 +428,7 @@ switch ($Mode) {
                 if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { 'arm64' } else { 'amd64' }
             } else { 'amd64' }
             $mkcertUrl = "https://github.com/FiloSottile/mkcert/releases/latest/download/mkcert-v1.4.4-windows-$arch.exe"
-            $localBin = Join-Path $env:LOCALAPPDATA 'doable\bin'
+            $localBin = Join-Path $env:LOCALAPPDATA 'orbin\bin'
             if (-not (Test-Path $localBin)) { New-Item -ItemType Directory -Path $localBin -Force | Out-Null }
             $mkcertExe = Join-Path $localBin 'mkcert.exe'
             Write-Info "Downloading mkcert (one-time, $(Split-Path -Leaf $mkcertUrl))..."
@@ -457,7 +457,7 @@ switch ($Mode) {
             # PowerShell 5.1 buffers stderr from native exes and the pipeline
             # can hang indefinitely waiting for the next stderr line. Capture
             # to a log file instead and let the operator open it on failure.
-            $mkcertLog = Join-Path $env:TEMP 'doable-mkcert-install.log'
+            $mkcertLog = Join-Path $env:TEMP 'orbin-mkcert-install.log'
             $mkcertProc = Start-Process -FilePath $mkcertExe -ArgumentList '-install' `
                 -NoNewWindow -Wait -PassThru `
                 -RedirectStandardOutput $mkcertLog -RedirectStandardError "$mkcertLog.err"
@@ -482,7 +482,7 @@ switch ($Mode) {
             # Same Start-Process pattern as -install above -- PowerShell 5.1's
             # 2>&1 pipeline buffering bites here too if we leave stderr on the
             # PS pipeline. Log to a file the operator can `cat` on failure.
-            $leafLog = Join-Path $env:TEMP 'doable-mkcert-leaf.log'
+            $leafLog = Join-Path $env:TEMP 'orbin-mkcert-leaf.log'
             $leafArgs = @('-cert-file', $certFile, '-key-file', $keyFile) + $sanList.ToArray()
             $leafProc = Start-Process -FilePath $mkcertExe -ArgumentList $leafArgs `
                 -NoNewWindow -Wait -PassThru `
@@ -493,33 +493,33 @@ switch ($Mode) {
                 Write-WarnMsg "mkcert leaf-cert generation failed (exit=$($leafProc.ExitCode)) -- Caddy will use internal self-signed"
                 Get-Content $leafLog,"$leafLog.err" -ErrorAction SilentlyContinue |
                     ForEach-Object { Write-Host "  $_" }
-                $DoableTls = 'internal'
+                $OrbinTls = 'internal'
             }
         } elseif ($wantTrust) {
             Write-Info "mkcert unavailable -- Caddy will use internal self-signed (browser warning expected once)"
-            $DoableTls = 'internal'
+            $OrbinTls = 'internal'
         } else {
             Write-Info "HOST mode without -InstallTrust: Caddy will use internal self-signed."
             Write-Info "  Browser will show a one-time warning. Re-run with -InstallTrust if the server is also the browser machine."
-            $DoableTls = 'internal'
+            $OrbinTls = 'internal'
         }
     }
 }
 
 # Persist Caddy env vars to .env
-Set-EnvVarInFile 'DOABLE_SITE'      $DoableSite
-Set-EnvVarInFile 'DOABLE_TLS'       $DoableTls
-Set-EnvVarInFile 'DOABLE_BIND_ADDR' $DoableBindAddr
+Set-EnvVarInFile 'ORBIN_SITE'      $OrbinSite
+Set-EnvVarInFile 'ORBIN_TLS'       $OrbinTls
+Set-EnvVarInFile 'ORBIN_BIND_ADDR' $OrbinBindAddr
 Set-OwnerOnlyAcl -Path $EnvFile
 
-Write-Ok "Caddy TLS config persisted to .env (DOABLE_SITE=$DoableSite, BIND=$DoableBindAddr)"
+Write-Ok "Caddy TLS config persisted to .env (ORBIN_SITE=$OrbinSite, BIND=$OrbinBindAddr)"
 
 # --- Build / pull and start ------------------------------------------------
 Push-Location $ProjectDir
 try {
     if ($ComposeFile -match 'docker-compose\.prod\.yml') {
-        Write-Info "Pulling pre-built images from ghcr.io (tag: $(if ($env:DOABLE_IMAGE_TAG) { $env:DOABLE_IMAGE_TAG } else { 'latest' }))..."
-        $pullLog = Join-Path $env:TEMP 'doable-pull.log'
+        Write-Info "Pulling pre-built images from ghcr.io (tag: $(if ($env:ORBIN_IMAGE_TAG) { $env:ORBIN_IMAGE_TAG } else { 'latest' }))..."
+        $pullLog = Join-Path $env:TEMP 'orbin-pull.log'
         & docker compose -f $ComposeFileFwd pull 2>&1 | Tee-Object -FilePath $pullLog
         if ($LASTEXITCODE -ne 0) {
             $pullText = Get-Content $pullLog -Raw -ErrorAction SilentlyContinue
@@ -556,9 +556,9 @@ try {
 Write-Info "Waiting for migrate container to complete..."
 $migrateExit = '?'
 for ($i = 1; $i -le 30; $i++) {
-    $state = (& docker inspect doable-migrate --format '{{.State.Status}}' 2>$null) -as [string]
+    $state = (& docker inspect orbin-migrate --format '{{.State.Status}}' 2>$null) -as [string]
     if ($state -eq 'exited') {
-        $migrateExit = (& docker inspect doable-migrate --format '{{.State.ExitCode}}' 2>$null) -as [string]
+        $migrateExit = (& docker inspect orbin-migrate --format '{{.State.ExitCode}}' 2>$null) -as [string]
         break
     }
     Start-Sleep -Seconds 2
@@ -576,7 +576,7 @@ if ($migrateExit -ne '0' -and $migrateExit -ne '?') {
     Write-ErrMsg "  docker compose -f $ComposeFileFwd --env-file $EnvFileFwd up -d"
     Write-ErrMsg ""
     Write-ErrMsg "Migrate logs (last 15 lines):"
-    (& docker logs doable-migrate 2>&1) | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
+    (& docker logs orbin-migrate 2>&1) | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
     exit 1
 }
 Write-Ok "Migrations applied"
@@ -589,7 +589,7 @@ if ($bootLine) { $activeBootToken = $bootLine -replace '^INSTALL_BOOTSTRAP_TOKEN
 
 Write-Host ""
 Write-Host "=========================================================================="
-Write-Host "Doable is running at $AppUrl" -ForegroundColor Green
+Write-Host "Orbin is running at $AppUrl" -ForegroundColor Green
 Write-Host "=========================================================================="
 Write-Host ""
 Write-Host "  What to do next:"

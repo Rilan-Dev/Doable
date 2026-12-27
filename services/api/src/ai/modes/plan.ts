@@ -5,7 +5,7 @@ import type {
   EngineOptions,
   Plan,
   ClarificationQuestion,
-} from "@doable/shared/types/ai.js";
+} from "@orbin/shared/types/ai.js";
 import type { LLMProvider } from "../provider.js";
 import type { ToolContext } from "../tools/index.js";
 import { toolRegistry } from "../tools/index.js";
@@ -116,7 +116,7 @@ export async function* runPlanMode(
         if (planMarkdown) {
           try {
             await updateContextFile(toolCtx.projectId, "plan.md", planMarkdown);
-            yield textEvent("\n\n_Plan saved to `.doable/plan.md`_");
+            yield textEvent("\n\n_Plan saved to `.orbin/plan.md`_");
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             yield errorEvent(`Failed to save plan: ${msg}`, "SAVE_ERROR", true);
@@ -193,7 +193,7 @@ export async function* runPlanMode(
           // Continue anyway — emit the plan event so the frontend gets it
         }
 
-        // Save plan to .doable/plan.md
+        // Save plan to .orbin/plan.md
         try {
           const markdown = planToMarkdown(plan);
           await updateContextFile(toolCtx.projectId, "plan.md", markdown);

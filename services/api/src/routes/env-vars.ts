@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../db/index.js";
-import { envVarQueries, workspaceQueries, projectQueries } from "@doable/db";
+import { envVarQueries, workspaceQueries, projectQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { validateProjectIdParam } from "./projects/helpers.js";
 

@@ -57,7 +57,7 @@ export default function MarketplaceNewPage() {
         // pick res.data[0] blindly, which on accounts with multiple
         // workspaces meant the picker showed envs from the wrong one.
         const activeId = typeof window !== "undefined"
-          ? localStorage.getItem("doable_active_workspace_id")
+          ? localStorage.getItem("orbin_active_workspace_id")
           : null;
         const active = activeId ? res.data.find((w) => w.id === activeId) : null;
         setWorkspace(active ?? res.data[0] ?? null);
@@ -530,7 +530,7 @@ function PreviewStep({
             </p>
             <ul className="mt-3 space-y-1.5 text-xs">
               <li className="flex items-center gap-2 text-muted-foreground">
-                <Sparkles className="h-3 w-3 text-violet-400" /> Adds skills to the user's AI
+                <Sparkles className="h-3 w-3 text-brand-400" /> Adds skills to the user's AI
               </li>
               <li className="flex items-center gap-2 text-muted-foreground">
                 <Shield className="h-3 w-3 text-emerald-400" /> Adds rules that auto-attach to matching files

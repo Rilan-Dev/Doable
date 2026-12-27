@@ -5,5 +5,5 @@
 import { trace, type Tracer } from "@opentelemetry/api";
 
 export function getTracer(): Tracer {
-  return trace.getTracer("doable-web/mcp-app");
+  return trace.getTracer("orbin-web/mcp-app");
 }

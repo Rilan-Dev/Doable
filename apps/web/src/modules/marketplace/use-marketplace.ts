@@ -188,7 +188,7 @@ export function useMarketplaceInstalls(workspaceId: string) {
       // The endpoint returns { data: { install, environment } }. Surface the
       // installed environment id so the caller can navigate the user to it —
       // previously this was discarded, leaving the install with no visible
-      // destination. See doableinfo/marketplace_bug.md.
+      // destination. See orbininfo/marketplace_bug.md.
       const res = await apiFetch<{ data?: { environment?: { id?: string } } }>(
         `/marketplace/listings/${listingId}/install`,
         {

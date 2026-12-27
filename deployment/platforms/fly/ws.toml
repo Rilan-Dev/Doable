@@ -1,8 +1,8 @@
-app = "doable-ws"
+app = "orbin-ws"
 primary_region = "iad"
 
 [build]
-  image = "ghcr.io/doable-me/doable-ws:latest"
+  image = "ghcr.io/orbin-me/orbin-ws:latest"
 
 [experimental]
   auto_rollback = true
@@ -10,7 +10,7 @@ primary_region = "iad"
 [env]
   WS_PORT = "4001"
   WS_HOST = "0.0.0.0"
-  API_URL = "http://doable-api.flycast:4000"
+  API_URL = "http://orbin-api.flycast:4000"
   NODE_ENV = "production"
 
 [[services]]
@@ -25,5 +25,5 @@ primary_region = "iad"
     port = 4001
 
 [mounts]
-  source = "doable_ws_data"
+  source = "orbin_ws_data"
   destination = "/data"

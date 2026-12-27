@@ -4,8 +4,8 @@
  * The backend cannot see the user's browser, and a web page cannot enumerate
  * installed Chrome extensions — so the only way to know whether the NotebookLM
  * extension is installed is to have the extension announce itself from inside
- * this page. The extension ships a content script (content/doable_bridge.js,
- * matched on *.doable.me + localhost:3000) that answers a postMessage ping.
+ * this page. The extension ships a content script (content/orbin_bridge.js,
+ * matched on *.orbin.example + localhost:3000) that answers a postMessage ping.
  *
  * This tells you "installed & enabled", NOT "signed into Google / cookies
  * fresh". Pair it with the backend re-auth/cookie signal for the full picture:
@@ -14,8 +14,8 @@
  *   - installed & working   → detected here, backend calls succeed
  */
 
-const EXT_SOURCE = "doable-notebooklm-extension";
-const PAGE_SOURCE = "doable-web";
+const EXT_SOURCE = "orbin-notebooklm-extension";
+const PAGE_SOURCE = "orbin-web";
 
 export interface ExtensionPresence {
     installed: boolean;
@@ -49,7 +49,7 @@ export function detectNotebookLMExtension(timeoutMs = 1000): Promise<ExtensionPr
             // Same-origin, same-window only — ignore iframes and cross-origin.
             if (event.source !== window || event.origin !== window.location.origin) return;
             const data = event.data;
-            if (!data || data.source !== EXT_SOURCE || data.type !== "DOABLE_EXT_PONG") return;
+            if (!data || data.source !== EXT_SOURCE || data.type !== "ORBIN_EXT_PONG") return;
             // The unsolicited on-load announce carries nonce:null — accept it too;
             // only reject a PONG whose nonce belongs to a *different* ping.
             if (data.nonce != null && data.nonce !== nonce) return;
@@ -59,6 +59,6 @@ export function detectNotebookLMExtension(timeoutMs = 1000): Promise<ExtensionPr
         window.addEventListener("message", onMessage);
         const timer = setTimeout(() => finish({ installed: false }), timeoutMs);
 
-        window.postMessage({ source: PAGE_SOURCE, type: "DOABLE_EXT_PING", nonce }, window.location.origin);
+        window.postMessage({ source: PAGE_SOURCE, type: "ORBIN_EXT_PING", nonce }, window.location.origin);
     });
 }

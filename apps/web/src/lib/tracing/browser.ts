@@ -21,8 +21,8 @@ import {
   SemanticResourceAttributes,
 } from "@opentelemetry/semantic-conventions";
 
-const SERVICE_NAME = "doable-web-browser";
-const TRACER_NAME = "doable-web-browser";
+const SERVICE_NAME = "orbin-web-browser";
+const TRACER_NAME = "orbin-web-browser";
 
 let initialized = false;
 let tracerRef: Tracer | null = null;

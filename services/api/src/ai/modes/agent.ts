@@ -3,7 +3,7 @@ import type {
   StreamEvent,
   ToolCall,
   EngineOptions,
-} from "@doable/shared/types/ai.js";
+} from "@orbin/shared/types/ai.js";
 import type { LLMProvider } from "../provider.js";
 import type { ToolContext } from "../tools/index.js";
 import { toolRegistry } from "../tools/index.js";

@@ -60,10 +60,10 @@ export function UseTemplateDialog({
 
     // Route the remix into the workspace the user is currently in. Without
     // this, the backend previously fell back to the user's oldest workspace,
-    // silently mis-routing template remixes (see doableinfo/workspace-bug.md).
+    // silently mis-routing template remixes (see orbininfo/workspace-bug.md).
     const activeWorkspaceId =
       typeof window !== "undefined"
-        ? localStorage.getItem("doable_active_workspace_id")
+        ? localStorage.getItem("orbin_active_workspace_id")
         : null;
     if (!activeWorkspaceId) {
       setError("No active workspace selected. Please pick a workspace and try again.");

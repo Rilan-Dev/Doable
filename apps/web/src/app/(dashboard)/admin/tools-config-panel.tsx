@@ -9,7 +9,7 @@ import { apiFetch } from "@/lib/api";
 
 interface KnownTool {
   name: string;
-  category: "doable" | "sdk";
+  category: "orbin" | "sdk";
   description: string;
 }
 
@@ -128,7 +128,7 @@ export function ToolsConfigPanel() {
     return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   }
 
-  const doableTools = knownTools.filter(t => t.category === "doable");
+  const orbinTools = knownTools.filter(t => t.category === "orbin");
   const sdkTools = knownTools.filter(t => t.category === "sdk");
 
   return (
@@ -163,9 +163,9 @@ export function ToolsConfigPanel() {
               {/* Mode header */}
               <div className="flex items-center gap-3 px-4 py-3">
                 <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                  mode.mode === "plan" ? "bg-purple-600/20" : "bg-brand-600/20"
+                  mode.mode === "plan" ? "bg-brand-600/20" : "bg-brand-600/20"
                 }`}>
-                  <Wrench className={`h-4 w-4 ${mode.mode === "plan" ? "text-purple-400" : "text-brand-400"}`} />
+                  <Wrench className={`h-4 w-4 ${mode.mode === "plan" ? "text-brand-400" : "text-brand-400"}`} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
@@ -217,11 +217,11 @@ export function ToolsConfigPanel() {
                       className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-brand-500" />
                   </div>
 
-                  {/* Doable tools */}
+                  {/* Orbin tools */}
                   <div>
-                    <h4 className="text-xs font-medium text-foreground mb-2">Doable Tools</h4>
+                    <h4 className="text-xs font-medium text-foreground mb-2">Orbin Tools</h4>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {doableTools.map(tool => (
+                      {orbinTools.map(tool => (
                         <label key={tool.name}
                           className={`flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${
                             editAllowedTools.has(tool.name)

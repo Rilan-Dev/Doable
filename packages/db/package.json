@@ -1,5 +1,5 @@
 {
-  "name": "@doable/db",
+  "name": "@orbin/db",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "clean": "rm -rf dist .turbo node_modules"
   },
   "dependencies": {
-    "@doable/shared": "workspace:*",
+    "@orbin/shared": "workspace:*",
     "postgres": "^3.4.5"
   },
   "devDependencies": {

@@ -5,7 +5,7 @@
  * self-verify it actually emitted policies (a common failure mode is claiming
  * RLS while only adding a WHERE clause).
  *
- * Internal infra tables (the _doable_* prefix, e.g. the migration ledger) are
+ * Internal infra tables (the _orbin_* prefix, e.g. the migration ledger) are
  * hidden from the caller.
  */
 import type { WorkerResponse } from "./types.js";
@@ -35,7 +35,7 @@ export async function introspectSchema(exec: WorkerExec): Promise<SchemaResult> 
       sql:
         "SELECT c.relname AS tablename, c.relrowsecurity AS rowsecurity " +
         "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace " +
-        "WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT LIKE '\\_doable\\_%' " +
+        "WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname NOT LIKE '\\_orbin\\_%' " +
         "ORDER BY c.relname",
     }),
     "tables",

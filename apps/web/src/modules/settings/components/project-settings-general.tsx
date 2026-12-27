@@ -220,7 +220,7 @@ export function IntegrationsPanelWrapper({ projectId }: { projectId: string }) {
   const { accessToken } = getStoredTokens();
   const workspaceId =
     typeof window !== "undefined"
-      ? localStorage.getItem("doable_active_workspace_id") ?? ""
+      ? localStorage.getItem("orbin_active_workspace_id") ?? ""
       : "";
 
   const handleGitHubConnect = useCallback(() => {

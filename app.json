@@ -1,13 +1,13 @@
 {
-  "name": "Doable",
+  "name": "Orbin",
   "description": "Self-hostable AI-powered no-code app platform. Build apps with natural language.",
-  "repository": "https://github.com/doable-me/doable",
-  "logo": "https://github.com/doable-me/doable/raw/main/apps/web/public/logo.png",
+  "repository": "https://github.com/Rilan-Dev/Doable",
+  "logo": "https://github.com/Rilan-Dev/Doable/raw/main/apps/web/public/logo.png",
   "keywords": ["nocode", "ai", "platform", "monaco", "nextjs", "hono"],
-  "website": "https://doable.me",
+  "website": "https://orbin.example",
   "success_url": "/auth/register",
   "stack": "container",
-  "image": "ghcr.io/doable-me/doable-api:latest",
+  "image": "ghcr.io/orbin-me/orbin-api:latest",
   "env": {
     "JWT_SECRET": {
       "description": "Signs JWT access + refresh tokens. Generate with: openssl rand -hex 32",
@@ -21,7 +21,7 @@
       "description": "HMAC for internal api <-> ws auth on loopback. Generate with: openssl rand -hex 32",
       "generator": "secret"
     },
-    "DOABLE_KEK": {
+    "ORBIN_KEK": {
       "description": "Key-encryption-key for envelope-encrypted wizard-saved secrets. NEVER ROLL — rolling equals data loss. Generate with: openssl rand -base64 32",
       "generator": "secret"
     },
@@ -33,12 +33,12 @@
       "description": "ISO8601 UTC timestamp for token expiry (recommended: install time + 24h)",
       "value": ""
     },
-    "DOABLE_APP_DB_ENABLED": {
-      "description": "Per-app database (PGlite via /__doable/data/* + doable.data MCP). ON by default; set to 0 to disable.",
+    "ORBIN_APP_DB_ENABLED": {
+      "description": "Per-app database (PGlite via /__orbin/data/* + orbin.data MCP). ON by default; set to 0 to disable.",
       "value": "1"
     },
-    "DOABLE_APP_AI_ENABLED": {
-      "description": "Per-app AI runtime (/__doable/ai/* + @doable/ai SDK). ON by default; set to 0 to disable.",
+    "ORBIN_APP_AI_ENABLED": {
+      "description": "Per-app AI runtime (/__orbin/ai/* + @orbin/ai SDK). ON by default; set to 0 to disable.",
       "value": "1"
     },
     "ANTHROPIC_API_KEY": { "description": "Anthropic Claude API key (optional). Pre-configures the wizard's AI step.", "required": false },

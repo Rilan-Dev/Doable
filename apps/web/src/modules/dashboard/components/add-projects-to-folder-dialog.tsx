@@ -26,7 +26,7 @@ interface AddProjectsToFolderDialogProps {
 /**
  * Lets the user move existing projects into the active folder from the folder's
  * empty state. The move mutation (PATCH /projects/:id { folderId }) already
- * exists; this is the missing UI. See doableinfo/folder_plus_button.md.
+ * exists; this is the missing UI. See orbininfo/folder_plus_button.md.
  */
 export function AddProjectsToFolderDialog({
   open,

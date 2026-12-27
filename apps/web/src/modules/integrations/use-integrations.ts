@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
-import type { WorkspaceRole } from "@doable/shared";
+import type { WorkspaceRole } from "@orbin/shared";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -59,7 +59,7 @@ export const SCOPE_LABELS: Record<CustomIntegration["scope"], string> = {
   user: "Only me (personal)",
 };
 
-export type { WorkspaceRole } from "@doable/shared";
+export type { WorkspaceRole } from "@orbin/shared";
 
 // ─── Hook ───────────────────────────────────────────────────
 

@@ -5,7 +5,7 @@
  * 1. Checks if a client-tier API key already exists for the project
  * 2. If not, scans the project source for MCP tool calls to determine which tools are used
  * 3. Creates a client-tier key scoped to exactly those tools + the published origin
- * 4. Stores the key as VITE_DOABLE_PROJECT_KEY env var so future builds include it
+ * 4. Stores the key as VITE_ORBIN_PROJECT_KEY env var so future builds include it
  *
  * This makes the whole security flow (tool-scoping, origin-binding) work
  * seamlessly without the project owner needing to manually configure anything.
@@ -22,8 +22,8 @@ import { ENCRYPTION_KEY } from "../lib/secrets.js";
  * Generic across any connected MCP server / tool set — tool names follow the
  * AI-prefixed form `mcp_<connectorSafeName>_<toolSafeName>`. Looks for patterns
  * like:
- *   doable.mcp.call("mcp_<server>_<tool>", ...)   // literal arg
- *   doable.mcp.call(toolName, ...)                 // dynamic; name harvested as a literal elsewhere
+ *   orbin.mcp.call("mcp_<server>_<tool>", ...)   // literal arg
+ *   orbin.mcp.call(toolName, ...)                 // dynamic; name harvested as a literal elsewhere
  */
 export async function detectUsedTools(projectDir: string): Promise<string[]> {
   const tools = new Set<string>();
@@ -62,7 +62,7 @@ async function scanDirectory(dir: string, tools: Set<string>, depth = 0): Promis
     } else if (/\.(tsx?|jsx?|vue|svelte)$/.test(entry.name)) {
       try {
         const content = await readFile(fullPath, "utf-8");
-        // Match doable.mcp.call("tool_name" or 'tool_name'
+        // Match orbin.mcp.call("tool_name" or 'tool_name'
         const mcpCallRegex = /\.mcp\.call\(\s*["'`]([^"'`]+)["'`]/g;
         let match;
         while ((match = mcpCallRegex.exec(content)) !== null) {
@@ -74,9 +74,9 @@ async function scanDirectory(dir: string, tools: Set<string>, depth = 0): Promis
           if (name.includes("${")) { tools.add("*"); continue; }
           tools.add(name);
         }
-        // Dynamic dispatch with a VARIABLE first arg — `doable.mcp.call(toolName,
-        // …)` / `doable.mcp.call(buildName(x))`. AI assistants / ReAct chatbots do
-        // this and pass SHORT names from doable.mcp.list() at runtime, which never
+        // Dynamic dispatch with a VARIABLE first arg — `orbin.mcp.call(toolName,
+        // …)` / `orbin.mcp.call(buildName(x))`. AI assistants / ReAct chatbots do
+        // this and pass SHORT names from orbin.mcp.list() at runtime, which never
         // appear as `mcp_`-prefixed literals. We can't enumerate them at publish
         // time, so emit the "*" sentinel → the caller mints an UNRESTRICTED key
         // (still origin-bound + project-scoped, so this can't widen cross-app
@@ -88,7 +88,7 @@ async function scanDirectory(dir: string, tools: Set<string>, depth = 0): Promis
         // Agent-based MCP dispatch: the platform's `runMcpAgent({ mcp, … })`
         // ReAct helper (the recommended way to build an in-app MCP chatbot) calls
         // `mcp.call(<toolName>, …)` for tools it discovers/picks at RUNTIME — the
-        // call lives inside @doable/ai (node_modules), so no `mcp_…` literal ever
+        // call lives inside @orbin/ai (node_modules), so no `mcp_…` literal ever
         // appears in the app's own src and none of the patterns above fire. The
         // published key would then omit every MCP tool and 403 at runtime (works
         // in preview only, where the JWT is unrestricted). Treat any use of the
@@ -106,9 +106,9 @@ async function scanDirectory(dir: string, tools: Set<string>, depth = 0): Promis
         while ((match = intRegex.exec(content)) !== null) {
           tools.add(`${match[1]!}:${match[2]!}`);
         }
-        // Doable voice helpers: `doable.voice.speak(...)` wraps
-        // elevenlabs-text-to-speech and `doable.voice.listen(...)` wraps
-        // elevenlabs-speech-to-text (see packages/doable-sdk/src/index.ts
+        // Orbin voice helpers: `orbin.voice.speak(...)` wraps
+        // elevenlabs-text-to-speech and `orbin.voice.listen(...)` wraps
+        // elevenlabs-speech-to-text (see packages/orbin-sdk/src/index.ts
         // voice.*). The codegen prompt (framework-prompts/vite-react.ts §0v)
         // MANDATES the helpers over `integrations.run("elevenlabs", …)`, so
         // no literal "elevenlabs" string appears in generated src and the
@@ -124,7 +124,7 @@ async function scanDirectory(dir: string, tools: Set<string>, depth = 0): Promis
           tools.add("elevenlabs:elevenlabs-speech-to-text");
         }
         // Dynamic dispatch: AI assistants / ReAct loops call
-        // `doable.mcp.call(toolName, ...)` with a VARIABLE, so the literal-arg
+        // `orbin.mcp.call(toolName, ...)` with a VARIABLE, so the literal-arg
         // regex above misses the tool name and the published key gets scoped
         // without it → connector-proxy 403 "not authorized to call tool" at
         // runtime (works in preview only because the preview JWT is
@@ -143,24 +143,24 @@ async function scanDirectory(dir: string, tools: Set<string>, depth = 0): Promis
           if (name.endsWith("_")) { tools.add("*"); continue; }
           tools.add(name);
         }
-        // Per-app database: reached via `import { db } from "@doable/data"` +
+        // Per-app database: reached via `import { db } from "@orbin/data"` +
         // db.query()/db.schema(), NOT via .mcp.call(), so the patterns above miss
         // it. Without this a published app that uses BOTH the inbuilt DB and any
         // MCP/integration tool would get a key scoped to that tool only, and its
         // db.query() calls would be rejected (403 TOOL_NOT_ALLOWED). Grant the
-        // data-plane query/schema tools whenever the app touches @doable/data.
+        // data-plane query/schema tools whenever the app touches @orbin/data.
         // (data.exec/migrate stay out — they're server-tier/MCP-only by design.)
-        if (/@doable\/data/.test(content) || /\bdb\.(?:query|schema)\s*\(/.test(content)) {
+        if (/@orbin\/data/.test(content) || /\bdb\.(?:query|schema)\s*\(/.test(content)) {
           tools.add("data.query");
           tools.add("data.schema");
         }
-        // Doable AI runtime: detected by the @doable/ai import or by direct
+        // Orbin AI runtime: detected by the @orbin/ai import or by direct
         // calls to the `ai.chat`, `ai.chatSync` or `ai.embed` methods. We
         // grant `ai.chat` whenever the package is imported (the import alone
         // signals the developer intends to use chat) but withhold the more
         // expensive `ai.embed` grant unless an actual .embed() call is found.
         // (Mirrors the per-tool scoping pattern above for data.*).
-        if (/@doable\/ai/.test(content) || /\bai\.(?:chat|chatSync)\s*\(/.test(content)) {
+        if (/@orbin\/ai/.test(content) || /\bai\.(?:chat|chatSync)\s*\(/.test(content)) {
           tools.add("ai.chat");
         }
         if (/\bai\.embed\s*\(/.test(content)) {
@@ -199,7 +199,7 @@ export async function autoProvisionApiKey(opts: {
   const usedTools = await detectUsedTools(projectDir);
   // A "*" sentinel means the app dispatches MCP tools dynamically (variable or
   // template-literal tool names we can't enumerate at publish time — typical of
-  // AI assistants / ReAct chatbots that pick tools from doable.mcp.list() at
+  // AI assistants / ReAct chatbots that pick tools from orbin.mcp.list() at
   // runtime). Mint an UNRESTRICTED key (allowed_tools = NULL): it stays
   // origin-bound + project-scoped, so this can't widen cross-app access, and it
   // matches the preview behaviour (preview JWT is unrestricted). Without this,
@@ -215,9 +215,9 @@ export async function autoProvisionApiKey(opts: {
   try {
     const url = new URL(publishedUrl);
     allowedOrigins = [url.origin];
-    // Also allow *.doable.me for subdomains
-    if (url.hostname.endsWith(".doable.me")) {
-      allowedOrigins.push("https://*.doable.me");
+    // Also allow *.orbin.example for subdomains
+    if (url.hostname.endsWith(".orbin.example")) {
+      allowedOrigins.push("https://*.orbin.example");
     }
   } catch {
     // invalid URL — skip origin binding
@@ -240,14 +240,14 @@ export async function autoProvisionApiKey(opts: {
     )
   `;
 
-  // Store VITE_DOABLE_PROJECT_KEY as a project env var so future builds include it.
+  // Store VITE_ORBIN_PROJECT_KEY as a project env var so future builds include it.
   // Look up workspace_id for the project.
   const [project] = await sql`SELECT workspace_id FROM projects WHERE id = ${projectId}`;
   if (project) {
     // Upsert: delete existing + insert (env_vars has no ON CONFLICT for this combo)
     await sql`
       DELETE FROM env_vars
-      WHERE project_id = ${projectId} AND key = 'VITE_DOABLE_PROJECT_KEY' AND target = 'production'
+      WHERE project_id = ${projectId} AND key = 'VITE_ORBIN_PROJECT_KEY' AND target = 'production'
     `;
     await sql`
       INSERT INTO env_vars (workspace_id, project_id, scope, key, value_encrypted, is_secret, target, description, created_by)
@@ -255,7 +255,7 @@ export async function autoProvisionApiKey(opts: {
         ${project.workspace_id},
         ${projectId},
         'project',
-        'VITE_DOABLE_PROJECT_KEY',
+        'VITE_ORBIN_PROJECT_KEY',
         pgp_sym_encrypt(${key}, ${ENCRYPTION_KEY}),
         true,
         'production',
@@ -264,14 +264,14 @@ export async function autoProvisionApiKey(opts: {
       )
     `;
 
-    // Also store VITE_DOABLE_API_URL so the SDK knows where to send requests.
+    // Also store VITE_ORBIN_API_URL so the SDK knows where to send requests.
     // Published sites are on a different domain from the API, so same-origin
     // relative paths won't work.
     const publicApiUrl = process.env.NEXT_PUBLIC_API_URL ?? process.env.API_URL ?? "";
     if (publicApiUrl) {
       await sql`
         DELETE FROM env_vars
-        WHERE project_id = ${projectId} AND key = 'VITE_DOABLE_API_URL' AND target = 'production'
+        WHERE project_id = ${projectId} AND key = 'VITE_ORBIN_API_URL' AND target = 'production'
       `;
       await sql`
         INSERT INTO env_vars (workspace_id, project_id, scope, key, value_encrypted, is_secret, target, description, created_by)
@@ -279,7 +279,7 @@ export async function autoProvisionApiKey(opts: {
           ${project.workspace_id},
           ${projectId},
           'project',
-          'VITE_DOABLE_API_URL',
+          'VITE_ORBIN_API_URL',
           pgp_sym_encrypt(${publicApiUrl}, ${ENCRYPTION_KEY}),
           false,
           'production',
@@ -305,10 +305,10 @@ export async function autoProvisionApiKey(opts: {
  * - First publish: provisions a new client key (via {@link autoProvisionApiKey})
  *   bound to the current publish origin; returns the freshly-minted plaintext.
  * - Subsequent publishes: the key already exists (its plaintext is stored
- *   encrypted as the VITE_DOABLE_PROJECT_KEY env var). We decrypt and return it,
+ *   encrypted as the VITE_ORBIN_PROJECT_KEY env var). We decrypt and return it,
  *   and — crucially — make sure the CURRENT publish origin is in the key's
  *   allowed_origins. A project first published under the subdomain topology
- *   (origin <slug>.doable.me) and later under the path topology (origin
+ *   (origin <slug>.orbin.example) and later under the path topology (origin
  *   <host>) would otherwise be origin-rejected on the new host. Unrestricted
  *   keys (allowed_origins = null) are left as-is.
  *
@@ -392,7 +392,7 @@ export async function ensurePublishKey(opts: {
   const [secret] = await sql`
     SELECT pgp_sym_decrypt(value_encrypted, ${ENCRYPTION_KEY}) AS key
     FROM env_vars
-    WHERE project_id = ${projectId} AND key = 'VITE_DOABLE_PROJECT_KEY' AND target = 'production'
+    WHERE project_id = ${projectId} AND key = 'VITE_ORBIN_PROJECT_KEY' AND target = 'production'
     LIMIT 1
   `;
   const plaintext = (secret as { key?: string } | undefined)?.key;
@@ -400,12 +400,12 @@ export async function ensurePublishKey(opts: {
 }
 
 /**
- * Bake the per-app database token into a built static app so the @doable/data
- * SDK (which reads globalThis.__DOABLE_DATA_TOKEN at call time) authenticates
- * against /__doable/data/* from the PUBLISHED origin.
+ * Bake the per-app database token into a built static app so the @orbin/data
+ * SDK (which reads globalThis.__ORBIN_DATA_TOKEN at call time) authenticates
+ * against /__orbin/data/* from the PUBLISHED origin.
  *
  * Done platform-side rather than relying on the AI to wire
- * `import.meta.env.VITE_DOABLE_PROJECT_KEY` — generated apps frequently omit
+ * `import.meta.env.VITE_ORBIN_PROJECT_KEY` — generated apps frequently omit
  * that, leaving published apps unable to reach their own database. We inject a
  * tiny inline script at the top of <head> so the global is set before the app
  * bundle executes.
@@ -423,9 +423,9 @@ export async function injectDataToken(buildOutputDir: string, token: string): Pr
   } catch {
     return; // no index.html (e.g. SSR/process output) — nothing to inject into
   }
-  if (html.includes("__DOABLE_DATA_TOKEN")) return; // already injected — idempotent
+  if (html.includes("__ORBIN_DATA_TOKEN")) return; // already injected — idempotent
 
-  const snippet = `<script>window.__DOABLE_DATA_TOKEN=${JSON.stringify(token)};</script>`;
+  const snippet = `<script>window.__ORBIN_DATA_TOKEN=${JSON.stringify(token)};</script>`;
   const out = /<head[^>]*>/i.test(html)
     ? html.replace(/(<head[^>]*>)/i, `$1${snippet}`)
     : snippet + html;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PDF Builder — a Doable built-in MCP App.
+ * PDF Builder — a Orbin built-in MCP App.
  * --------------------------------------------------------
  * Standards-compliant per modelcontextprotocol.io/extensions/apps:
  * tools return UIResource cards rendered as sandboxed iframes.

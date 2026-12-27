@@ -6,9 +6,9 @@ import type { ComposeOpts } from "../sandbox-args.js";
 
 const BASE_OPTS: ComposeOpts = {
   projectId: "proj-abc-123",
-  dataDir: "/srv/doable/projects/proj-abc-123/.doable/app.db",
-  socketPath: "/srv/doable/projects/proj-abc-123/.doable/db.sock",
-  workerEntry: "/opt/doable/services/api/dist/data-worker/index.js",
+  dataDir: "/srv/orbin/projects/proj-abc-123/.orbin/app.db",
+  socketPath: "/srv/orbin/projects/proj-abc-123/.orbin/db.sock",
+  workerEntry: "/opt/orbin/services/api/dist/data-worker/index.js",
   nodeExec: "/usr/local/bin/node",
   memoryMb: 128,
   idleShutdownMs: 660_000,
@@ -19,9 +19,9 @@ const BASE_OPTS: ComposeOpts = {
 
 const WIN_OPTS: ComposeOpts = {
   projectId: "proj-win-456",
-  dataDir: "C:\\doable\\projects\\proj-win-456\\.doable\\app.db",
-  pipeName: "\\\\.\\pipe\\doable-db-proj-win-456",
-  workerEntry: "C:\\doable\\api\\dist\\data-worker\\index.js",
+  dataDir: "C:\\orbin\\projects\\proj-win-456\\.orbin\\app.db",
+  pipeName: "\\\\.\\pipe\\orbin-db-proj-win-456",
+  workerEntry: "C:\\orbin\\api\\dist\\data-worker\\index.js",
   nodeExec: "C:\\Program Files\\nodejs\\node.exe",
   memoryMb: 128,
   idleShutdownMs: 660_000,
@@ -69,16 +69,16 @@ describe("composeForPlatform — linux (bwrap profile)", () => {
     assert.ok(plan.args.includes("--unshare-pid"), "missing --unshare-pid");
   });
 
-  it("bind mounts .doable dir to /work/.doable", () => {
-    // --bind <host doableDir> /work/.doable
+  it("bind mounts .orbin dir to /work/.orbin", () => {
+    // --bind <host orbinDir> /work/.orbin
     const bindIdx = plan.args.indexOf("--bind");
     assert.ok(bindIdx !== -1, "missing --bind");
-    // host side should be path.dirname(dataDir) = the .doable dir
+    // host side should be path.dirname(dataDir) = the .orbin dir
     assert.equal(
       plan.args[bindIdx + 1],
-      "/srv/doable/projects/proj-abc-123/.doable",
+      "/srv/orbin/projects/proj-abc-123/.orbin",
     );
-    assert.equal(plan.args[bindIdx + 2], "/work/.doable");
+    assert.equal(plan.args[bindIdx + 2], "/work/.orbin");
   });
 
   it("worker entry appears after the -- separator", () => {
@@ -98,20 +98,20 @@ describe("composeForPlatform — linux (bwrap profile)", () => {
     assert.equal(workerSection[pidIdx + 1], BASE_OPTS.projectId);
   });
 
-  it("--socket-path is /work/.doable/db.sock inside jail", () => {
+  it("--socket-path is /work/.orbin/db.sock inside jail", () => {
     const sepIdx = plan.args.indexOf("--");
     const workerSection = plan.args.slice(sepIdx + 1);
     const idx = workerSection.indexOf("--socket-path");
     assert.ok(idx !== -1, "missing --socket-path");
-    assert.equal(workerSection[idx + 1], "/work/.doable/db.sock");
+    assert.equal(workerSection[idx + 1], "/work/.orbin/db.sock");
   });
 
-  it("--data-dir is /work/.doable/app.db inside jail", () => {
+  it("--data-dir is /work/.orbin/app.db inside jail", () => {
     const sepIdx = plan.args.indexOf("--");
     const workerSection = plan.args.slice(sepIdx + 1);
     const idx = workerSection.indexOf("--data-dir");
     assert.ok(idx !== -1, "missing --data-dir");
-    assert.equal(workerSection[idx + 1], "/work/.doable/app.db");
+    assert.equal(workerSection[idx + 1], "/work/.orbin/app.db");
   });
 
   it("NODE_OPTIONS max-old-space-size is set via --setenv", () => {
@@ -147,12 +147,12 @@ describe("composeForPlatform — win32 (plain profile)", () => {
     assert.ok(plan.args.includes("--pipe-name"), "missing --pipe-name");
   });
 
-  it("pipe name contains doable-db- prefix", () => {
+  it("pipe name contains orbin-db- prefix", () => {
     const idx = plan.args.indexOf("--pipe-name");
     assert.ok(idx !== -1);
     assert.ok(
-      plan.args[idx + 1]!.includes("doable-db-"),
-      `pipe name should contain "doable-db-", got: ${plan.args[idx + 1]}`,
+      plan.args[idx + 1]!.includes("orbin-db-"),
+      `pipe name should contain "orbin-db-", got: ${plan.args[idx + 1]}`,
     );
   });
 
@@ -186,7 +186,7 @@ describe("composeForPlatform — win32 without explicit pipeName (auto-derive)",
     assert.ok(idx !== -1, "missing --pipe-name");
     const pipe = plan.args[idx + 1]!;
     assert.ok(
-      pipe.startsWith("\\\\.\\pipe\\doable-db-"),
+      pipe.startsWith("\\\\.\\pipe\\orbin-db-"),
       `expected UNC pipe prefix, got: ${pipe}`,
     );
     assert.ok(

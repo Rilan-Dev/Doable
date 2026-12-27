@@ -2,10 +2,10 @@
 // SDK can register its global providers and the kill-switch (TRACING_LEVEL=off)
 // can short-circuit with zero overhead.
 import { initTracing, getTracer } from "./tracing/instrumentation.js";
-initTracing({ serviceName: "doable-ws" });
+initTracing({ serviceName: "orbin-ws" });
 
 // Warn if .env is group/world-readable in production (non-fatal).
-import { checkEnvFilePerms } from "@doable/shared/security/env-perms-check.js";
+import { checkEnvFilePerms } from "@orbin/shared/security/env-perms-check.js";
 checkEnvFilePerms();
 
 import { createServer, type IncomingMessage } from "node:http";
@@ -16,9 +16,9 @@ import { RoomManager } from "./rooms/room-manager.js";
 import { type WsClientMessage, type WsServerMessage, type PresenceUser, userColor } from "./rooms/room.js";
 import { createMessageHandler, send, type ClientState } from "./message-handler.js";
 
-import { resolveSecret } from "@doable/shared/security/secret-resolver.js";
+import { resolveSecret } from "@orbin/shared/security/secret-resolver.js";
 
-const tracer = getTracer("doable-ws");
+const tracer = getTracer("orbin-ws");
 
 // Per-connection long-running span store. WeakMap so we don't leak refs when
 // a socket is GC'd without a clean close (it shouldn't happen, but be safe).
@@ -26,7 +26,7 @@ const connectionSpans = new WeakMap<WebSocket, Span>();
 
 const PORT = parseInt(process.env.WS_PORT ?? "4001", 10);
 const HOST = process.env.WS_HOST ?? "127.0.0.1";
-const JWT_ISSUER = process.env.JWT_ISSUER ?? "doable";
+const JWT_ISSUER = process.env.JWT_ISSUER ?? "orbin";
 
 // ─── Secret guards ───────────────────────────────────────
 // Delegated to the shared resolver so api + ws agree on identical, restart-
@@ -195,7 +195,7 @@ const server = createServer(async (req, res) => {
   if (req.method === "GET" && req.url?.startsWith("/internal/collab-active/")) {
     // BUG-EDITOR-002 (follow-up): like /internal/presence/:id, this endpoint
     // leaks per-project state (active flag + connected-user count) to any
-    // unauthenticated caller that reaches dev-ws.doable.me. The only
+    // unauthenticated caller that reaches dev-ws.orbin.example. The only
     // legitimate caller is services/api (yjs-bridge.isCollaborationActive),
     // which already sends X-Internal-Secret. Gate it the same way the other
     // /internal/* routes are gated.
@@ -218,7 +218,7 @@ const server = createServer(async (req, res) => {
     // BUG-EDITOR-002: this endpoint exposes presence data (user IDs, names,
     // active files) for any project. Match the same X-Internal-Secret gate
     // used by /internal/broadcast and /internal/yjs/write — without it,
-    // anyone reachable on dev-ws.doable.me could enumerate collaborators.
+    // anyone reachable on dev-ws.orbin.example could enumerate collaborators.
     const secret = req.headers["x-internal-secret"];
     if (secret !== INTERNAL_SECRET) {
       res.writeHead(403);

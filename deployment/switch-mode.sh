@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# switch-mode.sh — flip a Doable install between three URL modes.
+# switch-mode.sh — flip a Orbin install between three URL modes.
 #
-#   tunnel     — public via Cloudflare Tunnel (dashed <env>-api.doable.me)
+#   tunnel     — public via Cloudflare Tunnel (dashed <env>-api.orbin.example)
 #   no-tunnel  — direct on HOST:443 with self-signed cert
 #   localhost  — pure-loopback dev (no public exposure)
 #
 # Usage:
-#   sudo ./switch-mode.sh tunnel    DOMAIN=dev.doable.me
+#   sudo ./switch-mode.sh tunnel    DOMAIN=dev.orbin.example
 #   sudo ./switch-mode.sh no-tunnel HOST=203.0.113.10
 #   sudo ./switch-mode.sh localhost
 #
-# Patches /root/doable/.env + /root/doable/apps/web/.env.local, restarts
-# api/web/ws tmux panes inside doable.service, optionally starts/stops
+# Patches /root/orbin/.env + /root/orbin/apps/web/.env.local, restarts
+# api/web/ws tmux panes inside orbin.service, optionally starts/stops
 # cloudflared. Idempotent. Backs up the prior .env to .env.bak-<ts>.
 
 set -euo pipefail
 
 MODE="${1:-}"
-INSTALL_DIR="${INSTALL_DIR:-/root/doable}"
+INSTALL_DIR="${INSTALL_DIR:-/root/orbin}"
 ENV_FILE="${INSTALL_DIR}/.env"
 WEB_ENV_FILE="${INSTALL_DIR}/apps/web/.env.local"
 
@@ -28,10 +28,10 @@ case "$MODE" in
 Usage: $0 {tunnel|no-tunnel|localhost}
 
   tunnel     Use Cloudflare Tunnel + dashed hostnames.
-             Requires DOMAIN env (e.g. DOMAIN=dev.doable.me).
-             For >2-label DOMAIN, hostnames become dev-api.doable.me,
-             dev-ws.doable.me. For zone apex (DOMAIN=doable.me) →
-             api.doable.me / ws.doable.me.
+             Requires DOMAIN env (e.g. DOMAIN=dev.orbin.example).
+             For >2-label DOMAIN, hostnames become dev-api.orbin.example,
+             dev-ws.orbin.example. For zone apex (DOMAIN=orbin.example) →
+             api.orbin.example / ws.orbin.example.
 
   no-tunnel  Serve api/ws/web on the same HOST:443 with self-signed
              Caddy cert. Requires HOST env (IP or hostname).
@@ -41,7 +41,7 @@ Usage: $0 {tunnel|no-tunnel|localhost}
              outside.
 
 Env overrides:
-  INSTALL_DIR  default /root/doable
+  INSTALL_DIR  default /root/orbin
 USAGE
     exit 1
     ;;
@@ -140,19 +140,19 @@ else
   systemctl is-active cloudflared >/dev/null 2>&1 && systemctl stop cloudflared || true
 fi
 
-# Restart api+web inside doable.service tmux session (api uses tsx watch
+# Restart api+web inside orbin.service tmux session (api uses tsx watch
 # but baked NEXT_PUBLIC_* values require a web rebuild; api re-reads on
 # fresh process)
-TMUX_PID=$(systemctl show doable.service -p MainPID --value 2>/dev/null || true)
+TMUX_PID=$(systemctl show orbin.service -p MainPID --value 2>/dev/null || true)
 if [ -n "$TMUX_PID" ] && [ "$TMUX_PID" != "0" ]; then
-  UID_D=$(id -u doable 2>/dev/null || echo 5000)
+  UID_D=$(id -u orbin 2>/dev/null || echo 5000)
   TMUX_SOCK="/tmp/tmux-${UID_D}/default"
   for w in api web; do
-    nsenter -t "$TMUX_PID" -m -- sudo -u doable tmux -S "$TMUX_SOCK" send-keys -t "doable:$w" C-c 2>/dev/null || true
+    nsenter -t "$TMUX_PID" -m -- sudo -u orbin tmux -S "$TMUX_SOCK" send-keys -t "orbin:$w" C-c 2>/dev/null || true
   done
   sleep 2
-  nsenter -t "$TMUX_PID" -m -- sudo -u doable tmux -S "$TMUX_SOCK" send-keys -t doable:api "pnpm --filter @doable/api dev" Enter 2>/dev/null || true
-  nsenter -t "$TMUX_PID" -m -- sudo -u doable tmux -S "$TMUX_SOCK" send-keys -t doable:web "cd ${INSTALL_DIR} && rm -rf apps/web/.next && pnpm --filter @doable/web dev" Enter 2>/dev/null || true
+  nsenter -t "$TMUX_PID" -m -- sudo -u orbin tmux -S "$TMUX_SOCK" send-keys -t orbin:api "pnpm --filter @orbin/api dev" Enter 2>/dev/null || true
+  nsenter -t "$TMUX_PID" -m -- sudo -u orbin tmux -S "$TMUX_SOCK" send-keys -t orbin:web "cd ${INSTALL_DIR} && rm -rf apps/web/.next && pnpm --filter @orbin/web dev" Enter 2>/dev/null || true
 fi
 
 cat <<DONE

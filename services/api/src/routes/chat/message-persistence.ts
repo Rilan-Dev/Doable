@@ -5,12 +5,12 @@
  * All `ai_messages.content` writes go through
  * `messageContentColumnAndValue()` so the row lands in either `content`
  * (plaintext, default) or `encrypted_content` (pgp_sym_encrypt) based on
- * `DOABLE_ENCRYPT_AI_MESSAGES`. The XOR check from migration 072
+ * `ORBIN_ENCRYPT_AI_MESSAGES`. The XOR check from migration 072
  * requires exactly one of those columns to be non-null per row.
  */
 import { sql } from "../../db/index.js";
 import { buildToolActionsFromCalls } from "../../ai/tool-messages.js";
-import { messageContentColumnAndValue } from "@doable/db";
+import { messageContentColumnAndValue } from "@orbin/db";
 
 /** Resolve user display info (name + deterministic color). */
 export async function resolveUserDisplay(userId: string): Promise<{ displayName: string; color: string }> {

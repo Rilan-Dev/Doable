@@ -5,7 +5,7 @@ import { zValidator } from "@hono/zod-validator";
 import { sql } from "../db/index.js";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { updateContextFile } from "../ai/context/index.js";
-import type { Plan, PlanStep } from "@doable/shared/types/ai.js";
+import type { Plan, PlanStep } from "@orbin/shared/types/ai.js";
 
 export const planRoutes = new Hono<AuthEnv>({ strict: false });
 
@@ -209,7 +209,7 @@ planRoutes.post(
         })),
       };
 
-      // Regenerate and save .doable/plan.md
+      // Regenerate and save .orbin/plan.md
       try {
         const markdown = planToMarkdown(updatedPlan);
         await updateContextFile(projectId, "plan.md", markdown);
@@ -250,7 +250,7 @@ planRoutes.post(
         return c.json({ error: "Plan not found" }, 404);
       }
 
-      // Clear .doable/plan.md
+      // Clear .orbin/plan.md
       try {
         await updateContextFile(projectId, "plan.md", "");
       } catch {

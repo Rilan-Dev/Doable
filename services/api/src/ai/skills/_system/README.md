@@ -1,7 +1,7 @@
 # System / Master Skills
 
 This directory is the home for **platform-shipped ("master") skills** — skills
-that ship with Doable and are available to **every** AI build session, with no
+that ship with Orbin and are available to **every** AI build session, with no
 per-workspace setup and no row in the `context_skills` table.
 
 ## How to add a master skill
@@ -23,17 +23,17 @@ per-workspace setup and no row in the `context_skills` table.
 That's it. No code change is needed to ship a new master skill — the loader
 auto-discovers every `_system/<slug>/SKILL.md`.
 
-### Easiest: drop a raw `.md` file in and let Doable absorb it
+### Easiest: drop a raw `.md` file in and let Orbin absorb it
 
 You don't have to build the folder yourself. **Paste a raw `*.md` file directly
-into this `_system/` folder** and Doable converts it into a proper
+into this `_system/` folder** and Orbin converts it into a proper
 `<slug>/SKILL.md` skill automatically on the next skill load (no restart):
 
 - The folder slug is derived from the file name (`Business Card Maker.md` →
   `business-card-maker/SKILL.md`).
 - If the file already starts with a `--- … ---` frontmatter block, it is moved
   verbatim.
-- If it has **no** frontmatter, Doable synthesizes `name` + `description` from
+- If it has **no** frontmatter, Orbin synthesizes `name` + `description` from
   the file's H1 and first paragraph. That works, but the auto-description is a
   rough starting point — **edit the `description` afterward** with concrete
   trigger keywords for sharper matching (the model decides when to fire a skill
@@ -95,7 +95,7 @@ situations where the skill should fire.
 
 - `inbuilt-database/` — teaches the per-app PGlite database: `data.migrate` /
   `data.query` / `data.schema` at build time, the `created_by` RLS pattern, the
-  `@doable/data` runtime client, and the Database settings tab (view / add /
+  `@orbin/data` runtime client, and the Database settings tab (view / add /
   edit / delete / export records).
 - `business-card-maker/` — print-ready and digital business card design: layouts,
   typography, color, print specs (bleed/DPI/CMYK), and PNG/PDF/SVG export.

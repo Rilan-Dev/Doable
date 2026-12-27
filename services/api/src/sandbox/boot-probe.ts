@@ -15,8 +15,8 @@ function parseHardening(raw: string | undefined): HardeningLevel {
 }
 
 export async function sandboxBootProbe(): Promise<void> {
-  const hardening = parseHardening(process.env.DOABLE_HARDENING_LEVEL);
-  const pinned = process.env.DOABLE_SANDBOX_BACKEND?.trim();
+  const hardening = parseHardening(process.env.ORBIN_HARDENING_LEVEL);
+  const pinned = process.env.ORBIN_SANDBOX_BACKEND?.trim();
 
   console.log(
     `[sandbox] boot probe starting (hardening=${hardening}${

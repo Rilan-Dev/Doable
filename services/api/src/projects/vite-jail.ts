@@ -6,7 +6,7 @@
  * Layer 3: OS resource limits (systemd cgroups on Linux, V8 heap on Windows)
  */
 
-// Feature flag DOABLE_SANDBOX_VITE=1: route vite spawn through the orchestrator's
+// Feature flag ORBIN_SANDBOX_VITE=1: route vite spawn through the orchestrator's
 // jailedSpawnLongRunning under the "vite-preview" profile. Default OFF preserves
 // the legacy vault.spawn path.
 
@@ -18,7 +18,7 @@ import { shouldJail, getHardeningLevel } from "../runtime/hardening-level.js";
 import { isSandboxWrapperAvailable } from "../runtime/dev-uid-allocator.js";
 import { jailedSpawnLongRunning } from "../sandbox/orchestrator.js";
 
-const SANDBOX_SPAWN_PATH = "/opt/doable/bin/sandbox-spawn";
+const SANDBOX_SPAWN_PATH = "/opt/orbin/bin/sandbox-spawn";
 
 // ─── Resource limits (configurable via env) ──────────────
 
@@ -91,16 +91,16 @@ export interface JailedViteResult {
  * Falls back to raw spawn if dovault throws (e.g. Permission Model unsupported).
  */
 export async function spawnJailedVite(opts: SpawnJailedViteOpts): Promise<JailedViteResult> {
-  if (process.env.DOABLE_SANDBOX_VITE === "1") {
-    const hardening = (process.env.DOABLE_HARDENING_LEVEL as
+  if (process.env.ORBIN_SANDBOX_VITE === "1") {
+    const hardening = (process.env.ORBIN_HARDENING_LEVEL as
       | "off"
       | "dev"
       | "staging"
       | "prod"
       | undefined) ?? "dev";
     // Forward the framework adapter's resolved env (connector creds like
-    // VITE_SUPABASE_URL / *_ANON_KEY + SSR variants, plus DOABLE_PROJECT_ID /
-    // DOABLE_PROXY_URL) INTO the sandbox. The bwrap backend runs --clearenv and
+    // VITE_SUPABASE_URL / *_ANON_KEY + SSR variants, plus ORBIN_PROJECT_ID /
+    // ORBIN_PROXY_URL) INTO the sandbox. The bwrap backend runs --clearenv and
     // only re-emits the profile allowlist+inject, so without this the
     // vault-resolved Supabase env never reaches the sandboxed dev server — the
     // root cause of "imported/generated Supabase app shows no data" (gap #4).
@@ -200,7 +200,7 @@ export async function spawnJailedVite(opts: SpawnJailedViteOpts): Promise<Jailed
   // Two paths:
   //   (a) API runs as root → exec setpriv directly.
   //   (b) API unprivileged + sandbox-spawn wrapper installed →
-  //       `sudo -n /opt/doable/bin/sandbox-spawn <uid> <projectId> ...`
+  //       `sudo -n /opt/orbin/bin/sandbox-spawn <uid> <projectId> ...`
   //       The wrapper validates args and ends with the same setpriv
   //       --reuid/--regid/--clear-groups exec.
   // dev-uid-allocator already refused to allocate when neither path is
@@ -241,7 +241,7 @@ export async function spawnJailedVite(opts: SpawnJailedViteOpts): Promise<Jailed
     );
   }
 
-  // Optional seccomp filter — gated by DOABLE_DEV_SECCOMP. Default OFF
+  // Optional seccomp filter — gated by ORBIN_DEV_SECCOMP. Default OFF
   // (preserves debuggability for weird workflows: ptrace, perf, strace).
   // When ON, wraps the (already-uid-dropped) command inside
   // `systemd-run --scope --property=SystemCallFilter=...` so the dev
@@ -252,7 +252,7 @@ export async function spawnJailedVite(opts: SpawnJailedViteOpts): Promise<Jailed
   //          [sudo + sandbox-spawn | setpriv] (uid drop) > next dev.
   const useSeccomp =
     process.platform === "linux" &&
-    (process.env.DOABLE_DEV_SECCOMP ?? "off").toLowerCase() === "on";
+    (process.env.ORBIN_DEV_SECCOMP ?? "off").toLowerCase() === "on";
   let finalExec = effectiveExec;
   let finalArgs = effectiveArgs;
   if (useSeccomp) {
@@ -274,7 +274,7 @@ export async function spawnJailedVite(opts: SpawnJailedViteOpts): Promise<Jailed
     );
   }
 
-  // Raw-spawn helper — used both by the DOABLE_HARDENING=off short-circuit
+  // Raw-spawn helper — used both by the ORBIN_HARDENING=off short-circuit
   // and by the platform-incompatibility fallback below.
   const rawSpawnFallback = async (): Promise<JailedViteResult> => {
     const { spawn } = await import("node:child_process");
@@ -302,11 +302,11 @@ export async function spawnJailedVite(opts: SpawnJailedViteOpts): Promise<Jailed
     };
   };
 
-  // DOABLE_HARDENING=off short-circuits jailing across build, dev-server,
+  // ORBIN_HARDENING=off short-circuits jailing across build, dev-server,
   // and runtime layers in lockstep (debug only).
   if (!shouldJail()) {
     console.log(
-      `[vite-jail] DOABLE_HARDENING=${getHardeningLevel()} — skipping vault.spawn jail`,
+      `[vite-jail] ORBIN_HARDENING=${getHardeningLevel()} — skipping vault.spawn jail`,
     );
     return rawSpawnFallback();
   }

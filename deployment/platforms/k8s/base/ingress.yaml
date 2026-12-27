@@ -1,8 +1,8 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: doable
-  namespace: doable
+  name: orbin
+  namespace: orbin
   annotations:
     # nginx-ingress: extend timeouts for WebSocket long-lived connections
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
@@ -18,7 +18,7 @@ spec:
   # tls:
   #   - hosts:
   #       - app.example.com
-  #     secretName: doable-tls
+  #     secretName: orbin-tls
   rules:
     - host: app.example.com
       http:

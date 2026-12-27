@@ -5,8 +5,8 @@
     "rootDir": "../..",
     "baseUrl": ".",
     "paths": {
-      "@doable/shared": ["../../packages/shared/src"],
-      "@doable/shared/*": ["../../packages/shared/src/*"]
+      "@orbin/shared": ["../../packages/shared/src"],
+      "@orbin/shared/*": ["../../packages/shared/src/*"]
     },
     "types": ["node"]
   },

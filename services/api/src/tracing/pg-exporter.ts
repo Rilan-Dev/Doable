@@ -1,5 +1,5 @@
 // PostgresSpanExporter: in-process OpenTelemetry SpanExporter that writes
-// spans into the doable Postgres instance. No external collector required.
+// spans into the orbin Postgres instance. No external collector required.
 
 import type { ExportResult } from "@opentelemetry/core";
 import { ExportResultCode } from "@opentelemetry/core";

@@ -2,7 +2,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: api-projects
-  namespace: doable
+  namespace: orbin
 spec:
   accessModes:
     # ReadWriteOnce is fine for a single api replica.
@@ -17,7 +17,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: api-thumbnails
-  namespace: doable
+  namespace: orbin
 spec:
   accessModes:
     # Same RWX note as api-projects above.

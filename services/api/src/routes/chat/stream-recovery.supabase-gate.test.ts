@@ -5,7 +5,7 @@
  * DB connection isn't live until the user completes it. Previously, after the
  * model called provision_supabase and (correctly) ended its turn,
  * handleAutoContinue would nudge "continue building NOW". With Supabase still
- * unconnected, the race-guard blocks @supabase/supabase-js but NOT @doable/data,
+ * unconnected, the race-guard blocks @supabase/supabase-js but NOT @orbin/data,
  * so the model fell back to the per-app PGlite DB and built the whole app in the
  * wrong database — the first prompt missed Supabase.
  *

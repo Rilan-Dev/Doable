@@ -4,7 +4,7 @@ import type {
   StreamChunk,
   ToolCall,
   ToolDefinition,
-} from "@doable/shared/types/ai.js";
+} from "@orbin/shared/types/ai.js";
 
 // ─── LLM Provider Interface ───────────────────────────────
 

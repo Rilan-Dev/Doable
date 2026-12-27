@@ -35,15 +35,15 @@ export const pythonAsgiAdapter: RuntimeAdapter = {
       PYTHONUNBUFFERED: "1",
       PORT: ctx.listen.kind === "tcp-port" ? String(ctx.listen.port) : "",
       HOSTNAME: ctx.listen.kind === "tcp-port" ? ctx.listen.host : "127.0.0.1",
-      DOABLE_PROJECT_ID: ctx.projectId,
-      DOABLE_PROJECT_SLUG: ctx.projectSlug,
+      ORBIN_PROJECT_ID: ctx.projectId,
+      ORBIN_PROJECT_SLUG: ctx.projectSlug,
     };
   },
 
   async start(ctx: RuntimeContext): Promise<RuntimeHandle> {
     const slug = ctx.projectSlug;
-    const envPath = `/etc/doable/apps/${slug}.env`;
-    const dropInDir = `/etc/systemd/system/doable-app@${slug}.service.d`;
+    const envPath = `/etc/orbin/apps/${slug}.env`;
+    const dropInDir = `/etc/systemd/system/orbin-app@${slug}.service.d`;
     // Wave 21: TCP-port mode only. Construct host:port from ctx.listen.
     const listenHost =
       ctx.listen.kind === "tcp-port" ? ctx.listen.host : "127.0.0.1";
@@ -77,7 +77,7 @@ export const pythonAsgiAdapter: RuntimeAdapter = {
 
       run("systemctl", ["daemon-reload"]);
       // Wave 21: enable + start the .service directly (no .socket).
-      run("systemctl", ["enable", "--now", `doable-app@${slug}.service`]);
+      run("systemctl", ["enable", "--now", `orbin-app@${slug}.service`]);
     } else {
       try {
         await mkdir(path.dirname(envPath), { recursive: true });
@@ -88,7 +88,7 @@ export const pythonAsgiAdapter: RuntimeAdapter = {
     }
 
     return {
-      id: `doable-app@${slug}.service`,
+      id: `orbin-app@${slug}.service`,
       startedAt: new Date(),
       listenAddr,
       listenContract: "tcp-port",
@@ -96,17 +96,17 @@ export const pythonAsgiAdapter: RuntimeAdapter = {
   },
 
   async stop(handle: RuntimeHandle): Promise<void> {
-    const slug = handle.id.replace(/^doable-app@|\.service$/g, "");
+    const slug = handle.id.replace(/^orbin-app@|\.service$/g, "");
     if (process.platform === "linux" && hasSystemctl()) {
-      run("systemctl", ["stop", `doable-app@${slug}.service`], {
+      run("systemctl", ["stop", `orbin-app@${slug}.service`], {
         ignoreFailure: true,
       });
-      run("systemctl", ["disable", `doable-app@${slug}.service`], { ignoreFailure: true });
+      run("systemctl", ["disable", `orbin-app@${slug}.service`], { ignoreFailure: true });
     }
     // Wave 28: remove the per-project Linux user setupProjectUser created.
     // Idempotent: userdel exit 6 = "user not found" — treat as success.
-    // Same slug→username mapping as setupProjectUser: doable-{slug}.slice(0,32).
-    const username = `doable-${slug}`.slice(0, 32);
+    // Same slug→username mapping as setupProjectUser: orbin-{slug}.slice(0,32).
+    const username = `orbin-${slug}`.slice(0, 32);
     const ud = spawnSync("userdel", [username], {
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 30_000,
@@ -169,13 +169,13 @@ function renderUnitOverride(
   const extraAllows = egressHosts
     .map((host) => `IPAddressAllow=${host}`)
     .join("\n");
-  // Wave 27: per-instance host UID. doable-cloud.ts setupProjectUser()
-  // creates `doable-{slug}` (truncated to Linux's 32-char username
+  // Wave 27: per-instance host UID. orbin-cloud.ts setupProjectUser()
+  // creates `orbin-{slug}` (truncated to Linux's 32-char username
   // limit) at deploy time and chowns dist-server to it; we pin the
   // systemd unit's User=/Group= to the same name so each published
   // project runs under its own UID instead of the shared dynamic UID
   // from Wave 26's DynamicUser=yes.
-  const username = `doable-${ctx.projectSlug}`.slice(0, 32);
+  const username = `orbin-${ctx.projectSlug}`.slice(0, 32);
 
   // Wave 27-C: configurable hardening level for dev/test ergonomics.
   //   full     — production: all Wave 25-27 directives (default)
@@ -183,7 +183,7 @@ function renderUnitOverride(
   //              interfere with hot-reload, debuggers, or volume mounts
   //   off      — debug only: no security directives, just the cgroup
   //              caps so a runaway can't OOM the host
-  const level = (process.env.DOABLE_HARDENING ?? "full").toLowerCase();
+  const level = (process.env.ORBIN_HARDENING ?? "full").toLowerCase();
 
   // Cgroup operational caps — always emitted regardless of level. These
   // are not security boundaries; they exist to keep one runaway from
@@ -205,7 +205,7 @@ ExecStart=${execStart}`;
     // template's inherited User= applies, which is the documented
     // trade-off of this debug mode.
     //
-    // Wave 30: the template doable-app@.service ships with the full
+    // Wave 30: the template orbin-app@.service ships with the full
     // hardening directives baked in. systemd merges template + drop-in,
     // so simply OMITTING the strict settings here lets the template's
     // strict ones still apply. To make `off` actually mean off we must

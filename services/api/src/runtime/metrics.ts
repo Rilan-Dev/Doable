@@ -31,7 +31,7 @@ export async function getInstanceMetrics(slug: string): Promise<InstanceMetrics>
   if (process.platform !== "linux") return UNKNOWN;
 
   try {
-    const unit = `doable-app@${slug}.service`;
+    const unit = `orbin-app@${slug}.service`;
     const cgroupBase = `/sys/fs/cgroup/system.slice/${unit}`;
 
     const state = readSystemdState(unit);

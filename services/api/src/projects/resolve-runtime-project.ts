@@ -11,7 +11,7 @@ function inside(root: string, child: string): boolean {
 export function resolveRuntimeProject(root: string): RuntimeProject {
   if (!existsSync(root)) return { directory: root, detected: null, workspace: false };
   const actualRoot = realpathSync(root);
-  const override = join(root, ".doable", "runtime.json");
+  const override = join(root, ".orbin", "runtime.json");
   if (existsSync(override)) {
     const config = JSON.parse(readFileSync(override,"utf8")) as { appDirectory?: string };
     if (typeof config.appDirectory !== "string") throw new Error("Runtime configuration requires an appDirectory.");
@@ -39,7 +39,7 @@ export function resolveRuntimeProject(root: string): RuntimeProject {
       if (detectRuntime(directory)) candidates.add(directory);
     }
   }
-  if (candidates.size > 1) throw new Error("Multiple workspace applications found. Set .doable/runtime.json appDirectory to the application directory.");
+  if (candidates.size > 1) throw new Error("Multiple workspace applications found. Set .orbin/runtime.json appDirectory to the application directory.");
   if (candidates.size === 1) {
     const directory = [...candidates][0]!;
     return { directory, detected: detectRuntime(directory), workspace: true };
@@ -53,7 +53,7 @@ export function configureRuntimeProject(root: string, appDirectory: string): Run
   if (!inside(realpathSync(root),realpathSync(directory))) throw new Error("Application directory must be inside the project.");
   const detected = detectRuntime(directory);
   if (!detected) throw new Error("No supported runtime was detected in that directory.");
-  const metadata = join(root,".doable");
+  const metadata = join(root,".orbin");
   if (existsSync(metadata) && lstatSync(metadata).isSymbolicLink()) throw new Error("Invalid runtime metadata directory.");
   mkdirSync(metadata,{recursive:true});
   const temp = join(metadata,"runtime-" + process.pid + "-" + Date.now() + ".tmp");

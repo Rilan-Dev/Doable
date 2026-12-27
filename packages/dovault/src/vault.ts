@@ -44,7 +44,7 @@ import { Tracer, noopTracer } from "./tracer.js";
  *     jail: "/projects/abc123",
  *   });
  *
- * Doable integration:
+ * Orbin integration:
  *
  *   // In dev-server.ts — replace raw spawn() with vault.spawn()
  *   const child = await vault.spawn(viteBin, args, {

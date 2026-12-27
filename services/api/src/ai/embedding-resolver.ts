@@ -1,11 +1,11 @@
 /**
- * Embedding-provider resolution for /__doable/ai/embed.
+ * Embedding-provider resolution for /__orbin/ai/embed.
  *
  * Priority chain (per PRD ChatBotInfra ch04 + user clarification):
  *   1) project_ai_settings.embedding_provider_id (+ embedding_model)
  *   2) workspace_ai_settings.default_embedding_provider_id (+ default_embedding_model)
  *   3) platform default — set via /api/setup/ai-embedding-provider and stored in
- *      platform_config under the `setup.embedding_*` keys. This is the "Doable
+ *      platform_config under the `setup.embedding_*` keys. This is the "Orbin
  *      admin sets it once at install, every workspace inherits silently" path
  *      the user asked for.
  *
@@ -18,7 +18,7 @@
  */
 
 import { sql } from "../db/index.js";
-import { aiSettingsQueries } from "@doable/db";
+import { aiSettingsQueries } from "@orbin/db";
 import type { ByokProviderConfig } from "./engine-types.js";
 import { ENCRYPTION_KEY } from "../lib/secrets.js";
 import { getConfig, getEncryptedConfig } from "../lib/platformConfig.js";

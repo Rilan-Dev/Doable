@@ -1,6 +1,6 @@
 import type postgres from "postgres";
-import { PLAN_LIMITS, isPlatformAdminRole, WORKSPACE_ROLES, WORKSPACE_PLANS } from "@doable/shared";
-import type { WorkspacePlan } from "@doable/shared";
+import { PLAN_LIMITS, isPlatformAdminRole, WORKSPACE_ROLES, WORKSPACE_PLANS } from "@orbin/shared";
+import type { WorkspacePlan } from "@orbin/shared";
 import type { FeatureFlagRow, UserFeatureOverrideRow, UserRow } from "../types.js";
 
 export function featureFlagQueries(sql: postgres.Sql) {

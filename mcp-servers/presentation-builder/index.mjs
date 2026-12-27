@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Presentation Builder — an MCP App example for Doable.
+ * Presentation Builder — an MCP App example for Orbin.
  * --------------------------------------------------------
  * Maximum-creativity LLM generation with dual output (HTML preview + PPTX).
  *
@@ -975,7 +975,7 @@ function unifiedDeckCardHtml({ deckHtml, htmlBase64, htmlFileName, htmlSizeBytes
   .hint .left { opacity: .85; }
   .hint .right { opacity: .7; font-variant-numeric: tabular-nums; }
 
-  /* Dark mode — matches Doable's dark theme */
+  /* Dark mode — matches Orbin's dark theme */
   html[data-theme="dark"] .wrap { background: #0f0f12; border-color: #27272a; color: #f2f2f2; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
   html[data-theme="dark"] .bar { background: #18181b; border-bottom-color: #27272a; }
   html[data-theme="dark"] .bar .ttl { color: #f2f2f2; }
@@ -1035,7 +1035,7 @@ function unifiedDeckCardHtml({ deckHtml, htmlBase64, htmlFileName, htmlSizeBytes
 //   1. Process isolation — `child_process.fork()` a worker subprocess
 //      with `env: {}` so the worker's `process.env` is empty. Even if
 //      the script escapes the inner vm sandbox, it cannot read
-//      JWT_SECRET, ENCRYPTION_KEY, DOABLE_KEK, or any of the parent's
+//      JWT_SECRET, ENCRYPTION_KEY, ORBIN_KEK, or any of the parent's
 //      env. The subprocess receives the script via IPC (not argv, so
 //      it never appears in `ps`), and is SIGKILL'd if it exceeds the
 //      40-second outer timeout.
@@ -1064,7 +1064,7 @@ async function runPptxScript(scriptBody) {
     // filesystem access to ONLY the paths we explicitly allow. Even if a
     // script escapes the inner vm sandbox via a prototype-chain trick and
     // grabs `process` via this.constructor.constructor, any
-    // `require("fs").readFileSync("/home/doable/anything")` throws
+    // `require("fs").readFileSync("/home/orbin/anything")` throws
     // ERR_ACCESS_DENIED — closing the last filesystem-exfiltration vector.
     // We allow `here` (the worker's own dir, needed for require to resolve
     // pptxgenjs from node_modules) and /tmp (Buffer write temp space for

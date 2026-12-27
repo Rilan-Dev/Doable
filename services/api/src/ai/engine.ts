@@ -3,8 +3,8 @@ import type {
   ConversationMessage,
   StreamEvent,
   EngineOptions,
-} from "@doable/shared/types/ai.js";
-import { DEFAULT_ENGINE_OPTIONS as defaultOptions } from "@doable/shared/types/ai.js";
+} from "@orbin/shared/types/ai.js";
+import { DEFAULT_ENGINE_OPTIONS as defaultOptions } from "@orbin/shared/types/ai.js";
 import type { LLMProvider } from "./provider.js";
 import type { ToolContext } from "./tools/index.js";
 import { loadProjectContext } from "./context/index.js";

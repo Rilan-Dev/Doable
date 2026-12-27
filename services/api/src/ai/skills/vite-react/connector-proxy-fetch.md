@@ -1,22 +1,22 @@
 # Calling Connected Integrations from a Vite + React SPA
 
 A Vite-built static SPA has no server runtime, so it cannot read connector
-secrets (Slack tokens, Notion keys, etc.) directly. Instead it calls Doable's
-connector-bridge proxy through the `@doable/sdk` package.
+secrets (Slack tokens, Notion keys, etc.) directly. Instead it calls Orbin's
+connector-bridge proxy through the `@orbin/sdk` package.
 
-## Recommended: Use `@doable/sdk`
+## Recommended: Use `@orbin/sdk`
 
 Add to `package.json` dependencies:
 ```json
-{ "@doable/sdk": "workspace:*" }
+{ "@orbin/sdk": "workspace:*" }
 ```
 
 ### Basic usage:
 ```ts
-import { createDoableClient } from "@doable/sdk";
-const doable = createDoableClient();
+import { createOrbinClient } from "@orbin/sdk";
+const orbin = createOrbinClient();
 
-const result = await doable.integrations.run("slack", "send_channel_message", {
+const result = await orbin.integrations.run("slack", "send_channel_message", {
   channel: "#general",
   text: "Hello from my app!"
 });
@@ -29,7 +29,7 @@ if (result.success) {
 
 ### React hooks:
 ```tsx
-import { useIntegration, useIntegrationQuery } from "@doable/sdk/react";
+import { useIntegration, useIntegrationQuery } from "@orbin/sdk/react";
 
 // For mutations (send message, create record, etc.):
 function SendButton() {
@@ -53,12 +53,12 @@ function ChannelList() {
 ## Auth — handled automatically
 
 The SDK handles authentication transparently:
-- **In preview**: Token arrives via `postMessage` from the Doable editor (no setup needed)
-- **When deployed**: Uses `VITE_DOABLE_PROJECT_KEY` env var (auto-provisioned at deploy)
+- **In preview**: Token arrives via `postMessage` from the Orbin editor (no setup needed)
+- **When deployed**: Uses `VITE_ORBIN_PROJECT_KEY` env var (auto-provisioned at deploy)
 
 ## Allowlist — deny by default (if file exists)
 
-If a `.doable/connector-allowlist.json` file exists, only listed actions are allowed.
+If a `.orbin/connector-allowlist.json` file exists, only listed actions are allowed.
 If no file exists, all connected integrations are permitted. Add an entry if needed:
 
 ```json
@@ -82,12 +82,12 @@ interface IntegrationCallResult<T> {
 
 ## Legacy: Direct fetch (still works)
 
-The low-level `window.__doable.callConnector()` global still works for
-backwards compatibility, but prefer `@doable/sdk` for new code.
+The low-level `window.__orbin.callConnector()` global still works for
+backwards compatibility, but prefer `@orbin/sdk` for new code.
 
 ## Checklist before writing integration calls
 
 1. Confirm the integration is connected (check `<connected-integrations>` block in prompt).
-2. Add `@doable/sdk` to package.json: `"@doable/sdk": "workspace:*"`.
+2. Add `@orbin/sdk` to package.json: `"@orbin/sdk": "workspace:*"`.
 3. Use `useIntegration()` for mutations, `useIntegrationQuery()` for data fetching.
 4. Always handle `result.success === false` — the user may have revoked the connection.

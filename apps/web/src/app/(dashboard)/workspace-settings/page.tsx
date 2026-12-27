@@ -28,7 +28,7 @@ import { McpPanel } from "@/modules/settings/components/mcp-panel";
 import { SkillsRulesPanel } from "@/modules/settings/components/skills-rules-panel";
 import { WorkspaceKnowledgePanel } from "./workspace-knowledge";
 import { GeneralTab } from "./general-tab";
-import { DoableAiWorkspaceTab } from "./doable-ai-tab";
+import { OrbinAiWorkspaceTab } from "./orbin-ai-tab";
 import { useToasts } from "@/hooks/use-toasts";
 import { ToastContainer } from "@/components/ui/toast-container";
 
@@ -41,7 +41,7 @@ const TABS = [
   { id: "mcp", label: "MCP Servers", icon: Radio },
   { id: "skills", label: "Skills & Rules", icon: Sparkles },
   { id: "knowledge", label: "Knowledge", icon: Brain },
-  { id: "doable-ai", label: "Doable AI", icon: Bot },
+  { id: "orbin-ai", label: "Orbin AI", icon: Bot },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -122,7 +122,7 @@ function WorkspaceSettingsPageInner() {
     setLoadError(null);
     try {
       const wsRes = await apiListWorkspaces();
-      const persisted = localStorage.getItem("doable_active_workspace_id");
+      const persisted = localStorage.getItem("orbin_active_workspace_id");
       const ws = wsRes.data.find((w) => w.id === persisted) ?? wsRes.data[0] ?? null;
       if (!ws) {
         // Distinguish "empty list" from "failed call" so user gets a useful message.
@@ -175,7 +175,7 @@ function WorkspaceSettingsPageInner() {
   }, [loadData, authLoading, isAuthenticated]);
 
   // Re-load when the user switches workspace from the sidebar selector. The
-  // sidebar writes the new id to localStorage("doable_active_workspace_id")
+  // sidebar writes the new id to localStorage("orbin_active_workspace_id")
   // and emits WORKSPACE_CHANGED; loadData() reads that same key, so without
   // this listener the settings page kept showing the previously-active
   // workspace after a switch. The dashboard list subscribes the same way
@@ -295,9 +295,9 @@ function WorkspaceSettingsPageInner() {
       const wsRes = await apiListWorkspaces();
       const remaining = wsRes.data.filter((w) => w.id !== workspace.id);
       if (remaining[0]) {
-        localStorage.setItem("doable_active_workspace_id", remaining[0].id);
+        localStorage.setItem("orbin_active_workspace_id", remaining[0].id);
       } else {
-        localStorage.removeItem("doable_active_workspace_id");
+        localStorage.removeItem("orbin_active_workspace_id");
       }
       // Full reload to refresh sidebar workspace list
       window.location.href = "/dashboard";
@@ -445,8 +445,8 @@ function WorkspaceSettingsPageInner() {
         </SettingsSection>
       )}
 
-      {activeTab === "doable-ai" && (
-        <DoableAiWorkspaceTab workspaceId={workspace.id} isAdmin={isAdmin} addToast={addToast} />
+      {activeTab === "orbin-ai" && (
+        <OrbinAiWorkspaceTab workspaceId={workspace.id} isAdmin={isAdmin} addToast={addToast} />
       )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

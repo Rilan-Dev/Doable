@@ -126,7 +126,7 @@ export async function handleAutoContinue(
   // If `provision_supabase` opened the Connect-Supabase dialog this turn, the
   // DB connection is not live until the user completes it. Auto-continuing here
   // nudges the model to keep building while Supabase is still unconnected — at
-  // which point the race-guard blocks @supabase/supabase-js but NOT @doable/data,
+  // which point the race-guard blocks @supabase/supabase-js but NOT @orbin/data,
   // so the model falls back to the per-app PGlite DB and builds the whole app in
   // the wrong database. End the turn and wait for the editor's "Supabase
   // provisioning complete" re-prompt, which fires once the connection exists.

@@ -42,7 +42,7 @@ let cachedPsrootPath: string | null | undefined = undefined;
 
 /**
  * Resolve psroot.exe in priority order, identical to the legacy adapter:
- *   1. DOABLE_PSROOT_PATH env var (absolute path)
+ *   1. ORBIN_PSROOT_PATH env var (absolute path)
  *   2. vendor/psroot/psroot.exe relative to repo root
  *   3. system PATH (via `where psroot.exe`)
  *
@@ -52,7 +52,7 @@ let cachedPsrootPath: string | null | undefined = undefined;
 function resolvePsrootPath(): string | null {
   if (cachedPsrootPath !== undefined) return cachedPsrootPath;
 
-  const envOverride = process.env.DOABLE_PSROOT_PATH;
+  const envOverride = process.env.ORBIN_PSROOT_PATH;
   if (envOverride && existsSync(envOverride)) {
     cachedPsrootPath = envOverride;
     return envOverride;
@@ -118,7 +118,7 @@ export const psrootBackend: SandboxBackend = {
       return {
         ok: false,
         reason:
-          "psroot.exe not found (checked DOABLE_PSROOT_PATH, vendor/psroot/psroot.exe, and PATH)",
+          "psroot.exe not found (checked ORBIN_PSROOT_PATH, vendor/psroot/psroot.exe, and PATH)",
       };
     }
     return { ok: true };

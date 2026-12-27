@@ -5,7 +5,7 @@
 import type {
   ConversationMessage,
   ToolDefinition,
-} from "@doable/shared/types/ai.js";
+} from "@orbin/shared/types/ai.js";
 import type {
   AnthropicMessage,
   AnthropicContentBlock,

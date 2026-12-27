@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import type { ProviderPreset } from "@doable/shared";
+import type { ProviderPreset } from "@orbin/shared";
 import { useProviderCatalog } from "../hooks/use-provider-catalog";
 import { useTestConnection } from "../hooks/use-test-connection";
 import { Loader2, ChevronLeft, ChevronRight, X, User as UserIcon, Users as UsersIcon, Lock } from "lucide-react";

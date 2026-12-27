@@ -1,5 +1,5 @@
 /**
- * Encryption-key resolution for the `@doable/db` package.
+ * Encryption-key resolution for the `@orbin/db` package.
  *
  * Mirrors the production-crash behaviour of services/api/src/lib/secrets.ts:
  *   - In production (NODE_ENV=production), missing ENCRYPTION_KEY exits the
@@ -10,13 +10,13 @@
  *     orphan every credential written in the previous session).
  *
  * Centralising this here avoids each query file shipping its own
- * `process.env.ENCRYPTION_KEY ?? "doable-dev-encryption-key"` line — the
+ * `process.env.ENCRYPTION_KEY ?? "orbin-dev-encryption-key"` line — the
  * pattern caught by the security audit as "silent weak encryption if env
  * var missing".
  */
 
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
-const DEV_FALLBACK = "doable-dev-encryption-key";
+const DEV_FALLBACK = "orbin-dev-encryption-key";
 
 let warned = false;
 

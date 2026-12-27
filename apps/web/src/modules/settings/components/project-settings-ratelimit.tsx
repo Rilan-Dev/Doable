@@ -189,7 +189,7 @@ export function RateLimitingTab({
           </p>
           <p>
             All requests flow through a <strong className="text-foreground">single endpoint</strong>:{" "}
-            <code className="rounded bg-muted px-1.5 py-0.5 text-xs">/__doable/connector-proxy/mcp/:toolName</code>
+            <code className="rounded bg-muted px-1.5 py-0.5 text-xs">/__orbin/connector-proxy/mcp/:toolName</code>
           </p>
           <ul className="list-inside list-disc space-y-1 pl-2">
             <li>Preview &amp; standalone: authenticated via short-lived JWT (15 min)</li>

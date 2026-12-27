@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import type { AuthEnv } from "../middleware/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { sql } from "../db/index.js";
-import { teamChatQueries } from "@doable/db/queries/team-chat";
-import { projectQueries } from "@doable/db/queries/projects";
+import { teamChatQueries } from "@orbin/db/queries/team-chat";
+import { projectQueries } from "@orbin/db/queries/projects";
 import { INTERNAL_SECRET } from "../lib/secrets.js";
 import { isProjectIdValid } from "./projects/helpers.js";
 

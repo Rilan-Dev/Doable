@@ -10,8 +10,8 @@
  * know the nonce and would never be sent anything.
  */
 
-export const SANDBOX_SOURCE = "doable-runtime-sandbox";
-export const PARENT_SOURCE = "doable-runtime-parent";
+export const SANDBOX_SOURCE = "orbin-runtime-sandbox";
+export const PARENT_SOURCE = "orbin-runtime-parent";
 
 export interface RenderRequest {
   source: typeof PARENT_SOURCE;

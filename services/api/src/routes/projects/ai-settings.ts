@@ -2,7 +2,7 @@
  * Project AI Settings — GET / PUT / usage readout.
  *
  * PRD ChatBotInfra ch04 §3 + ch07 §2. Pattern mirrors data-token.ts: the
- * router mounts standalone at /projects (gated behind DOABLE_APP_AI_ENABLED
+ * router mounts standalone at /projects (gated behind ORBIN_APP_AI_ENABLED
  * in routes.ts) and applies the session-RLS auth middleware itself.
  *
  * Endpoints:
@@ -41,7 +41,7 @@ const upsertSchema = z.object({
   systemPrompt:         z.string().max(8_000).nullable().optional(),
   embeddingModel:       z.string().nullable().optional(),
   embeddingProviderId:  z.string().uuid().nullable().optional(),
-  // ─── Doable AI tab additions (migration 096) ────────────────
+  // ─── Orbin AI tab additions (migration 096) ────────────────
   thinkingVisibility:      z.enum(["auto", "always-show", "hide"]).optional(),
   systemPromptOverride:    z.string().max(4_096).nullable().optional(),
   chatModelOverride:       z.string().max(120).nullable().optional(),

@@ -1,8 +1,8 @@
 /**
- * Shared UI helpers for Doable's built-in MCP App servers.
+ * Shared UI helpers for Orbin's built-in MCP App servers.
  *
  * These are theme-adaptive HTML fragments matching the patterns used
- * by mcp-servers/presentation-builder. The host (Doable) injects:
+ * by mcp-servers/presentation-builder. The host (Orbin) injects:
  *   - color-scheme on <html>
  *   - data-theme="dark"|"light" on <html>
  *   - body { margin/padding: 0 !important; background: transparent !important }

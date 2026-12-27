@@ -12,12 +12,12 @@ import type {
 
 // R14: composer markers used to land under <workDir>/.sandbox/, but after
 // dev-uid-allocator chowns <workDir> to the per-project sandbox uid (uid
-// 10001+), the API uid (doable) can no longer write there. We now write to
-// a sibling state dir owned by the doable user (provisioned at install time
+// 10001+), the API uid (orbin) can no longer write there. We now write to
+// a sibling state dir owned by the orbin user (provisioned at install time
 // by deployment/server-setup.sh) and keyed by projectId derived from the
 // workDir basename.
 const SANDBOX_STATE_DIR =
-  process.env.DOABLE_SANDBOX_STATE_DIR ?? "/var/lib/doable/sandbox";
+  process.env.ORBIN_SANDBOX_STATE_DIR ?? "/var/lib/orbin/sandbox";
 
 function markerDirFor(workDir: string): string {
   return join(SANDBOX_STATE_DIR, basename(workDir));
@@ -49,7 +49,7 @@ export const cgroupCap: Composer = {
             // TODO: orchestrator must read <stateDir>/cgroup-wrap.txt and prepend to argv when this composer applies
             await writeFile(wrapPath, cmd, "utf8");
           } catch (err) {
-            // R14: marker now lives under DOABLE_SANDBOX_STATE_DIR (doable-owned)
+            // R14: marker now lives under ORBIN_SANDBOX_STATE_DIR (orbin-owned)
             // so EACCES is no longer expected on the chowned project tree. If
             // the state dir wasn't provisioned (old server, container without
             // the install-time mkdir) skip rather than crash. The wrap file

@@ -199,7 +199,7 @@ export function AreaChart({
 // ── Donut Chart ───────────────────────────────────────────────────────
 const DONUT_COLORS = [
   { stroke: "#3b82f6", label: "Prompt", bg: "bg-blue-500" },
-  { stroke: "#8b5cf6", label: "Completion", bg: "bg-violet-500" },
+  { stroke: "#8b5cf6", label: "Completion", bg: "bg-brand-500" },
   { stroke: "#f59e0b", label: "Thinking", bg: "bg-amber-500" },
   { stroke: "#10b981", label: "Cached", bg: "bg-emerald-500" },
 ];
@@ -231,7 +231,7 @@ export function TokenDonut({
     return (
       <div className="bg-card backdrop-blur border border-border rounded-2xl p-5">
         <h3 className="text-sm font-medium text-foreground mb-4 flex items-center gap-2">
-          <Layers className="h-4 w-4 text-violet-400" /> Token Breakdown
+          <Layers className="h-4 w-4 text-brand-400" /> Token Breakdown
         </h3>
         <div className="flex flex-col items-center py-6 text-muted-foreground">
           <Layers className="h-6 w-6 mb-2 opacity-40" />
@@ -257,7 +257,7 @@ export function TokenDonut({
   return (
     <div className="bg-card backdrop-blur border border-border rounded-2xl p-5">
       <h3 className="text-sm font-medium text-foreground mb-4 flex items-center gap-2">
-        <Layers className="h-4 w-4 text-violet-400" /> Token Breakdown
+        <Layers className="h-4 w-4 text-brand-400" /> Token Breakdown
       </h3>
       <div className="flex items-center gap-6">
         <div className="relative w-36 h-36 shrink-0">

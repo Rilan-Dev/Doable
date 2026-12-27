@@ -19,7 +19,7 @@ test("recognizes only platform-specific build tool binaries", () => {
 });
 
 test("requires an exact version declared by the installed parent", async () => {
-  const root = await mkdtemp(join(tmpdir(), "doable-native-test-"));
+  const root = await mkdtemp(join(tmpdir(), "orbin-native-test-"));
   try {
     const suffix = process.platform === "linux"
       ? "-" + ((process.report?.getReport() as { header?: { glibcVersionRuntime?: string } })?.header?.glibcVersionRuntime ? "gnu" : "musl")
@@ -45,7 +45,7 @@ test("requires an exact version declared by the installed parent", async () => {
 });
 
 test("prefers npm lockfile over an incidental bun lockfile", async () => {
-  const root = await mkdtemp(join(tmpdir(), "doable-manager-test-"));
+  const root = await mkdtemp(join(tmpdir(), "orbin-manager-test-"));
   try {
     await Promise.all(["bun.lock", "package-lock.json"].map(name => writeFile(join(root, name), "{}")));
     assert.equal(detectPackageManager(root), "npm");

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
-import { PROVIDER_CATALOG, PROVIDER_COUNT, PROVIDER_BY_ID } from "@doable/shared/ai/provider-catalog.js";
+import { PROVIDER_CATALOG, PROVIDER_COUNT, PROVIDER_BY_ID } from "@orbin/shared/ai/provider-catalog.js";
 import { providerDiscovery, type ProviderConfig, type DiscoveredModel } from "../ai/provider-discovery.js";
 
 // ─── ETag for HTTP caching ───────────────────────────────

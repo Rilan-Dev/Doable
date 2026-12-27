@@ -8,7 +8,7 @@ import { generateRequestId, runWithRequestContext, setRequestContextFields } fro
 import { getTracer } from "./instrumentation.js";
 import type { RequestContext } from "./types.js";
 
-const TRACER_NAME = "doable-api/http";
+const TRACER_NAME = "orbin-api/http";
 
 export const tracingMiddleware: MiddlewareHandler = async (c, next) => {
   const requestId = c.req.header("x-request-id") ?? generateRequestId();

@@ -20,7 +20,7 @@ import {
   PROVIDER_CATALOG,
   PROVIDER_COUNT,
   type ProviderPreset,
-} from "@doable/shared";
+} from "@orbin/shared";
 import { Step2EmbeddingPanel } from "./Step2EmbeddingPanel";
 
 interface StepProps {
@@ -97,13 +97,13 @@ const COPILOT_MODEL_OPTIONS: Array<{ id: string; label: string }> = [
 ];
 
 interface CopilotConnectedMessage {
-  type: "doable:copilot-connected";
+  type: "orbin:copilot-connected";
   ok: true;
   accountId?: string;
   githubLogin: string;
 }
 interface CopilotErrorMessage {
-  type: "doable:copilot-error";
+  type: "orbin:copilot-error";
   ok: false;
   error: string;
 }
@@ -171,8 +171,8 @@ export function Step2AIProvider({ onNext, onBack, onSkip }: StepProps) {
 
   // Listen for postMessage from the popup OAuth flow. The callback page
   // (/ai-settings/callback) detects window.opener and emits one of:
-  //   {type:"doable:copilot-connected", ok:true, accountId, githubLogin}
-  //   {type:"doable:copilot-error", ok:false, error}
+  //   {type:"orbin:copilot-connected", ok:true, accountId, githubLogin}
+  //   {type:"orbin:copilot-error", ok:false, error}
   // We accept only same-origin messages to avoid a hostile tab spoofing the
   // event.
   useEffect(() => {
@@ -180,12 +180,12 @@ export function Step2AIProvider({ onNext, onBack, onSkip }: StepProps) {
       if (e.origin !== window.location.origin) return;
       const data = e.data as CopilotConnectedMessage | CopilotErrorMessage | undefined;
       if (!data || typeof data !== "object" || !("type" in data)) return;
-      if (data.type === "doable:copilot-connected" && data.ok) {
+      if (data.type === "orbin:copilot-connected" && data.ok) {
         setCopilotAccountId(data.accountId ?? null);
         setCopilotGithubLogin(data.githubLogin);
         setCopilotConnecting(false);
         setCopilotError(null);
-      } else if (data.type === "doable:copilot-error" && !data.ok) {
+      } else if (data.type === "orbin:copilot-error" && !data.ok) {
         setCopilotConnecting(false);
         setCopilotError(data.error);
       }
@@ -195,7 +195,7 @@ export function Step2AIProvider({ onNext, onBack, onSkip }: StepProps) {
   }, []);
 
   // localStorage signal channel — the callback page writes
-  // "doable:copilot-recent" on success (both new-account and refresh-
+  // "orbin:copilot-recent" on success (both new-account and refresh-
   // existing-account paths). Same-origin tabs/windows get a `storage`
   // event when localStorage changes, so this is robust to:
   //   - window.opener being null (Chrome/Safari COOP after cross-origin
@@ -206,7 +206,7 @@ export function Step2AIProvider({ onNext, onBack, onSkip }: StepProps) {
   //     it, window.close() is a no-op, but localStorage still works).
   useEffect(() => {
     function onStorage(e: StorageEvent) {
-      if (e.key !== "doable:copilot-recent" || !e.newValue) return;
+      if (e.key !== "orbin:copilot-recent" || !e.newValue) return;
       try {
         const data = JSON.parse(e.newValue) as {
           accountId?: string;
@@ -365,7 +365,7 @@ export function Step2AIProvider({ onNext, onBack, onSkip }: StepProps) {
     // (which Chrome/Safari COOP clears after the cross-origin trip) —
     // to decide NOT to redirect the popup to /admin/ai-settings.
     const url = `${API_URL}/auth/github/copilot?workspaceId=${encodeURIComponent(copilotWorkspaceId)}&scope=workspace&fromWizard=1`;
-    const popup = window.open(url, "doable-copilot-oauth", "width=600,height=720,popup=yes");
+    const popup = window.open(url, "orbin-copilot-oauth", "width=600,height=720,popup=yes");
     if (!popup) {
       setCopilotConnecting(false);
       setCopilotError("Popup blocked — allow popups for this site and try again.");
@@ -689,7 +689,7 @@ export function Step2AIProvider({ onNext, onBack, onSkip }: StepProps) {
           at <code className="text-foreground">http://localhost:&lt;port&gt;/v1</code>.
         </p>
         <p>
-          Doable does <span className="text-foreground font-medium">not</span> bundle, ship, or
+          Orbin does <span className="text-foreground font-medium">not</span> bundle, ship, or
           proxy any third-party AI keys — every key is BYOK (bring-your-own).
         </p>
       </div>
@@ -933,7 +933,7 @@ function CopilotForm({
         <>
           <p className="text-xs text-muted-foreground">
             GitHub Copilot uses OAuth — no API key is needed. Click below to
-            authorize Doable against your existing Copilot subscription.
+            authorize Orbin against your existing Copilot subscription.
             A popup window opens; once you authorize on github.com, it closes
             automatically and we return here to pick the default model.
           </p>

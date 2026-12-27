@@ -4,7 +4,7 @@
 import type { SSEStreamingApi } from "hono/streaming";
 import type { ChatStreamState } from "./types.js";
 import { sql } from "../../db/index.js";
-import { isMessageEncryptionEnabled } from "@doable/db";
+import { isMessageEncryptionEnabled } from "@orbin/db";
 import {
   friendlyToolMessage,
   stripServerPaths,

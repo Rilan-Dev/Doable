@@ -1,11 +1,11 @@
 ---
 name: pdf
-description: Print-ready PDF document creation via HTML for Doable's pdf-builder MCP App. Adapted from the Anthropic pdf skill — focuses on @page CSS, hierarchical typography, page-break hints, and producing PDFs that look professional when printed at A4/Letter.
+description: Print-ready PDF document creation via HTML for Orbin's pdf-builder MCP App. Adapted from the Anthropic pdf skill — focuses on @page CSS, hierarchical typography, page-break hints, and producing PDFs that look professional when printed at A4/Letter.
 ---
 
 # Print-ready HTML for PDF generation
 
-Adapted for Doable's `pdf-builder` MCP App. The engine renders the
+Adapted for Orbin's `pdf-builder` MCP App. The engine renders the
 HTML you supply directly to PDF using headless Chrome — so what you
 style is what you get.
 
@@ -88,7 +88,7 @@ always` so the cover gets its own page.
 ## Footer / page numbers
 
 Native CSS page numbers are inconsistent across rendering engines.
-For Doable's puppeteer renderer, the cleanest pattern is to skip the
+For Orbin's puppeteer renderer, the cleanest pattern is to skip the
 header/footer and put any necessary metadata inline at the very end
 of the body in a small muted style.
 

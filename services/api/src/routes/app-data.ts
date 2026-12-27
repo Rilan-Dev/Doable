@@ -7,14 +7,14 @@
  * we forward a SQL payload into the per-project PGlite worker pool.
  *
  * Routes (all POST, mounted at "/"):
- *   /__doable/data/query    SELECT/INSERT/UPDATE/DELETE — RLS-wrapped per request
- *   /__doable/data/exec     DDL — server-tier key or MCP control plane only
- *   /__doable/data/schema   read-only catalog inspection
- *   /__doable/data/migrate  named idempotent migration — server tier / MCP only
+ *   /__orbin/data/query    SELECT/INSERT/UPDATE/DELETE — RLS-wrapped per request
+ *   /__orbin/data/exec     DDL — server-tier key or MCP control plane only
+ *   /__orbin/data/schema   read-only catalog inspection
+ *   /__orbin/data/migrate  named idempotent migration — server tier / MCP only
  *
  * Security invariants (PRD 04):
  *   - projectId/userId come from resolveAuth (the credential), NEVER the body (S3).
- *   - app.user_id is the END-USER identity from the `x-doable-app-user` header the
+ *   - app.user_id is the END-USER identity from the `x-orbin-app-user` header the
  *     app forwards, falling back to the platform user for preview (S7); the worker
  *     sets it via set_config — the browser cannot forge it.
  *   - exec/migrate are tier-gated; the SQL classifier in the worker is the last line.
@@ -34,10 +34,10 @@ import { verifyAppSession, readAppSessionToken } from "./app-auth.js";
 import { introspectSchema } from "../data-worker/schema.js";
 import { applyMigration, MIGRATION_ID_RE } from "../data-worker/migrate.js";
 import {
-  DOABLE_APP_DB_SQL_MAX_BYTES,
-  DOABLE_APP_DB_PARAM_MAX,
-  DOABLE_APP_DB_ROW_CAP,
-  DOABLE_APP_DB_QUERY_TIMEOUT_MS,
+  ORBIN_APP_DB_SQL_MAX_BYTES,
+  ORBIN_APP_DB_PARAM_MAX,
+  ORBIN_APP_DB_ROW_CAP,
+  ORBIN_APP_DB_QUERY_TIMEOUT_MS,
 } from "../data-worker/config.js";
 import type { WorkerRequest, WorkerResponse } from "../data-worker/types.js";
 
@@ -75,23 +75,23 @@ interface ParsedBody {
   migration_id?: string;
 }
 function parseAndValidate(c: Context, body: Record<string, unknown>, op: DataOp): ParsedBody | Response {
-  if (c.req.header("x-doable-data-api") !== "1") {
-    return jsonError(c, 400, "PARAMS_INVALID", "Missing or wrong X-Doable-Data-Api header (expected '1')");
+  if (c.req.header("x-orbin-data-api") !== "1") {
+    return jsonError(c, 400, "PARAMS_INVALID", "Missing or wrong X-Orbin-Data-Api header (expected '1')");
   }
   if (op !== "schema") {
     if (typeof body.sql !== "string" || body.sql.trim() === "") {
       return jsonError(c, 400, "PARAMS_INVALID", "sql is required");
     }
-    if (Buffer.byteLength(body.sql, "utf8") > DOABLE_APP_DB_SQL_MAX_BYTES) {
-      return jsonError(c, 400, "PARAMS_INVALID", `sql exceeds ${DOABLE_APP_DB_SQL_MAX_BYTES} bytes`);
+    if (Buffer.byteLength(body.sql, "utf8") > ORBIN_APP_DB_SQL_MAX_BYTES) {
+      return jsonError(c, 400, "PARAMS_INVALID", `sql exceeds ${ORBIN_APP_DB_SQL_MAX_BYTES} bytes`);
     }
   }
   const params = body.params === undefined ? [] : body.params;
   if (!Array.isArray(params)) {
     return jsonError(c, 400, "PARAMS_INVALID", "params must be an array");
   }
-  if (params.length > DOABLE_APP_DB_PARAM_MAX) {
-    return jsonError(c, 400, "PARAMS_INVALID", `params length exceeds ${DOABLE_APP_DB_PARAM_MAX}`);
+  if (params.length > ORBIN_APP_DB_PARAM_MAX) {
+    return jsonError(c, 400, "PARAMS_INVALID", `params length exceeds ${ORBIN_APP_DB_PARAM_MAX}`);
   }
   if (op === "migrate") {
     if (typeof body.migration_id !== "string" || !MIGRATION_ID_RE.test(body.migration_id)) {
@@ -138,16 +138,16 @@ async function appUserId(c: Context, auth: ResolvedAuth): Promise<string> {
     if (claims) return claims.sub;
   }
   // (2) Only a SERVER-tier API key (a trusted backend, never exposed to the browser)
-  // may set an arbitrary end-user identity via x-doable-app-user — that is how a
+  // may set an arbitrary end-user identity via x-orbin-app-user — that is how a
   // developer threads their authenticated end-user through (PRD 04 §6.2 / S7).
   // For browser-exposed credentials (client-tier keys, preview JWTs) the header is
   // IGNORED and the credential acts only as its own identity. Otherwise a user who
-  // read the token client-side could set x-doable-app-user=<victim> and read another
-  // end-user's RLS-scoped rows. The @doable/data SDK never sets the header, so this
+  // read the token client-side could set x-orbin-app-user=<victim> and read another
+  // end-user's RLS-scoped rows. The @orbin/data SDK never sets the header, so this
   // is a no-op for the normal app path — it only blocks forged impersonation.
   const trustedBackend = auth.authMode === "api-key" && auth.tier === "server";
   if (trustedBackend) {
-    return c.req.header("x-doable-app-user") ?? auth.userId ?? "";
+    return c.req.header("x-orbin-app-user") ?? auth.userId ?? "";
   }
   return auth.userId ?? "";
 }
@@ -171,7 +171,7 @@ async function audit(opts: {
         (project_id, integration, action, user_id, status, duration_ms,
          statement_type, sql_hash, params_hash, rows_returned, error_code)
       VALUES
-        (${opts.projectId}, 'doable.data', ${`data.${opts.op}`}, ${opts.userId ?? null},
+        (${opts.projectId}, 'orbin.data', ${`data.${opts.op}`}, ${opts.userId ?? null},
          ${opts.status}, ${opts.durationMs},
          ${opts.statementType ?? null},
          ${opts.sqlText ? sha256(normalizeSql(opts.sqlText)) : null},
@@ -225,13 +225,13 @@ async function handle(c: Context, op: DataOp): Promise<Response> {
       return c.json({ ok: true, ...result, elapsed_ms: Date.now() - started });
     }
 
-    // Admin/elevated read: db.admin.query() sends `x-doable-admin: 1`. Honour it
+    // Admin/elevated read: db.admin.query() sends `x-orbin-admin: 1`. Honour it
     // ONLY for a verified admin app-session (a signed token with adm:true) on a
     // "query" op — the worker then skips the RLS role drop so the read spans ALL
     // end-users (admin dashboards). A non-admin presenting the header is REFUSED,
     // never silently downgraded. The worker independently enforces SELECT-only.
     let elevated = false;
-    if (op === "query" && c.req.header("x-doable-admin") === "1") {
+    if (op === "query" && c.req.header("x-orbin-admin") === "1") {
       const tok = readAppSessionToken(c);
       const claims = tok ? await verifyAppSession(tok, auth.projectId) : null;
       if (!claims || claims.adm !== true) {
@@ -247,8 +247,8 @@ async function handle(c: Context, op: DataOp): Promise<Response> {
       params: parsed.params,
       app_user_id: op === "query" ? await appUserId(c, auth) : null,
       elevated,
-      row_cap: parsed.row_cap ?? DOABLE_APP_DB_ROW_CAP,
-      timeout_ms: parsed.timeout_ms ?? DOABLE_APP_DB_QUERY_TIMEOUT_MS,
+      row_cap: parsed.row_cap ?? ORBIN_APP_DB_ROW_CAP,
+      timeout_ms: parsed.timeout_ms ?? ORBIN_APP_DB_QUERY_TIMEOUT_MS,
     };
     const resp = await exec(workerReq);
 
@@ -288,18 +288,18 @@ async function handle(c: Context, op: DataOp): Promise<Response> {
   }
 }
 
-appDataRoutes.post("/__doable/data/query", (c) => handle(c, "query"));
-appDataRoutes.post("/__doable/data/exec", (c) => handle(c, "exec"));
-appDataRoutes.post("/__doable/data/schema", (c) => handle(c, "schema"));
-appDataRoutes.post("/__doable/data/migrate", (c) => handle(c, "migrate"));
+appDataRoutes.post("/__orbin/data/query", (c) => handle(c, "query"));
+appDataRoutes.post("/__orbin/data/exec", (c) => handle(c, "exec"));
+appDataRoutes.post("/__orbin/data/schema", (c) => handle(c, "schema"));
+appDataRoutes.post("/__orbin/data/migrate", (c) => handle(c, "migrate"));
 
-appDataRoutes.options("/__doable/data/*", (c) =>
+appDataRoutes.options("/__orbin/data/*", (c) =>
   new Response(null, {
     status: 204,
     headers: {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "content-type, authorization, x-doable-data-api, x-doable-app-user",
+      "Access-Control-Allow-Headers": "content-type, authorization, x-orbin-data-api, x-orbin-app-user",
       "Access-Control-Max-Age": "86400",
     },
   }),

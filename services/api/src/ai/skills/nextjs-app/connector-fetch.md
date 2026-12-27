@@ -1,12 +1,12 @@
 # Calling Connected Integrations from a Next.js App
 
-Use `@doable/sdk` to call connected integrations. The SDK proxies calls
+Use `@orbin/sdk` to call connected integrations. The SDK proxies calls
 through a secure server-side bridge — credentials never reach the browser.
 Each user's own configured integration credentials are used (workspace/project scoped).
 
 Add to `package.json` dependencies:
 ```json
-{ "@doable/sdk": "workspace:*" }
+{ "@orbin/sdk": "workspace:*" }
 ```
 
 ## Pattern 1 — Server Actions (PREFERRED for mutations)
@@ -15,12 +15,12 @@ Add to `package.json` dependencies:
 // app/actions/notify.ts
 'use server';
 
-import { createServerClient } from "@doable/sdk/server";
+import { createServerClient } from "@orbin/sdk/server";
 
-const doable = createServerClient();
+const orbin = createServerClient();
 
 export async function notifySlack(channel: string, text: string) {
-  const result = await doable.integrations.run("slack", "send_channel_message", {
+  const result = await orbin.integrations.run("slack", "send_channel_message", {
     channel,
     text,
   });
@@ -30,18 +30,18 @@ export async function notifySlack(channel: string, text: string) {
 ```
 
 The client component imports `notifySlack` and calls it. The Slack token never
-leaves the Doable API server.
+leaves the Orbin API server.
 
 ## Pattern 2 — Server Components (data fetching)
 
 ```ts
 // app/dashboard/page.tsx (Server Component)
-import { createServerClient } from "@doable/sdk/server";
+import { createServerClient } from "@orbin/sdk/server";
 
-const doable = createServerClient();
+const orbin = createServerClient();
 
 export default async function DashboardPage() {
-  const channels = await doable.integrations.run("slack", "list_channels", {});
+  const channels = await orbin.integrations.run("slack", "list_channels", {});
   return (
     <ul>
       {channels.data?.channels?.map((ch: any) => (
@@ -59,7 +59,7 @@ For client components that need to call integrations directly:
 ```tsx
 'use client';
 
-import { useIntegration } from "@doable/sdk/react";
+import { useIntegration } from "@orbin/sdk/react";
 
 export function NotifyButton() {
   const slack = useIntegration("slack", "send_channel_message");
@@ -79,14 +79,14 @@ export function NotifyButton() {
 
 ```ts
 // app/api/webhook/route.ts
-import { createServerClient } from "@doable/sdk/server";
+import { createServerClient } from "@orbin/sdk/server";
 import { NextResponse } from "next/server";
 
-const doable = createServerClient();
+const orbin = createServerClient();
 
 export async function POST(req: Request) {
   const body = await req.json();
-  await doable.integrations.run("slack", "send_channel_message", {
+  await orbin.integrations.run("slack", "send_channel_message", {
     channel: "#alerts",
     text: `Webhook received: ${body.event}`,
   });
@@ -96,9 +96,9 @@ export async function POST(req: Request) {
 
 ## Auth — handled automatically
 
-- **Server-side** (`createServerClient()`): Uses `DOABLE_PROJECT_KEY` env var (auto-provisioned)
-- **Client-side** (`useIntegration()`): Token arrives via postMessage from Doable editor in preview,
-  or uses `NEXT_PUBLIC_DOABLE_PROJECT_KEY` when deployed
+- **Server-side** (`createServerClient()`): Uses `ORBIN_PROJECT_KEY` env var (auto-provisioned)
+- **Client-side** (`useIntegration()`): Token arrives via postMessage from Orbin editor in preview,
+  or uses `NEXT_PUBLIC_ORBIN_PROJECT_KEY` when deployed
 
 ## Response shape
 
@@ -114,7 +114,7 @@ interface IntegrationCallResult<T> {
 ## Checklist
 
 1. Confirm the integration is connected (check `<connected-integrations>` block).
-2. Add `@doable/sdk` to package.json: `"@doable/sdk": "workspace:*"`.
-3. Server-side calls → `createServerClient()` from `@doable/sdk/server`.
-4. Client-side calls → `useIntegration()` from `@doable/sdk/react`.
+2. Add `@orbin/sdk` to package.json: `"@orbin/sdk": "workspace:*"`.
+3. Server-side calls → `createServerClient()` from `@orbin/sdk/server`.
+4. Client-side calls → `useIntegration()` from `@orbin/sdk/react`.
 5. Always handle `result.success === false` — the user may have revoked the connection.

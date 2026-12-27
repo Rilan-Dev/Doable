@@ -1,13 +1,13 @@
-# presentation-builder — an MCP App example for Doable
+# presentation-builder — an MCP App example for Orbin
 
 A complete, decoupled example of an **MCP App** (per
 [modelcontextprotocol.io/extensions/apps](https://modelcontextprotocol.io/extensions/apps/overview)
-and [mcpui.dev](https://mcpui.dev)) that plugs into Doable — or any other
+and [mcpui.dev](https://mcpui.dev)) that plugs into Orbin — or any other
 MCP Apps host — without any host-side code changes.
 
 ```
 ┌─────────────────────┐                      ┌──────────────────────┐
-│  Doable host        │  stdio / streamable  │  presentation-       │
+│  Orbin host        │  stdio / streamable  │  presentation-       │
 │  (chat + iframe)    │ ◄──── MCP ────►      │  builder MCP server  │
 │                     │                      │  (this folder)       │
 └─────────────────────┘                      └──────────────────────┘
@@ -60,10 +60,10 @@ This server uses **only** standard MCP + the MCP Apps spec. It contains:
 - ✅ Standard UI resources via `createUIResource()` from `@mcp-ui/server`.
 - ✅ Self-contained HTML that uses `window.parent.postMessage()` per the
    MCP Apps wire format.
-- ❌ No Doable-specific JSON envelopes.
-- ❌ No Doable-specific tool names or routing.
+- ❌ No Orbin-specific JSON envelopes.
+- ❌ No Orbin-specific tool names or routing.
 - ❌ No host filesystem access.
-- ❌ No `_meta` extensions specific to Doable.
+- ❌ No `_meta` extensions specific to Orbin.
 
 This means **the same server runs unchanged on any MCP Apps host**:
 Claude Desktop, Goose, LibreChat, Postman, ui-inspector, MCPJam,
@@ -84,9 +84,9 @@ Inspect with `npx @modelcontextprotocol/inspector node index.mjs` or
 
 ---
 
-## Connecting to Doable
+## Connecting to Orbin
 
-In Doable, add a connector with:
+In Orbin, add a connector with:
 
 | Field | Value |
 |-------|-------|
@@ -95,13 +95,13 @@ In Doable, add a connector with:
 | Args | `["/abs/path/to/mcp-servers/presentation-builder/index.mjs"]` |
 | Scope | `workspace` (or `user`) |
 
-That's it. Doable's chat will list `create_presentation` (prefixed
+That's it. Orbin's chat will list `create_presentation` (prefixed
 `mcp_presentation_builder_create_presentation`) and route the rest
 through the standard MCP Apps flow.
 
 ---
 
-## Building your own MCP App for Doable
+## Building your own MCP App for Orbin
 
 Use this server as a template:
 
@@ -122,9 +122,9 @@ Use this server as a template:
    — the user gets a one-click download with no host-side endpoint
    needed.
 6. **Test in any MCP Apps host first** (`ui-inspector` is great) before
-   plugging into Doable, to prove the decoupling.
+   plugging into Orbin, to prove the decoupling.
 
-The host (Doable) provides a generic `POST /projects/:id/chat/mcp-call`
+The host (Orbin) provides a generic `POST /projects/:id/chat/mcp-call`
 proxy that any iframe can hit via the standard MCP Apps `tool` action —
 nothing special about presentations.
 
@@ -138,4 +138,4 @@ nothing special about presentations.
 
 ---
 
-License: same as Doable.
+License: same as Orbin.

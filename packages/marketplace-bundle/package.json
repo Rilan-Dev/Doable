@@ -1,5 +1,5 @@
 {
-  "name": "@doable/marketplace-bundle",
+  "name": "@orbin/marketplace-bundle",
   "version": "0.1.0",
   "private": true,
   "type": "module",

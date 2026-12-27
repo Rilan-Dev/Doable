@@ -5,8 +5,8 @@
 #
 # Why: Next.js inlines NEXT_PUBLIC_* into the client JS at build time, so a
 # pre-built distributable image would normally be locked to whatever URL it
-# was built with. Building with placeholder strings (__DOABLE_API_URL__,
-# __DOABLE_WS_URL__, __DOABLE_APP_URL__) and sed-replacing them here at
+# was built with. Building with placeholder strings (__ORBIN_API_URL__,
+# __ORBIN_WS_URL__, __ORBIN_APP_URL__) and sed-replacing them here at
 # startup lets one image work for any deployment.
 #
 # Local source builds pass real URLs as docker-compose build args, so the
@@ -17,7 +17,7 @@ set -e
 API_URL="${NEXT_PUBLIC_API_URL:-http://localhost:4000}"
 WS_URL="${NEXT_PUBLIC_WS_URL:-ws://localhost:4001}"
 APP_URL="${NEXT_PUBLIC_APP_URL:-http://localhost:3000}"
-PUBLISH_DOMAIN="${NEXT_PUBLIC_PUBLISH_DOMAIN:-doable.me}"
+PUBLISH_DOMAIN="${NEXT_PUBLIC_PUBLISH_DOMAIN:-orbin.example}"
 
 # Only touch JS/HTML/JSON in the standalone bundle + static assets — the
 # only files where NEXT_PUBLIC_* values end up after `next build`.
@@ -36,10 +36,10 @@ for d in $TARGET_DIRS; do
   [ -d "$d" ] || continue
   find "$d" -type f \( -name '*.js' -o -name '*.html' -o -name '*.json' -o -name '*.css' \) \
     -exec sed -i \
-      -e "s|__DOABLE_API_URL__|${API_URL}|g" \
-      -e "s|__DOABLE_WS_URL__|${WS_URL}|g" \
-      -e "s|__DOABLE_APP_URL__|${APP_URL}|g" \
-      -e "s|__DOABLE_PUBLISH_DOMAIN__|${PUBLISH_DOMAIN}|g" {} + 2>/dev/null || true
+      -e "s|__ORBIN_API_URL__|${API_URL}|g" \
+      -e "s|__ORBIN_WS_URL__|${WS_URL}|g" \
+      -e "s|__ORBIN_APP_URL__|${APP_URL}|g" \
+      -e "s|__ORBIN_PUBLISH_DOMAIN__|${PUBLISH_DOMAIN}|g" {} + 2>/dev/null || true
 done
 
 exec "$@"

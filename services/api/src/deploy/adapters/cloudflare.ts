@@ -11,7 +11,7 @@ import type { DeployAdapter, DeployInput, DeployResult } from "../adapter.js";
  * Required env vars:
  * - CLOUDFLARE_API_TOKEN
  * - CLOUDFLARE_ACCOUNT_ID
- * - CLOUDFLARE_PROJECT_NAME (optional, defaults to "doable-sites")
+ * - CLOUDFLARE_PROJECT_NAME (optional, defaults to "orbin-sites")
  */
 export class CloudflareAdapter implements DeployAdapter {
   readonly name = "cloudflare";
@@ -23,7 +23,7 @@ export class CloudflareAdapter implements DeployAdapter {
   constructor() {
     this.accountId = process.env.CLOUDFLARE_ACCOUNT_ID ?? "";
     this.apiToken = process.env.CLOUDFLARE_API_TOKEN ?? "";
-    this.projectName = process.env.CLOUDFLARE_PROJECT_NAME ?? "doable-sites";
+    this.projectName = process.env.CLOUDFLARE_PROJECT_NAME ?? "orbin-sites";
   }
 
   async deploy(input: DeployInput): Promise<DeployResult> {
@@ -40,7 +40,7 @@ export class CloudflareAdapter implements DeployAdapter {
     // 4. Return deployment URL
 
     throw new Error(
-      "Cloudflare Pages adapter not yet implemented. Use doable-cloud adapter."
+      "Cloudflare Pages adapter not yet implemented. Use orbin-cloud adapter."
     );
   }
 

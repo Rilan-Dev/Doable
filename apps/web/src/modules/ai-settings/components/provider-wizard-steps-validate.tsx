@@ -9,7 +9,7 @@ import {
   CheckCircle,
   AlertTriangle,
 } from "lucide-react";
-import type { ProviderPreset } from "@doable/shared";
+import type { ProviderPreset } from "@orbin/shared";
 import { ProviderIcon, PROVIDER_COLORS } from "./provider-icons";
 import type { TestConnectionResult } from "../hooks/use-test-connection";
 import { formatContextWindow } from "./provider-wizard-types";
@@ -220,7 +220,7 @@ export function StepModels({
                   <span
                     className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
                       model.tier === "powerful"
-                        ? "bg-purple-500/15 text-purple-400"
+                        ? "bg-brand-500/15 text-brand-400"
                         : model.tier === "balanced"
                           ? "bg-blue-500/15 text-blue-400"
                           : "bg-green-500/15 text-green-400"

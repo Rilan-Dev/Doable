@@ -81,12 +81,12 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 
 const DEMO_USER: AuthUser = {
   id: "demo-user-1",
-  email: "demo@doable.dev",
+  email: "demo@orbin.dev",
   displayName: "Demo User",
   avatarUrl: null,
 };
 
-const USER_STORAGE_KEY = "doable_auth_user";
+const USER_STORAGE_KEY = "orbin_auth_user";
 
 function getStoredUser(): AuthUser | null {
   if (typeof window === "undefined") return null;

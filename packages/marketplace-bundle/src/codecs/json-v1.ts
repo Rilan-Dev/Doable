@@ -1,7 +1,7 @@
 import { bundleManifestSchema, type BundleManifest } from "../manifest.js";
 
 /**
- * Doable JSON v1 codec — direct JSON serialisation of the manifest.
+ * Orbin JSON v1 codec — direct JSON serialisation of the manifest.
  *
  * Pros: trivial, transport-friendly (REST/JSON), small bundles.
  * Cons: not a recognised industry format; large knowledge files balloon.

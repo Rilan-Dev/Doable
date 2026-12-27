@@ -69,7 +69,7 @@ function LoginPageInner() {
   // Restore remembered email
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const remembered = localStorage.getItem("doable_remember_email");
+    const remembered = localStorage.getItem("orbin_remember_email");
     if (remembered) {
       setEmail(remembered);
       setRememberMe(true);
@@ -99,9 +99,9 @@ function LoginPageInner() {
 
     // Handle remember me
     if (rememberMe) {
-      localStorage.setItem("doable_remember_email", email);
+      localStorage.setItem("orbin_remember_email", email);
     } else {
-      localStorage.removeItem("doable_remember_email");
+      localStorage.removeItem("orbin_remember_email");
     }
 
     try {

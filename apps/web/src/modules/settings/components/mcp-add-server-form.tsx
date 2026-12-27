@@ -194,7 +194,7 @@ export function AddServerForm({
       const top = window.screenY + (window.outerHeight - height) / 2;
       const popup = window.open(
         authorizationUrl,
-        "doable-mcp-oauth",
+        "orbin-mcp-oauth",
         `width=${width},height=${height},left=${left},top=${top},popup=1`,
       );
 
@@ -208,7 +208,7 @@ export function AddServerForm({
       const messageHandler = (ev: MessageEvent) => {
         const data = ev.data;
         if (!data || typeof data !== "object") return;
-        if (data.type !== "doable:mcp-oauth-complete") return;
+        if (data.type !== "orbin:mcp-oauth-complete") return;
 
         window.removeEventListener("message", messageHandler);
         if (pollTimer) clearInterval(pollTimer);
@@ -605,7 +605,7 @@ function DiscoveryBanner({ result }: { result: DiscoveryResult }) {
               </span>
             )}
             {result.serverCard.capabilities.prompts && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-purple-100 dark:bg-purple-900/40 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:text-purple-300">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-brand-100 dark:bg-brand-900/40 px-1.5 py-0.5 text-[10px] font-medium text-brand-700 dark:text-brand-300">
                 Prompts
               </span>
             )}

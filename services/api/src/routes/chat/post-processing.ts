@@ -167,7 +167,7 @@ export async function handleFinalCleanup(
   activeRequests.delete(projectId);
   sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId}`.catch(() => {});
 
-  // In plan mode, save assistant response as .doable/plan.md
+  // In plan mode, save assistant response as .orbin/plan.md
   if (mode === "plan" && state.assistantContent) {
     try {
       const planContent = extractPlanFromResponse(state.assistantContent);

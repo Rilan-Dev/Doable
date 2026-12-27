@@ -212,7 +212,7 @@ function ApiKeysSection({
                       className={cn(
                         "rounded-full px-2 py-0.5 text-[10px] font-medium uppercase",
                         k.tier === "server"
-                          ? "bg-purple-500/20 text-purple-300"
+                          ? "bg-brand-500/20 text-brand-300"
                           : "bg-blue-500/20 text-blue-300"
                       )}
                     >

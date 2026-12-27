@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Cookie Policy | Doable",
-  description: "How Doable uses cookies and similar technologies.",
+  title: "Cookie Policy | Orbin",
+  description: "How Orbin uses cookies and similar technologies.",
 };
 
 export default function CookiesPage() {
@@ -14,8 +14,8 @@ export default function CookiesPage() {
       </p>
 
       <p>
-        This Cookie Policy explains how <strong>Doable Works LLC</strong> uses
-        cookies and similar technologies on doable.me, dev.doable.me, and
+        This Cookie Policy explains how <strong>Orbin Works LLC</strong> uses
+        cookies and similar technologies on orbin.example, dev.orbin.example, and
         related services (the &ldquo;Service&rdquo;).
       </p>
 
@@ -35,19 +35,19 @@ export default function CookiesPage() {
       </p>
       <ul>
         <li>
-          <code>doable_access_token</code> &mdash; short-lived authentication
+          <code>orbin_access_token</code> &mdash; short-lived authentication
           token (localStorage)
         </li>
         <li>
-          <code>doable_refresh_token</code> &mdash; refresh token for renewing
+          <code>orbin_refresh_token</code> &mdash; refresh token for renewing
           your session (localStorage)
         </li>
         <li>
-          <code>doable_theme</code> &mdash; remembers your light/dark theme
+          <code>orbin_theme</code> &mdash; remembers your light/dark theme
           preference (localStorage)
         </li>
         <li>
-          <code>doable_brand_theme</code> &mdash; remembers your brand color
+          <code>orbin_brand_theme</code> &mdash; remembers your brand color
           preference (localStorage)
         </li>
         <li>OAuth state nonce &mdash; CSRF protection during OAuth login</li>
@@ -105,7 +105,7 @@ export default function CookiesPage() {
       <h2>Contact</h2>
       <p>
         Questions? Email{" "}
-        <a href="mailto:privacy@doable.me">privacy@doable.me</a>.
+        <a href="mailto:privacy@orbin.example">privacy@orbin.example</a>.
       </p>
     </>
   );

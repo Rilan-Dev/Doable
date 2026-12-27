@@ -6,15 +6,15 @@
  *
  *   1. The zone's billing plan (free / pro / business / enterprise).
  *      Free zones get Universal SSL which covers exactly <zone> + *.<zone>.
- *      Multi-level wildcards (e.g. *.staging.doable.me) are NOT covered.
+ *      Multi-level wildcards (e.g. *.staging.orbin.example) are NOT covered.
  *
  *   2. Whether an Advanced Certificate Manager (ACM) pack is active on
  *      the zone. ACM lets a zone issue custom certificates that cover
  *      multi-level wildcards, which is the only way to run multiple
- *      doable servers under a single domain (e.g. one tunnel for
- *      staging-*.doable.me, another for prod-*.doable.me — but each
- *      tunnel needs its own *.<env>.doable.me wildcard, which requires
- *      ACM since the base wildcard *.doable.me cert won't reach two
+ *      orbin servers under a single domain (e.g. one tunnel for
+ *      staging-*.orbin.example, another for prod-*.orbin.example — but each
+ *      tunnel needs its own *.<env>.orbin.example wildcard, which requires
+ *      ACM since the base wildcard *.orbin.example cert won't reach two
  *      levels deep).
  *
  * Reads the effective CF API token via getEffectiveCfApiToken (which prefers
@@ -155,7 +155,7 @@ export async function getZoneInfo(): Promise<ZoneInfo> {
   //   200 + data.success + no advanced pack   → "absent"
   //   anything else (403/9109, network error) → "undetectable"
   //
-  // The "undetectable" branch is the common case on doable installs: the
+  // The "undetectable" branch is the common case on orbin installs: the
   // `cloudflared tunnel login` OAuth token only carries DNS:Edit + tunnel
   // scopes — NOT "SSL and Certificates: Read" — so CF returns 9109 here.
   // The admin panel renders that state honestly and routes operators to

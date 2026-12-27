@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { sql } from "../../db/index.js";
-import { githubQueries } from "@doable/db/queries/github.js";
+import { githubQueries } from "@orbin/db/queries/github.js";
 import {
   getGitHubRepoAuthUrl,
   GITHUB_REPO_REDIRECT_URI,

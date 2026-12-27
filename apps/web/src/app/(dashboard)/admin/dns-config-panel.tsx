@@ -42,7 +42,7 @@ interface DnsDiagnostics {
   domainDepth: number;
   recommendedWildcard: string;
   /** Hostname the operator actually persisted via re-verify (e.g.
-   * "*.dev.doable.me"). Null when nothing's been persisted — the panel
+   * "*.dev.orbin.example"). Null when nothing's been persisted — the panel
    * then falls back to recommendedWildcard for pre-fill. */
   configuredWildcard: string | null;
   existingWildcard: { hostname: string; target: string } | null;
@@ -134,7 +134,7 @@ export function DnsConfigPanel() {
           setDiagnostics(diagRes.value);
           // Pre-fill the wildcard input with the persisted hostname if the
           // operator has previously re-verified one (round-8 persistence);
-          // otherwise fall back to the server-recommended *.${DOABLE_DOMAIN}
+          // otherwise fall back to the server-recommended *.${ORBIN_DOMAIN}
           // so first-time users on free + apex still get a one-click experience.
           setWildcardHostname(
             diagRes.value.configuredWildcard ?? diagRes.value.recommendedWildcard,
@@ -382,7 +382,7 @@ export function DnsConfigPanel() {
           </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">
             Every publish calls the Cloudflare API to create one CNAME per subdomain.
-            Lets multiple doable servers coexist under the same zone using
+            Lets multiple orbin servers coexist under the same zone using
             {" "}<code className="font-mono">{`<env>-<slug>.${zoneName}`}</code> hostnames covered by Universal SSL.
             Requires <code className="font-mono">CF_API_TOKEN</code>, <code className="font-mono">CF_ZONE_ID</code>, and <code className="font-mono">CLOUDFLARED_TUNNEL_ID</code>.
           </p>
@@ -585,7 +585,7 @@ export function DnsConfigPanel() {
                 <span>
                   <span className="font-medium">KEK mismatch.</span>{" "}
                   The stored token can&apos;t be decrypted under the current{" "}
-                  <code className="font-mono">DOABLE_KEK</code> (likely a backup restore with a stale{" "}
+                  <code className="font-mono">ORBIN_KEK</code> (likely a backup restore with a stale{" "}
                   <code className="font-mono">.env</code>). The cert.pem fallback is keeping DNS ops working, but ACM detection is degraded. Re-paste the token below, or click <span className="font-medium">Remove override</span> to drop the stale row.
                 </span>
               </p>
@@ -661,7 +661,7 @@ export function DnsConfigPanel() {
           <p className="text-[11px] text-muted-foreground leading-relaxed">
             <span className="font-medium text-foreground">Heads up:</span>{" "}
             A <code className="font-mono">*.{zoneName}</code> CNAME can point to exactly one tunnel — running multiple
-            doable servers on the same zone requires Cloudflare Advanced Certificate Manager so each environment can
+            orbin servers on the same zone requires Cloudflare Advanced Certificate Manager so each environment can
             have its own multi-level wildcard (e.g. <code className="font-mono">*.staging.{zoneName}</code> and{" "}
             <code className="font-mono">*.prod.{zoneName}</code>).
           </p>

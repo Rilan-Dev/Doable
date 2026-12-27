@@ -7,7 +7,7 @@ import {
   XCircle,
   Server,
 } from "lucide-react";
-import type { ProviderPreset, ModelPreset } from "@doable/shared";
+import type { ProviderPreset, ModelPreset } from "@orbin/shared";
 import { ProviderCard } from "./provider-card";
 import { ProviderIcon, PROVIDER_COLORS } from "./provider-icons";
 import {

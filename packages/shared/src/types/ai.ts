@@ -176,7 +176,7 @@ export interface LLMCompletionOptions {
 
 // ─── Context Files ─────────────────────────────────────────
 
-export type DoableContextFile =
+export type OrbinContextFile =
   // Core (always injected)
   | "identity.md"
   | "soul.md"
@@ -207,7 +207,7 @@ export type ContextMergeStrategy = "replace" | "append";
 export interface ProjectContext {
   projectId: string;
   projectPath: string;
-  contextFiles: Partial<Record<DoableContextFile, string>>;
+  contextFiles: Partial<Record<OrbinContextFile, string>>;
 }
 
 // ─── Engine Options ────────────────────────────────────────

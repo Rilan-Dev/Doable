@@ -4,12 +4,12 @@ const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ["@doable/shared"],
+  transpilePackages: ["@orbin/shared"],
   typescript: { ignoreBuildErrors: true },
   // Next.js 16 blocks cross-origin requests to dev-only resources
   // (/_next/webpack-hmr and the dev-asset chunks) unless the request's
   // Origin matches an entry here. On a tunneled install the web process
-  // binds to 127.0.0.1 but the browser hits https://<env>.doable.me,
+  // binds to 127.0.0.1 but the browser hits https://<env>.orbin.example,
   // which Next.js classifies as cross-origin. Blocked HMR + dev chunks
   // break hydration on routes with nested Suspense boundaries (dashboard,
   // editor), leaving the page frozen on the SSR Loading fallback. Derive
@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
       return parts.length <= 2 ? host : parts.slice(-2).join(".");
     };
     // Dev-only cross-origin allowlist. Derive from the install env; never
-    // hardcode our own domain so self-hosters don't carry `*.doable.me`.
+    // hardcode our own domain so self-hosters don't carry `*.orbin.example`.
     const host = fromUrl(process.env.NEXT_PUBLIC_APP_URL)
       || fromUrl(process.env.NEXT_PUBLIC_API_URL)
       || "";
@@ -70,7 +70,7 @@ const nextConfig: NextConfig = {
   async headers() {
     // Derive the user's install apex (e.g. `multaimind.com`) from the public
     // env so CSP allows cross-origin connect/img/frame for `*.<apex>`. Falls
-    // back to `*.doable.me` for source-tree dev runs that don't preseed
+    // back to `*.orbin.example` for source-tree dev runs that don't preseed
     // NEXT_PUBLIC_APP_URL. We only honour the first non-empty value, since
     // all three public URLs always sit under the same apex.
     const hostFromUrl = (u: string | undefined): string => {
@@ -90,7 +90,7 @@ const nextConfig: NextConfig = {
       return parts.slice(-2).join(".");
     };
     // Do NOT hardcode our own domain as a fallback — a self-hoster whose
-    // NEXT_PUBLIC_* env isn't wired must never ship `*.doable.me` in their CSP.
+    // NEXT_PUBLIC_* env isn't wired must never ship `*.orbin.example` in their CSP.
     // When the install host is unknown we omit the cross-origin apex-wildcard
     // entirely; `'self'` (+ localhost) already covers single-host / path-based
     // installs, and a subdomain-split install always preseeds NEXT_PUBLIC_APP_URL.
@@ -103,8 +103,8 @@ const nextConfig: NextConfig = {
     const apexAllow = installApex ? `https://*.${installApex}` : "";
     const apexAllowWs = installApex ? `wss://*.${installApex}` : "";
     // The live app preview runs in a CROSS-ORIGIN iframe served from the API
-    // origin (NEXT_PUBLIC_API_URL, e.g. https://staging-api.doable.me). For the
-    // generated app to use the microphone (ElevenLabs STT / doable.voice.listen)
+    // origin (NEXT_PUBLIC_API_URL, e.g. https://staging-api.orbin.example). For the
+    // generated app to use the microphone (ElevenLabs STT / orbin.voice.listen)
     // and to autoplay TTS audio, the parent Permissions-Policy must DELEGATE
     // those features to that child origin — `self` alone is not enough for a
     // cross-origin child — and the preview <iframe> carries
@@ -130,7 +130,7 @@ const nextConfig: NextConfig = {
         // *before* the user's per-site setting is consulted, so
         // permissions.query({name:'microphone'}) reports "denied" and every
         // getUserMedia / SpeechRecognition call fails with not-allowed.
-        // See doableinfo/microphone_bug.md.
+        // See orbininfo/microphone_bug.md.
         key: "Permissions-Policy",
         value: `camera=(), microphone=${micList}, autoplay=${micList}, geolocation=(), fullscreen=(self)`,
       },

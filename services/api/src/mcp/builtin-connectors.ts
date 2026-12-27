@@ -1,5 +1,5 @@
 /**
- * Built-in MCP Apps that ship with Doable by default.
+ * Built-in MCP Apps that ship with Orbin by default.
  *
  * Every workspace gets these connectors provisioned exactly once. If the
  * user deletes one (the marketplace UI lets them remove any connector),
@@ -14,14 +14,14 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
-import { connectorQueries } from "@doable/db";
+import { connectorQueries } from "@orbin/db";
 import { sql } from "../db/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Walk up: services/api/src/mcp -> services/api/src -> services/api -> services -> repo root
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..", "..");
-const MCP_SERVERS_DIR = process.env.DOABLE_MCP_SERVERS_DIR
+const MCP_SERVERS_DIR = process.env.ORBIN_MCP_SERVERS_DIR
   ?? path.join(REPO_ROOT, "mcp-servers");
 
 // Cache: once the tracking table is confirmed to exist, skip future checks.

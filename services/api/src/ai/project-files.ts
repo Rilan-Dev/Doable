@@ -12,7 +12,7 @@ import { supabaseDataMisuseViolation, supabaseNotConnectedViolation, supabaseMis
 
 // ─── Configuration ────────────────────────────────────────
 
-const PROJECTS_ROOT = resolve(process.env.DOABLE_PROJECTS_DIR ?? join(process.cwd(), "projects"));
+const PROJECTS_ROOT = resolve(process.env.ORBIN_PROJECTS_DIR ?? join(process.cwd(), "projects"));
 
 const FORBIDDEN_PATHS = [
   "..",
@@ -191,9 +191,9 @@ export async function writeProjectFile(
   }
 
   // MCP assistant guard. Same single chokepoint: reject a generated source file
-  // that hand-rolls an MCP tool-calling loop (ai.chat + doable.mcp.call + manual
+  // that hand-rolls an MCP tool-calling loop (ai.chat + orbin.mcp.call + manual
   // tool-call parsing / [TOOL_CALL] scraping) instead of using the robust
-  // runMcpAgent helper from @doable/ai. Guidance alone doesn't stop the model
+  // runMcpAgent helper from @orbin/ai. Guidance alone doesn't stop the model
   // from writing its own fragile parser, which leaks raw JSON / hallucinated
   // data; this forces the working path. Generic to any MCP server/workspace/
   // project — see projects/detect-mcp-agent-misuse.ts for the precise rule.
@@ -204,10 +204,10 @@ export async function writeProjectFile(
 
   // Supabase-backed data guard. Same single chokepoint: when this project's
   // database is a connected Supabase project (§0e), reject a source file that
-  // pulls in the inbuilt per-app DB (`@doable/data`) — otherwise the model's
+  // pulls in the inbuilt per-app DB (`@orbin/data`) — otherwise the model's
   // regression silently writes the user's records to a throwaway PGlite DB and
   // their connected Supabase stays empty. The check is cheap (DB lookup only
-  // runs when the file actually imports @doable/data) and fails open. Generic to
+  // runs when the file actually imports @orbin/data) and fails open. Generic to
   // any workspace/project/Supabase ref — see projects/detect-supabase-data-misuse.ts.
   const supabaseDataViolation = await supabaseDataMisuseViolation(
     projectId,
@@ -323,7 +323,7 @@ async function walkDir(
 
   for (const entry of entries) {
     if (FORBIDDEN_PATHS.includes(entry.name)) continue;
-    if (entry.name.startsWith(".") && entry.name !== ".doable") continue;
+    if (entry.name.startsWith(".") && entry.name !== ".orbin") continue;
 
     const fullPath = join(dir, entry.name);
     const relPath = relative(root, fullPath).replace(/\\/g, "/");
@@ -344,10 +344,10 @@ export async function ensureProjectDir(projectId: string): Promise<string> {
   return projectPath;
 }
 
-export async function ensureDoableDir(projectId: string): Promise<string> {
-  const doablePath = join(getProjectPath(projectId), ".doable");
-  await mkdir(doablePath, { recursive: true });
-  return doablePath;
+export async function ensureOrbinDir(projectId: string): Promise<string> {
+  const orbinPath = join(getProjectPath(projectId), ".orbin");
+  await mkdir(orbinPath, { recursive: true });
+  return orbinPath;
 }
 
 // ─── Errors ───────────────────────────────────────────────

@@ -32,13 +32,13 @@ const FRAMEWORK_META: Record<string, { icon: LucideIcon; color: string }> = {
   "nextjs-app": { icon: Globe, color: "text-gray-800 dark:text-white" },
   "sveltekit": { icon: Hexagon, color: "text-orange-400" },
   "nuxt": { icon: Layers, color: "text-green-400" },
-  "astro": { icon: Wind, color: "text-purple-400" },
+  "astro": { icon: Wind, color: "text-brand-400" },
   "hono": { icon: Zap, color: "text-orange-300" },
   "fastapi": { icon: Server, color: "text-emerald-400" },
   "django": { icon: Code2, color: "text-green-300" },
 };
 
-const AUTO_DETECT_OPTION = { id: "", label: "Auto-detect", icon: Wand2, color: "text-violet-400 dark:text-violet-400" };
+const AUTO_DETECT_OPTION = { id: "", label: "Auto-detect", icon: Wand2, color: "text-brand-400 dark:text-brand-400" };
 
 function getDocIcon(name: string): string {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";

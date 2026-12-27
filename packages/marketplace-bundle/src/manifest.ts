@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Marketplace bundle manifest — the canonical, format-agnostic shape that
- * every codec encodes/decodes to. Both the Doable JSON v1 and Standards
+ * every codec encodes/decodes to. Both the Orbin JSON v1 and Standards
  * Zip v1 codecs return data conforming to this schema.
  *
  * Keep this file dependency-free (no DB, no fs) so it can be imported by

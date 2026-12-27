@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Spreadsheet Builder — a Doable built-in MCP App.
+ * Spreadsheet Builder — a Orbin built-in MCP App.
  * --------------------------------------------------------
  * Standards-compliant per modelcontextprotocol.io/extensions/apps:
  * tools return UIResource cards rendered as sandboxed iframes.
@@ -229,7 +229,7 @@ function coerceCellValue(raw, format) {
 
 async function buildXlsxBuffer({ topic, sheets }) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Doable · Spreadsheet Builder";
+  wb.creator = "Orbin · Spreadsheet Builder";
   wb.created = new Date();
   wb.title = topic;
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # ╔══════════════════════════════════════════════════════════════╗
-# ║  Doable — Production Server Auto-Installer                  ║
+# ║  Orbin — Production Server Auto-Installer                  ║
 # ║  Sets up everything on a fresh Ubuntu 22.04/24.04 server    ║
 # ╚══════════════════════════════════════════════════════════════╝
 set -euo pipefail
@@ -53,25 +53,25 @@ if [ "$NO_TUNNEL" = "1" ]; then
 fi
 
 # ─── Auto-tmux wrap (crash-safe forensics) ─────────────────────
-# Re-exec inside a tmux session named `doable-setup` so the pane stays
+# Re-exec inside a tmux session named `orbin-setup` so the pane stays
 # open after the script exits — successes AND failures retain full
 # scrollback for forensics. Operators can attach with:
-#   tmux a -t doable-setup
-# Opt-out: set DOABLE_NO_TMUX=1. Skipped in CONTAINER_MODE (no tty)
+#   tmux a -t orbin-setup
+# Opt-out: set ORBIN_NO_TMUX=1. Skipped in CONTAINER_MODE (no tty)
 # and when already inside tmux ($TMUX set).
 if [ "$CONTAINER_MODE" != "1" ] \
   && [ -z "${TMUX:-}" ] \
-  && [ "${DOABLE_NO_TMUX:-0}" != "1" ] \
+  && [ "${ORBIN_NO_TMUX:-0}" != "1" ] \
   && command -v tmux >/dev/null 2>&1 \
-  && [ -t 0 ] || [ -n "${DOABLE_FORCE_TMUX:-}" ]; then
+  && [ -t 0 ] || [ -n "${ORBIN_FORCE_TMUX:-}" ]; then
   if command -v tmux >/dev/null 2>&1 && [ -z "${TMUX:-}" ]; then
     SCRIPT_PATH="$(readlink -f "$0")"
-    LOG_PATH="${DOABLE_SETUP_LOG:-/root/doable-setup.log}"
-    info "Re-executing inside tmux session 'doable-setup' (log: ${LOG_PATH})."
-    info "  Attach:  tmux a -t doable-setup"
-    info "  Opt out: DOABLE_NO_TMUX=1 $SCRIPT_PATH"
-    tmux kill-session -t doable-setup 2>/dev/null || true
-    exec tmux new-session -s doable-setup \
+    LOG_PATH="${ORBIN_SETUP_LOG:-/root/orbin-setup.log}"
+    info "Re-executing inside tmux session 'orbin-setup' (log: ${LOG_PATH})."
+    info "  Attach:  tmux a -t orbin-setup"
+    info "  Opt out: ORBIN_NO_TMUX=1 $SCRIPT_PATH"
+    tmux kill-session -t orbin-setup 2>/dev/null || true
+    exec tmux new-session -s orbin-setup \
       "bash -c '${SCRIPT_PATH} 2>&1 | tee ${LOG_PATH}; echo; echo ===SETUP EXITED===; exec bash'"
   fi
 fi
@@ -83,7 +83,7 @@ source /etc/os-release
 [[ "$ID" != "ubuntu" && "$ID" != "debian" ]] && err "This script supports Ubuntu and Debian only (detected: $ID)"
 
 # Add PostgreSQL Global Development Group (PGDG) apt repo on Debian — the
-# stock Debian repo ships PG15, but the doable stack pins to PG16 (pgvector
+# stock Debian repo ships PG15, but the orbin stack pins to PG16 (pgvector
 # is much easier to install on 16). On Ubuntu the default repos already
 # ship PG16 since 24.04, so we only enable PGDG on Debian.
 if [[ "$ID" == "debian" ]]; then
@@ -99,7 +99,7 @@ fi
 
 echo ""
 echo "╔══════════════════════════════════════════════════════════╗"
-echo "║          Doable — Production Server Setup                ║"
+echo "║          Orbin — Production Server Setup                ║"
 echo "╚══════════════════════════════════════════════════════════╝"
 echo ""
 
@@ -138,7 +138,7 @@ fi
 # This lets operators run setup-server.sh non-interactively on fresh
 # servers by copying a master .env into place first — no clicking
 # through 14 prompts on each of 100 deploys.
-INSTALL_DIR_PRE="${INSTALL_DIR:-/root/doable}"
+INSTALL_DIR_PRE="${INSTALL_DIR:-/root/orbin}"
 if [ -z "${PRESEED_ENV_LOADED:-}" ] && [ -f "${INSTALL_DIR_PRE}/.env" ]; then
   set -a
   # shellcheck disable=SC1091
@@ -156,8 +156,8 @@ if [ -z "${PRESEED_ENV_LOADED:-}" ] && [ -f "${INSTALL_DIR_PRE}/.env" ]; then
     api_host="${api_host%/}"
     : "${API_SUB:=${api_host%%.*}}"
     # Honor the full hostname from .env so multi-level DOMAINs
-    # (dev.doable.me → dev-api.doable.me) survive intact and don't get
-    # mis-computed as dev-api.dev.doable.me by `${API_SUB}.${DOMAIN}`.
+    # (dev.orbin.example → dev-api.orbin.example) survive intact and don't get
+    # mis-computed as dev-api.dev.orbin.example by `${API_SUB}.${DOMAIN}`.
     : "${API_DOMAIN:=${api_host}}"
   fi
   if [ -n "${NEXT_PUBLIC_WS_URL:-}" ]; then
@@ -167,8 +167,8 @@ if [ -z "${PRESEED_ENV_LOADED:-}" ] && [ -f "${INSTALL_DIR_PRE}/.env" ]; then
     : "${WS_DOMAIN:=${ws_host}}"
   fi
   if [ -z "${DB_PASS:-}" ] && [ -n "${DATABASE_URL:-}" ]; then
-    # DATABASE_URL shape: postgres://doable:<pass>@localhost:5432/doable
-    DB_PASS="${DATABASE_URL#postgres://doable:}"
+    # DATABASE_URL shape: postgres://orbin:<pass>@localhost:5432/orbin
+    DB_PASS="${DATABASE_URL#postgres://orbin:}"
     DB_PASS="${DB_PASS%@*}"
   fi
 fi
@@ -182,7 +182,7 @@ if [ "$CONTAINER_MODE" = "1" ] || [ "$NON_INTERACTIVE" = "1" ] || ! [ -t 0 ]; th
   DOMAIN="${DOMAIN:-localhost}"
   API_SUB="${API_SUB:-api}"
   WS_SUB="${WS_SUB:-ws}"
-  REPO="${REPO:-doable-me/doable}"
+  REPO="${REPO:-orbin-me/orbin}"
   DB_PASS="${DB_PASS:-$(openssl rand -hex 16)}"
   GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID:-}"
   GOOGLE_CLIENT_SECRET="${GOOGLE_CLIENT_SECRET:-}"
@@ -198,7 +198,7 @@ if [ "$CONTAINER_MODE" = "1" ] || [ "$NON_INTERACTIVE" = "1" ] || ! [ -t 0 ]; th
   STRIPE_WEBHOOK_SECRET="${STRIPE_WEBHOOK_SECRET:-}"
   CONFIRM="y"
 else
-  read -rp "Domain for Doable (e.g., doable.me): " DOMAIN
+  read -rp "Domain for Orbin (e.g., orbin.example): " DOMAIN
   [[ -z "$DOMAIN" ]] && err "Domain is required"
 
   read -rp "API subdomain [api]: " API_SUB
@@ -211,9 +211,9 @@ else
   echo ""
   echo "── Publish layout for AI-built sites ──"
   echo "  prefix : <prefix><slug>.<zone>           (works on free Cloudflare Universal SSL)"
-  echo "           e.g. dev-portfolio-x7k2m.doable.me — uses the single-level zone wildcard"
+  echo "           e.g. dev-portfolio-x7k2m.orbin.example — uses the single-level zone wildcard"
   echo "  infix  : <slug>.<env>.<zone>             (requires Cloudflare Advanced Certificate Manager)"
-  echo "           e.g. portfolio-x7k2m.dev.doable.me — multi-level wildcard, cleaner URLs"
+  echo "           e.g. portfolio-x7k2m.dev.orbin.example — multi-level wildcard, cleaner URLs"
   read -rp "Publish layout [prefix]: " PUBLISH_LAYOUT
   PUBLISH_LAYOUT="${PUBLISH_LAYOUT:-prefix}"
   case "$PUBLISH_LAYOUT" in
@@ -232,8 +232,8 @@ else
     WILDCARD_HOSTNAME=""
   fi
 
-  read -rp "GitHub repo (owner/repo) [doable-me/doable]: " REPO
-  REPO="${REPO:-doable-me/doable}"
+  read -rp "GitHub repo (owner/repo) [orbin-me/orbin]: " REPO
+  REPO="${REPO:-orbin-me/orbin}"
 
   read -rp "Database password [auto-generate strong]: " DB_PASS
   DB_PASS="${DB_PASS:-$(openssl rand -hex 16)}"
@@ -278,8 +278,8 @@ if [[ "$PUBLISH_LAYOUT" == "infix" ]]; then
     err "WILDCARD_HOSTNAME must be '*.' + lowercase letters/digits/dots/hyphens only (got '${WILDCARD_HOSTNAME}')"
   fi
   WILDCARD_BARE="${WILDCARD_HOSTNAME#\*.}"
-  # Suffix-match against either DOMAIN or its zone so '*.doable.me' is valid
-  # for DOMAIN=dev.doable.me too (operator may want zone-wide wildcard).
+  # Suffix-match against either DOMAIN or its zone so '*.orbin.example' is valid
+  # for DOMAIN=dev.orbin.example too (operator may want zone-wide wildcard).
   DOMAIN_LABEL_COUNT=$(echo "$DOMAIN" | tr '.' '\n' | wc -l)
   if [ "$DOMAIN_LABEL_COUNT" -gt 2 ]; then
     DOMAIN_ZONE_CHECK="${DOMAIN#*.}"
@@ -295,21 +295,21 @@ fi
 
 # ── Dashed-hostname rewrite for multi-level DOMAINs ──
 # Cloudflare's free Universal SSL covers <zone> + *.<zone> ONE level only.
-# Two-level hostnames like `api.dev.doable.me` fail with
+# Two-level hostnames like `api.dev.orbin.example` fail with
 # ERR_SSL_VERSION_OR_CIPHER_MISMATCH without paid Advanced Cert Manager.
-# So when DOMAIN has >2 labels (e.g. dev.doable.me), collapse API/WS subdomains
+# So when DOMAIN has >2 labels (e.g. dev.orbin.example), collapse API/WS subdomains
 # to a SINGLE label under the zone using dashed form:
-#   dev.doable.me        → DOMAIN_ZONE=doable.me, ENV_PREFIX=dev
-#   api  + dev.doable.me → dev-api.doable.me
-#   ws   + dev.doable.me → dev-ws.doable.me
-#   publish wildcard     → *.doable.me (the zone — shared across envs)
+#   dev.orbin.example        → DOMAIN_ZONE=orbin.example, ENV_PREFIX=dev
+#   api  + dev.orbin.example → dev-api.orbin.example
+#   ws   + dev.orbin.example → dev-ws.orbin.example
+#   publish wildcard     → *.orbin.example (the zone — shared across envs)
 # Honor pre-staged API_DOMAIN/WS_DOMAIN from .env (PRESEED_ENV_LOADED branch)
 # without rewriting them.
 DOMAIN_LABEL_COUNT=$(echo "$DOMAIN" | tr '.' '\n' | wc -l)
 if [ "$DOMAIN_LABEL_COUNT" -gt 2 ] && [ "$NO_TUNNEL" != "1" ]; then
   # Multi-level: split into <prefix>.<zone>
-  ENV_PREFIX="${DOMAIN%%.*}"            # dev   from dev.doable.me
-  DOMAIN_ZONE="${DOMAIN#*.}"             # doable.me from dev.doable.me
+  ENV_PREFIX="${DOMAIN%%.*}"            # dev   from dev.orbin.example
+  DOMAIN_ZONE="${DOMAIN#*.}"             # orbin.example from dev.orbin.example
   API_DOMAIN="${API_DOMAIN:-${ENV_PREFIX}-${API_SUB}.${DOMAIN_ZONE}}"
   WS_DOMAIN="${WS_DOMAIN:-${ENV_PREFIX}-${WS_SUB}.${DOMAIN_ZONE}}"
   if [[ "${PUBLISH_LAYOUT:-prefix}" == "infix" ]]; then
@@ -323,7 +323,7 @@ if [ "$DOMAIN_LABEL_COUNT" -gt 2 ] && [ "$NO_TUNNEL" != "1" ]; then
   fi
   info "Multi-level DOMAIN detected — dashed hostnames: API=${API_DOMAIN}, WS=${WS_DOMAIN}, publish wildcard *.${PUBLISH_WILDCARD_DOMAIN}"
 else
-  # Zone-apex (e.g. doable.me) or NO_TUNNEL — keep dot-prefix convention.
+  # Zone-apex (e.g. orbin.example) or NO_TUNNEL — keep dot-prefix convention.
   API_DOMAIN="${API_DOMAIN:-${API_SUB}.${DOMAIN}}"
   WS_DOMAIN="${WS_DOMAIN:-${WS_SUB}.${DOMAIN}}"
   if [[ "${PUBLISH_LAYOUT:-prefix}" == "infix" ]]; then
@@ -350,7 +350,7 @@ INTERNAL_SECRET=$(openssl rand -hex 16)
 # 32 raw bytes, base64-encoded → 44 chars. Master KEK for envelope-crypto;
 # wraps per-workspace DEKs and encrypts user-scoped MFA secrets. Once set,
 # do not rotate without re-encrypting every workspace_keys row.
-DOABLE_KEK=$(openssl rand -base64 32)
+ORBIN_KEK=$(openssl rand -base64 32)
 
 echo ""
 info "Configuration:"
@@ -454,7 +454,7 @@ done
 apt-get install -y libasound2t64 2>/dev/null || apt-get install -y libasound2 || warn "Could not install libasound2 (or libasound2t64) — thumbnail Chrome will fail to launch."
 
 # Python deps for FastAPI/Django framework deploys. The Wave 17 Python
-# venv setup in services/api/src/deploy/adapters/doable-cloud.ts shells
+# venv setup in services/api/src/deploy/adapters/orbin-cloud.ts shells
 # out to `python3 -m venv` per published Python project; on Ubuntu that
 # fails without python3-venv installed. On 24.04 the meta-package
 # python3-venv does NOT pull in python3.12-venv automatically — both
@@ -501,32 +501,32 @@ ok "Packages installed: node $(node -v), pnpm $(pnpm -v), psql $(psql --version 
 fi  # end CONTAINER_MODE != 1 (Step 1 apt block)
 
 # ─── Wave 26: DynamicUser=yes replaces shared user ──────────
-# Wave 25 created a shared `doable-app` system user. Wave 26 dropped
+# Wave 25 created a shared `orbin-app` system user. Wave 26 dropped
 # that in favor of systemd's DynamicUser=yes which auto-allocates a
 # fresh UID per project. No useradd needed. /data/projects is world-
 # readable so every dynamic UID can read its own dist-server tree.
 mkdir -p /data/projects /data/sites
 chmod 0755 /data/projects /data/sites
 
-# ─── Sandbox composer state dir (R14: doable-owned marker dir) ──────────
+# ─── Sandbox composer state dir (R14: orbin-owned marker dir) ──────────
 # Composers (nft-egress, cgroup-cap, etc-synth, proc-mask) used to drop
 # marker files inside <projectDir>/.sandbox/, but dev-uid-allocator chowns
 # <projectDir> to the per-project sandbox uid (10001+) so the API uid
-# can't write there. Move the markers to a sibling dir owned by the doable
-# user, keyed by projectId. Override location via DOABLE_SANDBOX_STATE_DIR.
-mkdir -p /var/lib/doable/sandbox
-if id -u doable >/dev/null 2>&1; then
-  chown doable:doable /var/lib/doable/sandbox
+# can't write there. Move the markers to a sibling dir owned by the orbin
+# user, keyed by projectId. Override location via ORBIN_SANDBOX_STATE_DIR.
+mkdir -p /var/lib/orbin/sandbox
+if id -u orbin >/dev/null 2>&1; then
+  chown orbin:orbin /var/lib/orbin/sandbox
 fi
-chmod 0700 /var/lib/doable/sandbox
+chmod 0700 /var/lib/orbin/sandbox
 
 # ─── Dev sandbox UID pool (chat preview iframes + builds) ───
-# Production (doable-app@.service) uses DynamicUser=yes for runtime
+# Production (orbin-app@.service) uses DynamicUser=yes for runtime
 # isolation. Dev preview servers AND build/publish jobs run as
 # unprivileged UIDs from the range 10001..65000 (~55,000 slots).
 #
-# We pre-create 1000 named users (doable-dev-1..1000) for `ps` ergonomics
-# and `id doable-dev-N` lookups, but the allocator is free to hand out
+# We pre-create 1000 named users (orbin-dev-1..1000) for `ps` ergonomics
+# and `id orbin-dev-N` lookups, but the allocator is free to hand out
 # higher numeric UIDs without prior useradd — kernel doesn't require a
 # passwd entry for setpriv --reuid or chown. Auto-scaling without ops.
 #
@@ -552,19 +552,19 @@ if true; then
   if ! dpkg -s uidmap >/dev/null 2>&1; then
     apt-get install -y uidmap >/dev/null 2>&1 || warn "Failed to install uidmap — bwrap uid-map will fail"
   fi
-  if ! grep -q '^doable:' /etc/subuid 2>/dev/null; then
-    echo 'doable:10001:55000' >> /etc/subuid
-    ok "Appended doable:10001:55000 to /etc/subuid"
+  if ! grep -q '^orbin:' /etc/subuid 2>/dev/null; then
+    echo 'orbin:10001:55000' >> /etc/subuid
+    ok "Appended orbin:10001:55000 to /etc/subuid"
   fi
-  if ! grep -q '^doable:' /etc/subgid 2>/dev/null; then
-    echo 'doable:10001:55000' >> /etc/subgid
-    ok "Appended doable:10001:55000 to /etc/subgid"
+  if ! grep -q '^orbin:' /etc/subgid 2>/dev/null; then
+    echo 'orbin:10001:55000' >> /etc/subgid
+    ok "Appended orbin:10001:55000 to /etc/subgid"
   fi
 
-  info "Provisioning dev sandbox user pool (doable-dev-1..1000 named, UID range 10001..65000)"
+  info "Provisioning dev sandbox user pool (orbin-dev-1..1000 named, UID range 10001..65000)"
   for i in $(seq 1 1000); do
     uid=$((10000 + i))
-    user="doable-dev-$i"
+    user="orbin-dev-$i"
     if ! id "$user" &>/dev/null; then
       # Pin the matching group's GID to the UID (10000+i, well above the
       # system range). Do NOT use `--system --user-group` here: that pins the
@@ -589,8 +589,8 @@ if true; then
   # Drop-in: block all egress from UID range 10001-65000 except loopback.
   # Squid listens on 127.0.0.1:3128, so npm/PyPI traffic still works via
   # the proxy when packages are installed inside the dev sandbox.
-  cat > /etc/nftables.d/doable-dev.nft << 'NFTEOF'
-table inet doable_dev {
+  cat > /etc/nftables.d/orbin-dev.nft << 'NFTEOF'
+table inet orbin_dev {
   chain output {
     type filter hook output priority 0; policy accept;
     oif "lo" accept
@@ -626,7 +626,7 @@ if [ "$CONTAINER_MODE" != "1" ]; then
   # being switched to bare-metal), they keep binding :80/:443 on 0.0.0.0
   # — which contradicts the Cloudflare-Tunnel-only design. Stop them so
   # the only public listener after this script is sshd. Operators that
-  # want nginx in front of Doable can re-enable it manually.
+  # want nginx in front of Orbin can re-enable it manually.
   for svc in nginx apache2; do
     if systemctl is-enabled "$svc" >/dev/null 2>&1 || systemctl is-active "$svc" >/dev/null 2>&1; then
       warn "Pre-existing ${svc} found and active; stopping and disabling to keep only sshd public."
@@ -764,33 +764,33 @@ fi
 # ─── Step 5: PostgreSQL setup ──────────────────────────────────
 info "Step 5/13: Setting up PostgreSQL..."
 
-if sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='doable'" | grep -q 1; then
+if sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='orbin'" | grep -q 1; then
   # User exists from a prior install. The .env we just wrote has a fresh
   # DB_PASS (Step 8 always generates one unless pre-staged), so the live
   # postgres password is stale — every subsequent migration + service
-  # boot fails with "password authentication failed for user doable".
+  # boot fails with "password authentication failed for user orbin".
   # Align the postgres-side password with the .env every run; this is a
   # no-op on the first install (same password just written).
-  sudo -u postgres psql -c "ALTER USER doable WITH PASSWORD '${DB_PASS}';" >/dev/null
-  ok "Aligned postgres 'doable' password with current .env"
+  sudo -u postgres psql -c "ALTER USER orbin WITH PASSWORD '${DB_PASS}';" >/dev/null
+  ok "Aligned postgres 'orbin' password with current .env"
 else
-  sudo -u postgres psql -c "CREATE USER doable WITH PASSWORD '${DB_PASS}' CREATEDB;"
-  ok "Created postgres user 'doable'"
+  sudo -u postgres psql -c "CREATE USER orbin WITH PASSWORD '${DB_PASS}' CREATEDB;"
+  ok "Created postgres user 'orbin'"
 fi
 
-sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='doable'" | grep -q 1 \
-  || sudo -u postgres psql -c "CREATE DATABASE doable OWNER doable;"
+sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='orbin'" | grep -q 1 \
+  || sudo -u postgres psql -c "CREATE DATABASE orbin OWNER orbin;"
 
-sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE doable TO doable;" &>/dev/null
+sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE orbin TO orbin;" &>/dev/null
 
-ok "Database ready (user: doable, db: doable)"
+ok "Database ready (user: orbin, db: orbin)"
 
 # ─── Step 6: GitHub CLI auth ──────────────────────────────────
 # Only needed if we'll actually clone the repo in Step 7. When the repo
 # was pre-staged (e.g. operators tar-extracted it during bulk
 # provisioning), skip the gh install + auth entirely so non-interactive
 # deploys don't fail on `gh auth status`.
-PRESTAGED_REPO_DIR="${INSTALL_DIR:-/root/doable}"
+PRESTAGED_REPO_DIR="${INSTALL_DIR:-/root/orbin}"
 if [ "$CONTAINER_MODE" != "1" ] && [ ! -f "${PRESTAGED_REPO_DIR}/package.json" ]; then
   info "Step 6/13: GitHub authentication..."
 
@@ -825,7 +825,7 @@ else
 fi
 
 # ─── Step 7: Clone repo ───────────────────────────────────────
-INSTALL_DIR="${INSTALL_DIR:-$HOME/doable}"
+INSTALL_DIR="${INSTALL_DIR:-$HOME/orbin}"
 
 if [ "$CONTAINER_MODE" != "1" ] && [ ! -f "$INSTALL_DIR/package.json" ]; then
   info "Step 7/13: Cloning repository..."
@@ -870,20 +870,20 @@ if [ -f "${INSTALL_DIR}/.env" ]; then
   # --env-file is last-wins, but operators routinely rotate by editing the
   # FIRST hit — producing a silent mismatch between the intended secret
   # and the one the running process actually uses.
-  for _dupkey in JWT_SECRET DOABLE_KEK ENCRYPTION_KEY INTERNAL_SECRET INSTALL_BOOTSTRAP_TOKEN COOKIE_SECRET; do
+  for _dupkey in JWT_SECRET ORBIN_KEK ENCRYPTION_KEY INTERNAL_SECRET INSTALL_BOOTSTRAP_TOKEN COOKIE_SECRET; do
     _dupcount=$(grep -cE "^${_dupkey}=" "${INSTALL_DIR}/.env" || true)
     if [ "${_dupcount:-0}" -gt 1 ]; then
       err "Found ${_dupcount} duplicate ${_dupkey}= lines in ${INSTALL_DIR}/.env. Keep ONE (Node --env-file is last-wins) and re-run setup-server.sh."
     fi
   done
 
-  # Back-fill DOABLE_KEK on pre-R9 installs. The envelope-crypto master KEK
+  # Back-fill ORBIN_KEK on pre-R9 installs. The envelope-crypto master KEK
   # was introduced after the bulk of secret-gen here, so older .env files
   # exist that pre-date the line above. Without it the API throws 500 on
   # any MFA enroll, KEK-encrypted column decrypt, or workspace DEK fetch.
   # Rules:
-  #   - DOABLE_KEK= present and non-empty → leave alone (rotating bricks data)
-  #   - DOABLE_KEK= present but empty    → fill in + warn the operator
+  #   - ORBIN_KEK= present and non-empty → leave alone (rotating bricks data)
+  #   - ORBIN_KEK= present but empty    → fill in + warn the operator
   #   - line missing entirely            → append generated key
   # Back-fill INSTALL_BOOTSTRAP_TOKEN on pre-onboarding-v1 installs.
   if grep -qE '^INSTALL_BOOTSTRAP_TOKEN=.+' "${INSTALL_DIR}/.env"; then
@@ -900,20 +900,20 @@ if [ -f "${INSTALL_DIR}/.env" ]; then
     warn "INSTALL_BOOTSTRAP_TOKEN was missing from ${INSTALL_DIR}/.env — appended a freshly generated token. Restart the API service to pick it up."
   fi
 
-  if grep -qE '^DOABLE_KEK=[^[:space:]].*$' "${INSTALL_DIR}/.env"; then
-    ok "DOABLE_KEK already set in existing .env (preserving)"
-  elif grep -qE '^DOABLE_KEK=[[:space:]]*$' "${INSTALL_DIR}/.env"; then
+  if grep -qE '^ORBIN_KEK=[^[:space:]].*$' "${INSTALL_DIR}/.env"; then
+    ok "ORBIN_KEK already set in existing .env (preserving)"
+  elif grep -qE '^ORBIN_KEK=[[:space:]]*$' "${INSTALL_DIR}/.env"; then
     NEW_KEK=$(openssl rand -base64 32)
-    sed -i "s|^DOABLE_KEK=[[:space:]]*$|DOABLE_KEK=${NEW_KEK}|" "${INSTALL_DIR}/.env"
-    warn "DOABLE_KEK was present but empty in ${INSTALL_DIR}/.env — filled with a freshly generated 32-byte base64 key. If any encrypted rows exist they may be unreadable."
+    sed -i "s|^ORBIN_KEK=[[:space:]]*$|ORBIN_KEK=${NEW_KEK}|" "${INSTALL_DIR}/.env"
+    warn "ORBIN_KEK was present but empty in ${INSTALL_DIR}/.env — filled with a freshly generated 32-byte base64 key. If any encrypted rows exist they may be unreadable."
   else
     NEW_KEK=$(openssl rand -base64 32)
     {
       printf '\n# Master Key-Encryption-Key for envelope crypto (per-workspace DEKs + MFA).\n'
       printf '# Back-filled by setup-server.sh idempotent re-run — DO NOT rotate after first encrypted write.\n'
-      printf 'DOABLE_KEK=%s\n' "${NEW_KEK}"
+      printf 'ORBIN_KEK=%s\n' "${NEW_KEK}"
     } >> "${INSTALL_DIR}/.env"
-    warn "DOABLE_KEK was missing from ${INSTALL_DIR}/.env — appended a freshly generated 32-byte base64 key. Restart the API service to pick it up."
+    warn "ORBIN_KEK was missing from ${INSTALL_DIR}/.env — appended a freshly generated 32-byte base64 key. Restart the API service to pick it up."
   fi
 
   # R14 BUG-R14-WS-ORIGIN-BLOCK: pre-onboarding-v1 .env files (or any .env
@@ -972,7 +972,7 @@ if [ "$NO_TUNNEL" = "1" ]; then
   warn "NO_TUNNEL=1 — OAuth providers (Google/GitHub) reject raw IPs as redirect URIs. The GOOGLE_REDIRECT_URI/GITHUB_REDIRECT_URI values written below point at https://${HOST}; you'll need to overwrite them with a real registered HTTPS hostname before OAuth login will work."
 else
   # Reuse the dashed API_DOMAIN computed above so multi-level DOMAINs
-  # (dev.doable.me) emit dev-api.doable.me, NOT api.dev.doable.me which
+  # (dev.orbin.example) emit dev-api.orbin.example, NOT api.dev.orbin.example which
   # would break under free Universal SSL.
   GITHUB_REPO_CALLBACK_HOST="${API_DOMAIN}"
 fi
@@ -990,12 +990,12 @@ fi
 
 cat > "${INSTALL_DIR}/.env" << ENVEOF
 # ─── Database ───────────────────────────────────────────────
-DATABASE_URL=postgres://doable:${DB_PASS}@localhost:5432/doable
+DATABASE_URL=postgres://orbin:${DB_PASS}@localhost:5432/orbin
 DATABASE_POOL_SIZE=20
 
 # ─── Auth / JWT ─────────────────────────────────────────────
 JWT_SECRET=${JWT_SECRET}
-JWT_ISSUER=doable
+JWT_ISSUER=orbin
 JWT_ACCESS_TOKEN_EXPIRES_IN=15m
 JWT_REFRESH_TOKEN_EXPIRES_IN=7d
 
@@ -1004,7 +1004,7 @@ ENCRYPTION_KEY=${ENCRYPTION_KEY}
 INTERNAL_SECRET=${INTERNAL_SECRET}
 # Master Key-Encryption-Key for envelope crypto (per-workspace DEKs + MFA).
 # Rotating this orphans every workspace_keys row — treat as permanent.
-DOABLE_KEK=${DOABLE_KEK}
+ORBIN_KEK=${ORBIN_KEK}
 
 # ─── API Server ─────────────────────────────────────────────
 API_PORT=4000
@@ -1057,7 +1057,7 @@ OPENAI_API_KEY=${OPENAI_API_KEY}
 MINIMAX_API_KEY=${MINIMAX_API_KEY}
 
 # ─── Storage (S3-compatible) ───────────────────────────────
-S3_BUCKET=doable-uploads
+S3_BUCKET=orbin-uploads
 S3_REGION=us-east-1
 S3_ACCESS_KEY=
 S3_SECRET_KEY=
@@ -1073,9 +1073,9 @@ STRIPE_BUSINESS_YEARLY_PRICE_ID=
 
 # ─── Publish / Hosting ────────────────────────────────────
 PROJECTS_ROOT=${INSTALL_DIR}/services/api/projects
-DOABLE_PROJECTS_DIR=${INSTALL_DIR}/services/api/projects
+ORBIN_PROJECTS_DIR=${INSTALL_DIR}/services/api/projects
 SITES_DIR=${INSTALL_DIR}/sites
-DOABLE_DOMAIN=${PUBLISH_WILDCARD_DOMAIN}
+ORBIN_DOMAIN=${PUBLISH_WILDCARD_DOMAIN}
 PUBLISH_SUBDOMAIN_PREFIX=${PUBLISH_PREFIX}
 PUBLISH_LAYOUT=${PUBLISH_LAYOUT}
 WILDCARD_HOSTNAME=${WILDCARD_HOSTNAME}
@@ -1088,17 +1088,17 @@ NODE_ENV=development
 
 # ─── Feature flags ──────────────────────────────────────────
 # Per-app database (PRD per-app-db): isolated per-app PGlite DB exposed via
-# /__doable/data/* + the doable.data builtin MCP server. ON by default on new
+# /__orbin/data/* + the orbin.data builtin MCP server. ON by default on new
 # installs; set to 0 to disable.
-DOABLE_APP_DB_ENABLED=1
-# Per-app AI runtime (/__doable/ai/*, @doable/ai SDK, project Doable AI tab).
+ORBIN_APP_DB_ENABLED=1
+# Per-app AI runtime (/__orbin/ai/*, @orbin/ai SDK, project Orbin AI tab).
 # ON by default on new installs; set to 0 to disable.
-DOABLE_APP_AI_ENABLED=1
+ORBIN_APP_AI_ENABLED=1
 
 # ─── Email ───
 # Provider: smtp, resend, or google (auto-detects if not set)
 EMAIL_PROVIDER=
-EMAIL_FROM=Doable <noreply@${DOMAIN}>
+EMAIL_FROM=Orbin <noreply@${DOMAIN}>
 
 # SMTP provider — Well-known service (easiest: gmail, sendgrid, mailgun, outlook365, yahoo, etc.)
 EMAIL_SERVICE=
@@ -1120,33 +1120,33 @@ GOOGLE_EMAIL_USER=
 # ─── Per-published-app hardening (Wave 27-30) ───────────────
 # Controls jailing across build (next build), dev-server (vite dev),
 # and production systemd unit. Values: full | relaxed | off.
-DOABLE_HARDENING=full
+ORBIN_HARDENING=full
 
 # ─── Sandbox orchestrator hardening level ────────────────────
 # Controls the jailedSpawn orchestrator's fail-closed behavior.
 # "prod" blocks non-isolating backends (direct, noop).
 # Must match the environment — set to "prod" on production servers.
-DOABLE_HARDENING_LEVEL=prod
+ORBIN_HARDENING_LEVEL=prod
 
 # ─── Sandbox Vite feature flag ──────────────────────────────
 # Route Vite dev server spawns through the full sandbox orchestrator
 # (profile + backend + composers) instead of the legacy vault.spawn path.
-DOABLE_SANDBOX_VITE=1
+ORBIN_SANDBOX_VITE=1
 
 # ─── Puppeteer Chrome cache (for project thumbnails) ────────
 # The thumbnails/capture.ts service uses puppeteer.launch() with no
 # explicit executablePath, so it falls back to puppeteer's per-user
 # cache lookup at $HOME/.cache/puppeteer. Our service runs as the
-# 'doable' user (HOME=/home/doable), so without this override puppeteer
-# looks in /home/doable/.cache/puppeteer and reports "Could not find
+# 'orbin' user (HOME=/home/orbin), so without this override puppeteer
+# looks in /home/orbin/.cache/puppeteer and reports "Could not find
 # Chrome (ver ...)". Pin a shared, world-readable cache dir so a single
 # 'npx puppeteer browsers install chrome' run during setup-server.sh
 # is found by the runtime user.
-PUPPETEER_CACHE_DIR=/var/cache/doable/puppeteer
+PUPPETEER_CACHE_DIR=/var/cache/orbin/puppeteer
 
 # ─── Build-time outbound proxy (Wave 29) ────────────────────
 # Routes every build (npm install, pip install, etc.) through Squid
-# with the allow-list at /etc/squid/conf.d/doable-allowlist.conf.
+# with the allow-list at /etc/squid/conf.d/orbin-allowlist.conf.
 # Comment out to disable build-time proxying.
 BUILD_HTTP_PROXY=http://127.0.0.1:3128
 
@@ -1181,12 +1181,12 @@ ENVEOF
   } >> "${INSTALL_DIR}/.env"
 
   chmod 0600 "${INSTALL_DIR}/.env"
-  chown doable:doable "${INSTALL_DIR}/.env" 2>/dev/null || true
+  chown orbin:orbin "${INSTALL_DIR}/.env" 2>/dev/null || true
   ok "Environment files created (.env)"
 fi  # end .env idempotency guard
 # Always enforce .env permissions (idempotent re-run safety)
 chmod 0600 "${INSTALL_DIR}/.env" 2>/dev/null || true
-chown doable:doable "${INSTALL_DIR}/.env" 2>/dev/null || true
+chown orbin:orbin "${INSTALL_DIR}/.env" 2>/dev/null || true
 
 # Always (re)write apps/web/.env.local — must NOT be gated on the .env
 # idempotency check above, because a pre-staged .env that triggered the
@@ -1201,7 +1201,7 @@ if [ -z "${DOMAIN:-}" ] || [ -z "${API_DOMAIN:-}" ] || [ -z "${WS_DOMAIN:-}" ]; 
   set +a
   # Recompute API/WS domains from NEXT_PUBLIC_* if still unset.
   # The .env block already wrote dashed hostnames for multi-level DOMAINs,
-  # so NEXT_PUBLIC_API_URL=https://dev-api.doable.me — we just trim the
+  # so NEXT_PUBLIC_API_URL=https://dev-api.orbin.example — we just trim the
   # scheme; no further dashing needed here.
   : "${DOMAIN:=${NEXT_PUBLIC_APP_URL#https://}}"
   DOMAIN="${DOMAIN%/}"
@@ -1228,7 +1228,7 @@ NEXT_PUBLIC_API_URL=${_API_URL}
 NEXT_PUBLIC_WS_URL=${_WS_URL}
 NEXT_PUBLIC_APP_URL=https://${DOMAIN}
 WEBENVEOF
-chown doable:doable "${INSTALL_DIR}/apps/web/.env.local" 2>/dev/null || true
+chown orbin:orbin "${INSTALL_DIR}/apps/web/.env.local" 2>/dev/null || true
 
 # ─── Step 9: Install deps & migrate ──────────────────────────
 info "Step 9/13: Installing dependencies..."
@@ -1246,9 +1246,9 @@ info "Running database migrations..."
 
 # Create PostgreSQL extensions as superuser (required before migrations)
 info "Creating PostgreSQL extensions..."
-sudo -u postgres psql -d doable -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;" 2>/dev/null || true
-sudo -u postgres psql -d doable -c "CREATE EXTENSION IF NOT EXISTS vector;" 2>/dev/null || true
-sudo -u postgres psql -d doable -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;" 2>/dev/null || true
+sudo -u postgres psql -d orbin -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;" 2>/dev/null || true
+sudo -u postgres psql -d orbin -c "CREATE EXTENSION IF NOT EXISTS vector;" 2>/dev/null || true
+sudo -u postgres psql -d orbin -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;" 2>/dev/null || true
 ok "PostgreSQL extensions created (pgcrypto, vector, pg_trgm)"
 
 # Run migrations from BOTH migration directories
@@ -1256,7 +1256,7 @@ for dir in services/api/src/db/migrations packages/db/migrations; do
   if [[ -d "$dir" ]]; then
     for f in $(ls "$dir"/*.sql 2>/dev/null | sort); do
       info "  Applying: $f"
-      if ! PGPASSWORD="${DB_PASS}" psql -h localhost -U doable -d doable -f "$f" 2>&1; then
+      if ! PGPASSWORD="${DB_PASS}" psql -h localhost -U orbin -d orbin -f "$f" 2>&1; then
         warn "Migration may have had errors: $(basename "$f") — check output above"
       fi
     done
@@ -1344,7 +1344,7 @@ elif [ "$CONTAINER_MODE" != "1" ]; then
   # Reuse a pre-staged tunnel when .env declares CLOUDFLARED_TUNNEL_ID AND the
   # matching credentials JSON is already on disk (rescue/restore scenarios where
   # the tunnel exists in the CF account under a name that doesn't match the
-  # DOMAIN-derived default — e.g. tunnel `doable-dev` for DOMAIN=dev.doable.me).
+  # DOMAIN-derived default — e.g. tunnel `orbin-dev` for DOMAIN=dev.orbin.example).
   TUNNEL_NAME=""
   TUNNEL_ID=""
   if [[ -n "${CLOUDFLARED_TUNNEL_ID:-}" ]] && [[ -f "/root/.cloudflared/${CLOUDFLARED_TUNNEL_ID}.json" ]]; then
@@ -1355,12 +1355,12 @@ for t in json.load(sys.stdin):
     if t.get('id') == '${TUNNEL_ID}':
         print(t['name']); break
 " 2>/dev/null || true)
-    TUNNEL_NAME="${TUNNEL_NAME:-doable-$(echo "$DOMAIN" | tr '.' '-')}"
+    TUNNEL_NAME="${TUNNEL_NAME:-orbin-$(echo "$DOMAIN" | tr '.' '-')}"
     ok "Reusing pre-staged tunnel: $TUNNEL_NAME ($TUNNEL_ID)"
   fi
 
   if [[ -z "$TUNNEL_ID" ]]; then
-    TUNNEL_NAME="doable-$(echo "$DOMAIN" | tr '.' '-')"
+    TUNNEL_NAME="orbin-$(echo "$DOMAIN" | tr '.' '-')"
     EXISTING_TUNNEL=$(cloudflared tunnel list -o json 2>/dev/null | python3 -c "
 import sys, json
 tunnels = json.load(sys.stdin)
@@ -1408,7 +1408,7 @@ print(m.group(0) if m else '')
   fi
 
   # DNS routes for base domain, API, and WebSocket.
-  # NOTE: No wildcard *.doable.me route — each deploy creates its own
+  # NOTE: No wildcard *.orbin.example route — each deploy creates its own
   # per-hostname CNAME via the Cloudflare API so multiple servers
   # (prod, dev, staging) can coexist under the same domain.
   #
@@ -1546,8 +1546,8 @@ CFEOF
 
   # Defensive: re-derive PUBLISH_WILDCARD_DOMAIN if the .env-reuse branch
   # bypassed the dashed-rewrite block at the top. Free Universal SSL covers
-  # the zone + one wildcard level only, so multi-level DOMAINs (dev.doable.me)
-  # MUST emit *.doable.me, not *.dev.doable.me, for published-site TLS to work.
+  # the zone + one wildcard level only, so multi-level DOMAINs (dev.orbin.example)
+  # MUST emit *.orbin.example, not *.dev.orbin.example, for published-site TLS to work.
   if [ -z "${PUBLISH_WILDCARD_DOMAIN:-}" ]; then
     DOMAIN_LABEL_COUNT=$(echo "$DOMAIN" | tr '.' '\n' | wc -l)
     if [ "$DOMAIN_LABEL_COUNT" -gt 2 ]; then
@@ -1557,7 +1557,7 @@ CFEOF
     fi
   fi
 
-  # Ingress hostnames: API/WS already dashed (dev-api.doable.me) for
+  # Ingress hostnames: API/WS already dashed (dev-api.orbin.example) for
   # multi-level DOMAINs via the dashed-rewrite block above. Publish wildcard
   # binds to PUBLISH_WILDCARD_DOMAIN (the zone for multi-level, the DOMAIN
   # for zone-apex). The catchall on :8080 routes published-site traffic
@@ -1660,7 +1660,7 @@ CFGEOF
       # panel reflects the operator's actual hostname choice (not the
       # convention-based default). Migration 081 ran in Step 9; ON CONFLICT
       # makes both upserts idempotent for re-runs.
-      PGPASSWORD="${DB_PASS}" psql -h localhost -U doable -d doable -c \
+      PGPASSWORD="${DB_PASS}" psql -h localhost -U orbin -d orbin -c \
         "INSERT INTO platform_settings (key, value) VALUES ('dns_mode', 'wildcard'), ('dns_wildcard_hostname', '${WILDCARD_NAME}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();" \
         >/dev/null 2>&1 \
         && ok "Persisted dns_mode='wildcard' and dns_wildcard_hostname='${WILDCARD_NAME}' in platform_settings" \
@@ -1682,7 +1682,7 @@ mkdir -p "${INSTALL_DIR}/services/api/projects"
 mkdir -p "${INSTALL_DIR}/services/api/thumbnails"
 # 711: allow sandboxed dev-server UIDs (10001-10100) to traverse /root
 # without being able to list its contents. Required because project dirs
-# live under /root/doable/services/api/projects/ and setpriv'd processes
+# live under /root/orbin/services/api/projects/ and setpriv'd processes
 # need path traversal to reach their own chown'd project tree.
 chmod 711 /root
 chmod -R 755 "${INSTALL_DIR}/sites"
@@ -1700,10 +1700,10 @@ if [ "$NO_TUNNEL" = "1" ]; then
   # Mirrors the docker/setup.sh path: download mkcert if missing, install
   # local CA into every OS+browser store, issue a trusted leaf cert.
   # Only attempts when HOST == localhost OR operator opted in via
-  # DOABLE_INSTALL_TRUST=1, because for remote SSH'd HOST mode the CA
+  # ORBIN_INSTALL_TRUST=1, because for remote SSH'd HOST mode the CA
   # ends up on the server (no help to the laptop's browser).
   MKCERT_OK=false
-  if [ "${HOST}" = "localhost" ] || [ "${DOABLE_INSTALL_TRUST:-0}" = "1" ]; then
+  if [ "${HOST}" = "localhost" ] || [ "${ORBIN_INSTALL_TRUST:-0}" = "1" ]; then
     if [ ! -f /etc/caddy/selfsigned.crt ]; then
       ensure_mkcert_baremetal() {
         command -v mkcert &>/dev/null && return 0
@@ -1800,20 +1800,20 @@ sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keyc
 
 ## Linux (Debian/Ubuntu)
 ```bash
-sudo cp selfsigned.crt /usr/local/share/ca-certificates/doable-localhost.crt
+sudo cp selfsigned.crt /usr/local/share/ca-certificates/orbin-localhost.crt
 sudo update-ca-certificates
 # For Chrome (uses NSS):
 sudo apt install libnss3-tools
-certutil -A -d sql:$HOME/.pki/nssdb -t "C,," -n "doable-localhost" -i selfsigned.crt
+certutil -A -d sql:$HOME/.pki/nssdb -t "C,," -n "orbin-localhost" -i selfsigned.crt
 ```
 
 ## Linux (Fedora/RHEL)
 ```bash
-sudo cp selfsigned.crt /etc/pki/ca-trust/source/anchors/doable-localhost.crt
+sudo cp selfsigned.crt /etc/pki/ca-trust/source/anchors/orbin-localhost.crt
 sudo update-ca-trust
 ```
 CERTDOC
-  chown doable:doable "${INSTALL_DIR}/cert-install-instructions.md" 2>/dev/null || true
+  chown orbin:orbin "${INSTALL_DIR}/cert-install-instructions.md" 2>/dev/null || true
 
   install_localhost_trust_baremetal() {
     local cert="/etc/caddy/selfsigned.crt"
@@ -1821,13 +1821,13 @@ CERTDOC
     # Bare-metal NO_TUNNEL is HOST mode by definition — typically a LAN IP /
     # private server the operator SSH'd into, where the browser is on a
     # DIFFERENT laptop. Installing trust into the server's stores doesn't
-    # help that browser. Skip by default; opt in via DOABLE_INSTALL_TRUST=1
+    # help that browser. Skip by default; opt in via ORBIN_INSTALL_TRUST=1
     # for the rare case where the same machine serves AND browses.
-    if [ "${HOST}" != "localhost" ] && [ "${DOABLE_INSTALL_TRUST:-0}" != "1" ]; then
+    if [ "${HOST}" != "localhost" ] && [ "${ORBIN_INSTALL_TRUST:-0}" != "1" ]; then
       info "NO_TUNNEL host mode: skipping auto-trust install (server ≠ browser by default)."
       info "  → Copy ${cert} to your browser machine and follow"
       info "    ${INSTALL_DIR}/cert-install-instructions.md, OR re-run with"
-      info "    DOABLE_INSTALL_TRUST=1 if the browser IS on this same box."
+      info "    ORBIN_INSTALL_TRUST=1 if the browser IS on this same box."
       return 0
     fi
     local is_wsl=0
@@ -1866,17 +1866,17 @@ CERTDOC
     if [ "$(uname -s)" = "Linux" ] && [ "$is_wsl" = "0" ]; then
       info "Linux detected — installing trust into OS CA store..."
       if [ -d /etc/pki/ca-trust/source/anchors ]; then
-        cp "$cert" /etc/pki/ca-trust/source/anchors/doable-localhost.crt
+        cp "$cert" /etc/pki/ca-trust/source/anchors/orbin-localhost.crt
         update-ca-trust 2>/dev/null && ok "Linux RHEL/Fedora CA trust installed"
       elif [ -d /usr/local/share/ca-certificates ]; then
-        cp "$cert" /usr/local/share/ca-certificates/doable-localhost.crt
+        cp "$cert" /usr/local/share/ca-certificates/orbin-localhost.crt
         update-ca-certificates 2>/dev/null >/dev/null && ok "Linux Debian/Ubuntu CA trust installed"
       fi
       if command -v certutil &>/dev/null; then
         local nssdb
         for nssdb in "${HOME}/.pki/nssdb" "${SUDO_USER:+/home/${SUDO_USER}/.pki/nssdb}"; do
           [ -d "$nssdb" ] || continue
-          certutil -A -d "sql:${nssdb}" -t "C,," -n "doable-localhost" -i "$cert" 2>/dev/null \
+          certutil -A -d "sql:${nssdb}" -t "C,," -n "orbin-localhost" -i "$cert" 2>/dev/null \
             && ok "NSS trust installed at ${nssdb} (Chrome/Chromium)"
         done
       fi
@@ -1943,13 +1943,13 @@ ${CADDY_PREAMBLE}
         reverse_proxy 127.0.0.1:4000
     }
 
-    # /__doable/* → API on 127.0.0.1:4000. AI-generated preview apps call
-    # origin-relative /__doable/data/* (@doable/data SDK), /__doable/ai/*
-    # (@doable/ai SDK), and /__doable/connector-proxy/*; without this route
+    # /__orbin/* → API on 127.0.0.1:4000. AI-generated preview apps call
+    # origin-relative /__orbin/data/* (@orbin/data SDK), /__orbin/ai/*
+    # (@orbin/ai SDK), and /__orbin/connector-proxy/*; without this route
     # those POSTs fall through to the Next.js handler below and get a 404,
     # which surfaces in the preview as a stuck "Saving…" / silent failure.
     # Mirrors deployment/docker/Caddyfile.
-    handle /__doable/* {
+    handle /__orbin/* {
         reverse_proxy 127.0.0.1:4000
     }
 
@@ -1961,7 +1961,7 @@ ${CADDY_PREAMBLE}
 
     # Published static sites (path publish topology) — mirrors deployment/docker/Caddyfile.
     # Auto-selected when no Cloudflare tunnel / wildcard DNS exists (the OOB case for
-    # NO_TUNNEL installs). The doable-path deploy adapter writes built SPAs flat to
+    # NO_TUNNEL installs). The orbin-path deploy adapter writes built SPAs flat to
     # SITES_DIR (= ${INSTALL_DIR}/sites)/<slug>/; served at https://${HOST}/sites/<slug>/
     # with a per-site index.html fallback so client-side routes resolve.
     @published_noslash path_regexp ^/sites/[^/]+\$
@@ -2007,16 +2007,16 @@ else
         header_regexp subdomain Host ^([a-z0-9][-a-z0-9]*)\.${PUBLISH_WILDCARD_DOMAIN//./\\.}\$
     }
 
-    # AI-generated PUBLISHED apps call origin-relative /__doable/data/* and
-    # /__doable/ai/* (+ /__doable/connector-proxy/*) with a baked production
+    # AI-generated PUBLISHED apps call origin-relative /__orbin/data/* and
+    # /__orbin/ai/* (+ /__orbin/connector-proxy/*) with a baked production
     # token (see deploy/auto-api-key.ts). Proxy those to the API so per-app DB
-    # + Doable AI work in the DEPLOYED app, not just the preview. The baked
+    # + Orbin AI work in the DEPLOYED app, not just the preview. The baked
     # token — not the Host — identifies the project, so one proxy correctly
     # serves every published subdomain. MUST precede the file_server handle
     # below, otherwise these POSTs are 405'd as static GETs and data/AI-backed
     # apps hang on "Loading…". (Path topology gets this via the main-domain
     # Caddy block; subdomain topology needs it here too.)
-    handle /__doable/* {
+    handle /__orbin/* {
         reverse_proxy 127.0.0.1:4000
     }
 
@@ -2044,40 +2044,40 @@ systemctl enable caddy
 systemctl restart caddy
 
 # ─── Step 11.5: Create non-root service user ─────────────────
-info "Step 11.5/13: Creating 'doable' system user (uid 5000)..."
-if ! getent passwd doable >/dev/null; then
+info "Step 11.5/13: Creating 'orbin' system user (uid 5000)..."
+if ! getent passwd orbin >/dev/null; then
   # When uid > SYS_UID_MAX (default 999), useradd's auto-group allocation
   # fails. Pre-create the group with an explicit gid so useradd can attach.
-  getent group doable >/dev/null || groupadd --system -g 5000 doable
-  useradd --system --no-create-home --shell /bin/bash -u 5000 -g doable doable
+  getent group orbin >/dev/null || groupadd --system -g 5000 orbin
+  useradd --system --no-create-home --shell /bin/bash -u 5000 -g orbin orbin
 fi
-# useradd --no-create-home means /home/doable does NOT exist. systemd's
-# doable.service references both /home/doable and /var/log/doable in its
+# useradd --no-create-home means /home/orbin does NOT exist. systemd's
+# orbin.service references both /home/orbin and /var/log/orbin in its
 # ReadWritePaths= directive. If either is missing at unit-start time the
 # namespace setup fails with exit 226/NAMESPACE before start.sh ever
-# runs ("Failed at step NAMESPACE spawning /root/doable/start.sh").
+# runs ("Failed at step NAMESPACE spawning /root/orbin/start.sh").
 # Create them now with the right ownership so the unit boots cleanly.
-mkdir -p /home/doable /var/log/doable
-chown doable:doable /home/doable /var/log/doable
-chmod 0755 /home/doable /var/log/doable
-ok "System user 'doable' (uid 5000) present"
+mkdir -p /home/orbin /var/log/orbin
+chown orbin:orbin /home/orbin /var/log/orbin
+chmod 0755 /home/orbin /var/log/orbin
+ok "System user 'orbin' (uid 5000) present"
 
-# Chown install dir to doable:doable (skip node_modules for speed — they're
+# Chown install dir to orbin:orbin (skip node_modules for speed — they're
 # read-only at runtime). .next + .turbo MUST be chown'd because the web
-# service runs `next dev --turbopack` as the doable user, and next-dev
+# service runs `next dev --turbopack` as the orbin user, and next-dev
 # needs to write its build cache under .next/dev — leaving it root-owned
 # kills the web pane with EACCES on mkdir '.next/dev'.
 find "${INSTALL_DIR}" \
   -not \( -name node_modules -prune \) \
   -maxdepth 6 \
-  -print0 2>/dev/null | xargs -0 chown doable:doable 2>/dev/null || \
-  chown -R doable:doable "${INSTALL_DIR}" 2>/dev/null || true
-# Belt-and-suspenders: ensure .next/.turbo are doable-writable even if the
+  -print0 2>/dev/null | xargs -0 chown orbin:orbin 2>/dev/null || \
+  chown -R orbin:orbin "${INSTALL_DIR}" 2>/dev/null || true
+# Belt-and-suspenders: ensure .next/.turbo are orbin-writable even if the
 # find/xargs path above raced or hit a transient EACCES. These dirs are
 # whole-tree small (typically 50–200 MB) so a recursive chown is cheap.
-[ -d "${INSTALL_DIR}/apps/web/.next" ] && chown -R doable:doable "${INSTALL_DIR}/apps/web/.next" 2>/dev/null || true
-[ -d "${INSTALL_DIR}/apps/web/.turbo" ] && chown -R doable:doable "${INSTALL_DIR}/apps/web/.turbo" 2>/dev/null || true
-ok "Chowned ${INSTALL_DIR} to doable:doable"
+[ -d "${INSTALL_DIR}/apps/web/.next" ] && chown -R orbin:orbin "${INSTALL_DIR}/apps/web/.next" 2>/dev/null || true
+[ -d "${INSTALL_DIR}/apps/web/.turbo" ] && chown -R orbin:orbin "${INSTALL_DIR}/apps/web/.turbo" 2>/dev/null || true
+ok "Chowned ${INSTALL_DIR} to orbin:orbin"
 
 # ─── Step 12: Systemd services ────────────────────────────────
 info "Step 12/13: Creating systemd services..."
@@ -2086,21 +2086,21 @@ info "Step 12/13: Creating systemd services..."
 chmod +x "${INSTALL_DIR}/start.sh"
 chmod +x "${INSTALL_DIR}/watchdog.sh"
 
-# Doable systemd service
-cat > /etc/systemd/system/doable.service << SVCEOF
+# Orbin systemd service
+cat > /etc/systemd/system/orbin.service << SVCEOF
 [Unit]
-Description=Doable App (tmux session)
+Description=Orbin App (tmux session)
 After=network.target postgresql.service
 Wants=postgresql.service
 
 [Service]
 Type=forking
-User=doable
-Group=doable
+User=orbin
+Group=orbin
 WorkingDirectory=${INSTALL_DIR}
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=${INSTALL_DIR}/start.sh
-ExecStop=/usr/bin/tmux kill-session -t doable
+ExecStop=/usr/bin/tmux kill-session -t orbin
 RemainAfterExit=yes
 Restart=on-failure
 RestartSec=10
@@ -2108,26 +2108,26 @@ RestartSec=10
 # could drop privileges via setpriv. We removed it because bwrap's own
 # "unexpected capabilities but not setuid" guard refuses to run as a child
 # of a process that holds permitted caps without bwrap itself being setuid
-# — that killed every DOABLE_SANDBOX_VITE=1 spawn with empty stderr.
+# — that killed every ORBIN_SANDBOX_VITE=1 spawn with empty stderr.
 # Sudo's own setuid bit still handles elevation for sandbox-spawn invocation.
 # NoNewPrivileges MUST be false. The API uses sudo -n to invoke the
 # sandbox-spawn setuid helper for per-project UID drop. NoNewPrivileges=true
 # would neuter sudo's setuid bit, so dev-uid-allocator's sudo probe fails,
 # the API falls back to running vite as the API user, and the layered
 # isolation degrades. Compensation: the sudoers rule is locked down to the
-# specific helper paths in /etc/sudoers.d/doable-sandbox.
+# specific helper paths in /etc/sudoers.d/orbin-sandbox.
 NoNewPrivileges=false
 ProtectSystem=strict
 ProtectHome=read-only
 PrivateTmp=true
 # ProtectKernelTunables / ProtectKernelModules / ProtectControlGroups are
-# OFF for the doable.service. They were the root cause of
+# OFF for the orbin.service. They were the root cause of
 # BUG-R12-BWRAP-PROC-MOUNT-EPERM: with them enabled, systemd put the unit
 # into a private mount namespace whose propagation made nested bwrap
 # mount(2) calls fail with EPERM when bwrap tried '--proc /proc', killing
 # every preview / dev-server / AI chat-tool spawn with empty stderr. The
 # trade-off is acceptable because the API runs as the unprivileged
-# 'doable' user with empty cap bounding (CapPrm=0) — the kernel itself
+# 'orbin' user with empty cap bounding (CapPrm=0) — the kernel itself
 # already denies cgroup modification, module loading, and writes to
 # /proc/sys for non-root processes without CAP_SYS_ADMIN. The true
 # isolation boundary for user-supplied code is the inner bwrap+nft+
@@ -2136,7 +2136,7 @@ PrivateTmp=true
 # MS_SHARED instead of MS_SLAVE (the latter blocks /proc remounts).
 #
 # Residual self-DoS surface (operator awareness): with ProtectControlGroups
-# off, the doable user retains writable access to its own cgroup v2
+# off, the orbin user retains writable access to its own cgroup v2
 # delegated knobs (memory.max, pids.max, cgroup.kill) via the unit's
 # scope. That is a self-DoS at worst — the user cannot escape its own
 # cgroup or affect other slices. If a future incident shows OOM-kills or
@@ -2151,46 +2151,46 @@ RestrictSUIDSGID=true
 # those clone() flags here would kill every preview/build sandbox spawn.
 RestrictNamespaces=false
 LockPersonality=true
-# /home/doable is required for pnpm/Next.js cache when the runtime user is
-# 'doable' (default home is /home/doable; useradd --no-create-home leaves
+# /home/orbin is required for pnpm/Next.js cache when the runtime user is
+# 'orbin' (default home is /home/orbin; useradd --no-create-home leaves
 # the directory missing, but setup-server.sh creates it below). Without
-# /home/doable in ReadWritePaths, ProtectHome=read-only blocks HOME writes.
-ReadWritePaths=/root/doable /var/log/doable /home/doable /data/projects /data/sites
+# /home/orbin in ReadWritePaths, ProtectHome=read-only blocks HOME writes.
+ReadWritePaths=/root/orbin /var/log/orbin /home/orbin /data/projects /data/sites
 
 [Install]
 WantedBy=multi-user.target
 SVCEOF
 
-# Doable watchdog timer — checks service health every 2 minutes
+# Orbin watchdog timer — checks service health every 2 minutes
 chmod +x "${INSTALL_DIR}/watchdog.sh"
 
-cat > /etc/systemd/system/doable-watchdog.service << WDEOF
+cat > /etc/systemd/system/orbin-watchdog.service << WDEOF
 [Unit]
-Description=Doable Watchdog — health check and auto-recovery
-After=doable.service
-# doable.service runs with PrivateTmp=true, so its tmux socket lives in a
+Description=Orbin Watchdog — health check and auto-recovery
+After=orbin.service
+# orbin.service runs with PrivateTmp=true, so its tmux socket lives in a
 # private /tmp mount namespace. Without JoinsNamespaceOf, the watchdog gets
 # its OWN PrivateTmp (systemd default for User= units) and can never see
 # the tmux socket — every \`tmux has-session\` returns false and the WS
-# auto-restart path is dead. This caused dev-ws.doable.me 502 on 2026-05-13
+# auto-restart path is dead. This caused dev-ws.orbin.example 502 on 2026-05-13
 # after the inner pnpm dev:ws was OOM-killed and never restarted.
-JoinsNamespaceOf=doable.service
+JoinsNamespaceOf=orbin.service
 
 [Service]
 Type=oneshot
-User=doable
-Group=doable
+User=orbin
+Group=orbin
 WorkingDirectory=${INSTALL_DIR}
 ExecStart=${INSTALL_DIR}/watchdog.sh
-# Same PrivateTmp scope as doable.service — required for the JoinsNamespaceOf
+# Same PrivateTmp scope as orbin.service — required for the JoinsNamespaceOf
 # above to actually share /tmp. systemd silently no-ops JoinsNamespaceOf when
 # the joining unit doesn't itself opt into the namespace.
 PrivateTmp=true
 WDEOF
 
-cat > /etc/systemd/system/doable-watchdog.timer << WTEOF
+cat > /etc/systemd/system/orbin-watchdog.timer << WTEOF
 [Unit]
-Description=Run Doable watchdog every 2 minutes
+Description=Run Orbin watchdog every 2 minutes
 
 [Timer]
 OnBootSec=60
@@ -2205,20 +2205,20 @@ WTEOF
 # Socket-activated systemd template so 100s of published process-kind apps
 # (Next.js standalone, Nuxt, etc.) can sleep idle and wake on first request.
 # The supervisor (services/api/src/runtime/) writes per-app drop-ins under
-# /etc/systemd/system/doable-app@{slug}.service.d/override.conf at publish.
+# /etc/systemd/system/orbin-app@{slug}.service.d/override.conf at publish.
 
-mkdir -p /etc/doable/apps
+mkdir -p /etc/orbin/apps
 
 # Shared npm cache directory bind-mounted into every preview jail. The
-# vite-preview sandbox profile ro-binds /var/cache/doable/npm into the
+# vite-preview sandbox profile ro-binds /var/cache/orbin/npm into the
 # bwrap'd /.npm-cache. Without this directory bwrap refuses to spawn
-# ("Can't find source path /var/cache/doable/npm") and every preview-url
+# ("Can't find source path /var/cache/orbin/npm") and every preview-url
 # request times out at the orchestrator's 90s readiness deadline.
-mkdir -p /var/cache/doable/npm
-mkdir -p /var/cache/doable/puppeteer
-chown -R doable:doable /var/cache/doable
+mkdir -p /var/cache/orbin/npm
+mkdir -p /var/cache/orbin/puppeteer
+chown -R orbin:orbin /var/cache/orbin
 
-# Install Chrome for puppeteer (thumbnails). Runs as the doable user
+# Install Chrome for puppeteer (thumbnails). Runs as the orbin user
 # with PUPPETEER_CACHE_DIR set so the binary lands in the shared cache
 # and the runtime API process finds it via the .env override emitted
 # above. Uses the workspace's already-installed puppeteer (via pnpm
@@ -2229,12 +2229,12 @@ chown -R doable:doable /var/cache/doable
 # fails loudly if the chrome binary isn't where we expect it.
 if [ -d "${INSTALL_DIR}/services/api/node_modules/puppeteer" ]; then
   info "Installing Chrome for puppeteer thumbnails..."
-  PUPP_LOG=/var/log/doable-setup-puppeteer.log
-  if sudo -u doable HOME=/home/doable PUPPETEER_CACHE_DIR=/var/cache/doable/puppeteer \
+  PUPP_LOG=/var/log/orbin-setup-puppeteer.log
+  if sudo -u orbin HOME=/home/orbin PUPPETEER_CACHE_DIR=/var/cache/orbin/puppeteer \
       sh -c "cd ${INSTALL_DIR}/services/api && pnpm exec puppeteer browsers install chrome" \
       >"$PUPP_LOG" 2>&1; then
     # Verify the binary actually landed before declaring success.
-    CHROME_BIN="$(find /var/cache/doable/puppeteer/chrome -name chrome -type f -executable 2>/dev/null | head -n1)"
+    CHROME_BIN="$(find /var/cache/orbin/puppeteer/chrome -name chrome -type f -executable 2>/dev/null | head -n1)"
     if [ -n "$CHROME_BIN" ]; then
       # Smoke-test the binary so we catch missing shared libs at install
       # time, not at first thumbnail capture (R20: libnspr4 was missing
@@ -2243,7 +2243,7 @@ if [ -d "${INSTALL_DIR}/services/api/node_modules/puppeteer" ]; then
       # stayed blank). --no-sandbox keeps the test runnable inside
       # CONTAINER_MODE; the real runtime uses the AppArmor profile.
       if "$CHROME_BIN" --headless=new --no-sandbox --disable-gpu --version >>"$PUPP_LOG" 2>&1; then
-        ok "Chrome installed at /var/cache/doable/puppeteer (smoke-tested, thumbnails enabled)"
+        ok "Chrome installed at /var/cache/orbin/puppeteer (smoke-tested, thumbnails enabled)"
       else
         warn "Chrome binary at $CHROME_BIN fails to launch (likely missing shared lib). Re-running puppeteer apt deps..."
         apt-get install -y "${PUPPETEER_DEPS[@]}" libasound2t64 libasound2 2>&1 | tail -5
@@ -2259,41 +2259,41 @@ if [ -d "${INSTALL_DIR}/services/api/node_modules/puppeteer" ]; then
       # boxes, some Linode/DO security profiles, custom seccomp on the host)
       # Chrome falls back to this setuid helper — but only if it's owned by
       # root with mode 4755. `pnpm exec puppeteer browsers install chrome`
-      # runs as the doable user, so the helper lands with the wrong owner
+      # runs as the orbin user, so the helper lands with the wrong owner
       # and Chrome silently disables the sandbox at runtime. Fix it here.
       # This is purely defense-in-depth: when unprivileged userns IS enabled
       # (the default on Ubuntu 22.04+ / Debian 12+) Chrome ignores the
       # setuid path entirely and the userns sandbox kicks in.
-      CHROME_SANDBOX_BIN="$(find /var/cache/doable/puppeteer/chrome -name chrome-sandbox -type f 2>/dev/null | head -n1)"
+      CHROME_SANDBOX_BIN="$(find /var/cache/orbin/puppeteer/chrome -name chrome-sandbox -type f 2>/dev/null | head -n1)"
       if [ -n "$CHROME_SANDBOX_BIN" ]; then
         chown root:root "$CHROME_SANDBOX_BIN" && chmod 4755 "$CHROME_SANDBOX_BIN" \
           && ok "chrome-sandbox helper setuid root (fallback for kernels with userns disabled)" \
           || warn "Failed to set setuid bit on $CHROME_SANDBOX_BIN — Chrome sandbox falls back to userns only"
       else
-        warn "chrome-sandbox helper not found under /var/cache/doable/puppeteer/chrome — Chrome sandbox falls back to userns only"
+        warn "chrome-sandbox helper not found under /var/cache/orbin/puppeteer/chrome — Chrome sandbox falls back to userns only"
       fi
     else
-      warn "puppeteer reported success but chrome binary not found under /var/cache/doable/puppeteer/chrome — see $PUPP_LOG"
+      warn "puppeteer reported success but chrome binary not found under /var/cache/orbin/puppeteer/chrome — see $PUPP_LOG"
     fi
   else
-    warn "puppeteer chrome install failed — see $PUPP_LOG. Re-run manually: sudo -u doable PUPPETEER_CACHE_DIR=/var/cache/doable/puppeteer pnpm --filter @doable/api exec puppeteer browsers install chrome"
+    warn "puppeteer chrome install failed — see $PUPP_LOG. Re-run manually: sudo -u orbin PUPPETEER_CACHE_DIR=/var/cache/orbin/puppeteer pnpm --filter @orbin/api exec puppeteer browsers install chrome"
   fi
 else
   warn "Skipping Chrome install — ${INSTALL_DIR}/services/api/node_modules/puppeteer not present (did pnpm install fail above?). Thumbnails will be unavailable."
 fi
 
-cat > /etc/systemd/system/doable-app@.service << APPSVCEOF
+cat > /etc/systemd/system/orbin-app@.service << APPSVCEOF
 [Unit]
-Description=Doable user app %i
+Description=Orbin user app %i
 After=network-online.target
-PartOf=doable-apps.target
+PartOf=orbin-apps.target
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Service]
 Type=simple
 DynamicUser=yes
-EnvironmentFile=-/etc/doable/apps/%i.env
+EnvironmentFile=-/etc/orbin/apps/%i.env
 ExecStart=/usr/bin/node /data/projects/%i/dist-server/server.js
 Restart=on-failure
 RestartSec=5s
@@ -2325,12 +2325,12 @@ ProtectProc=invisible
 ProcSubset=pid
 
 [Install]
-WantedBy=doable-apps.target
+WantedBy=orbin-apps.target
 APPSVCEOF
 
-cat > /etc/systemd/system/doable-apps.target << APPTGTEOF
+cat > /etc/systemd/system/orbin-apps.target << APPTGTEOF
 [Unit]
-Description=All Doable per-app units
+Description=All Orbin per-app units
 StopWhenUnneeded=no
 
 [Install]
@@ -2354,7 +2354,7 @@ elif [ "$CONTAINER_MODE" != "1" ]; then
   # install regresses we have a forensic trail. The fallback chain still
   # ends in `|| true` so a missing systemd target later in this step
   # (cloudflared.service) is what surfaces the failure to the operator.
-  CF_INSTALL_LOG=/var/log/doable-setup-cloudflared.log
+  CF_INSTALL_LOG=/var/log/orbin-setup-cloudflared.log
   cloudflared service install 2>>"$CF_INSTALL_LOG" || \
     cloudflared --config /root/.cloudflared/config.yml service install 2>>"$CF_INSTALL_LOG" || \
     true
@@ -2363,15 +2363,15 @@ fi
 systemctl daemon-reload
 if [ "$NO_TUNNEL" = "1" ]; then
   # NO_TUNNEL mode: cloudflared is installed but not configured/used.
-  # Enable only the doable units; Caddy was already enabled in Step 11.
-  systemctl enable doable.service doable-watchdog.timer doable-apps.target 2>/dev/null || true
+  # Enable only the orbin units; Caddy was already enabled in Step 11.
+  systemctl enable orbin.service orbin-watchdog.timer orbin-apps.target 2>/dev/null || true
 elif [ "$CONTAINER_MODE" = "1" ]; then
-  # Container mode: cloudflared is masked; doable-watchdog.timer requires
+  # Container mode: cloudflared is masked; orbin-watchdog.timer requires
   # cloudflared transitively in some setups — enable only what we have.
-  systemctl enable doable.service doable-watchdog.timer doable-apps.target 2>/dev/null || true
+  systemctl enable orbin.service orbin-watchdog.timer orbin-apps.target 2>/dev/null || true
 else
-  systemctl enable doable.service doable-watchdog.timer cloudflared doable-apps.target 2>/dev/null || \
-    systemctl enable doable.service doable-watchdog.timer doable-apps.target 2>/dev/null || \
+  systemctl enable orbin.service orbin-watchdog.timer cloudflared orbin-apps.target 2>/dev/null || \
+    systemctl enable orbin.service orbin-watchdog.timer orbin-apps.target 2>/dev/null || \
     true
 fi
 
@@ -2400,29 +2400,29 @@ if [ "$CONTAINER_MODE" != "1" ]; then
   fi
 
   # /var/cache/apparmor pre-warm + group writability
-  # WHY: the api-bash + doable-bwrap profiles are reloaded at runtime by the
-  # `doable` user (sandbox composer + dev-server jail). apparmor_parser
+  # WHY: the api-bash + orbin-bwrap profiles are reloaded at runtime by the
+  # `orbin` user (sandbox composer + dev-server jail). apparmor_parser
   # writes a cached binary to /var/cache/apparmor — owned root:root 0755 by
-  # default — and reload EACCES out as the unprivileged `doable` user.
+  # default — and reload EACCES out as the unprivileged `orbin` user.
   # Pre-warm here (root has write at install time) and chgrp/chmod so the
   # runtime user can refresh the cache without escalation.
   mkdir -p /var/cache/apparmor
-  if id doable &>/dev/null; then
-    chgrp doable /var/cache/apparmor 2>/dev/null || true
+  if id orbin &>/dev/null; then
+    chgrp orbin /var/cache/apparmor 2>/dev/null || true
     chmod g+w /var/cache/apparmor 2>/dev/null || true
   fi
 
-  if [ -f "${INSTALL_DIR}/deployment/apparmor/doable-ai-bash" ]; then
+  if [ -f "${INSTALL_DIR}/deployment/apparmor/orbin-ai-bash" ]; then
     install -m 0644 -o root -g root \
-      "${INSTALL_DIR}/deployment/apparmor/doable-ai-bash" \
-      /etc/apparmor.d/doable-ai-bash
-    if apparmor_parser -r /etc/apparmor.d/doable-ai-bash 2>&1 | tee /tmp/aa.log; then
-      ok "AppArmor profile 'doable-ai-bash' loaded"
+      "${INSTALL_DIR}/deployment/apparmor/orbin-ai-bash" \
+      /etc/apparmor.d/orbin-ai-bash
+    if apparmor_parser -r /etc/apparmor.d/orbin-ai-bash 2>&1 | tee /tmp/aa.log; then
+      ok "AppArmor profile 'orbin-ai-bash' loaded"
     else
       warn "apparmor_parser failed: $(tail -1 /tmp/aa.log) — profile staged but inactive"
     fi
   else
-    warn "deployment/apparmor/doable-ai-bash missing in repo — skipping MAC profile install"
+    warn "deployment/apparmor/orbin-ai-bash missing in repo — skipping MAC profile install"
   fi
 
   # bwrap userns profile: same Ubuntu 24.04+ restriction as Chrome below —
@@ -2431,7 +2431,7 @@ if [ "$CONTAINER_MODE" != "1" ]; then
   # preview / build / chat-tool spawn with `bwrap: setting up uid map:
   # Permission denied`. The profile is scoped to /usr/bin/bwrap only.
   #
-  # Both this profile and doable-puppeteer-chrome below exist ONLY to punch a
+  # Both this profile and orbin-puppeteer-chrome below exist ONLY to punch a
   # userns hole through the Ubuntu-24.04+ kernel knob
   # apparmor_restrict_unprivileged_userns. On any kernel WITHOUT that knob
   # (Ubuntu 22.04, most Debian) unprivileged user namespaces are already
@@ -2441,38 +2441,38 @@ if [ "$CONTAINER_MODE" != "1" ]; then
   # backwards "may fail on Ubuntu 24.04+" warning on a box where nothing was
   # actually wrong, so skip them unless the kernel really restricts userns.
   if [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-    info "Unprivileged user namespaces are unrestricted on this kernel (no apparmor_restrict_unprivileged_userns knob — e.g. Ubuntu 22.04, most Debian); bwrap + puppeteer-Chrome need no userns AppArmor profile. Skipping doable-bwrap + doable-puppeteer-chrome (not needed here)."
+    info "Unprivileged user namespaces are unrestricted on this kernel (no apparmor_restrict_unprivileged_userns knob — e.g. Ubuntu 22.04, most Debian); bwrap + puppeteer-Chrome need no userns AppArmor profile. Skipping orbin-bwrap + orbin-puppeteer-chrome (not needed here)."
   else
-  if [ -f "${INSTALL_DIR}/deployment/apparmor/doable-bwrap" ]; then
+  if [ -f "${INSTALL_DIR}/deployment/apparmor/orbin-bwrap" ]; then
     install -m 0644 -o root -g root \
-      "${INSTALL_DIR}/deployment/apparmor/doable-bwrap" \
-      /etc/apparmor.d/doable-bwrap
-    if apparmor_parser -r /etc/apparmor.d/doable-bwrap 2>&1 | tee /tmp/aa-bwrap.log; then
-      ok "AppArmor profile 'doable-bwrap' loaded (dev-server / preview / chat-tool jails ok)"
+      "${INSTALL_DIR}/deployment/apparmor/orbin-bwrap" \
+      /etc/apparmor.d/orbin-bwrap
+    if apparmor_parser -r /etc/apparmor.d/orbin-bwrap 2>&1 | tee /tmp/aa-bwrap.log; then
+      ok "AppArmor profile 'orbin-bwrap' loaded (dev-server / preview / chat-tool jails ok)"
     else
-      warn "apparmor_parser failed for doable-bwrap: $(tail -1 /tmp/aa-bwrap.log) — Vite preview + AI code-gen may fail on Ubuntu 24.04+ until resolved"
+      warn "apparmor_parser failed for orbin-bwrap: $(tail -1 /tmp/aa-bwrap.log) — Vite preview + AI code-gen may fail on Ubuntu 24.04+ until resolved"
     fi
   else
-    warn "deployment/apparmor/doable-bwrap missing in repo — AI code-gen may fail on Ubuntu 24.04+ (bwrap uid-map denied)"
+    warn "deployment/apparmor/orbin-bwrap missing in repo — AI code-gen may fail on Ubuntu 24.04+ (bwrap uid-map denied)"
   fi
 
   # Puppeteer Chrome userns profile: Ubuntu 24.04+ blocks unprivileged user
   # namespaces (kernel.apparmor_restrict_unprivileged_userns=1), so Chrome's
-  # sandbox can't start when puppeteer launches it as the doable user. This
+  # sandbox can't start when puppeteer launches it as the orbin user. This
   # profile grants `userns` to ONLY the puppeteer-managed Chrome binary, so
   # the global restriction still protects every other workload (including
   # user-supplied AI code in bubblewrap jails).
-  if [ -f "${INSTALL_DIR}/deployment/apparmor/doable-puppeteer-chrome" ]; then
+  if [ -f "${INSTALL_DIR}/deployment/apparmor/orbin-puppeteer-chrome" ]; then
     install -m 0644 -o root -g root \
-      "${INSTALL_DIR}/deployment/apparmor/doable-puppeteer-chrome" \
-      /etc/apparmor.d/doable-puppeteer-chrome
-    if apparmor_parser -r /etc/apparmor.d/doable-puppeteer-chrome 2>&1 | tee /tmp/aa-chrome.log; then
-      ok "AppArmor profile 'doable-puppeteer-chrome' loaded (thumbnails sandbox ok)"
+      "${INSTALL_DIR}/deployment/apparmor/orbin-puppeteer-chrome" \
+      /etc/apparmor.d/orbin-puppeteer-chrome
+    if apparmor_parser -r /etc/apparmor.d/orbin-puppeteer-chrome 2>&1 | tee /tmp/aa-chrome.log; then
+      ok "AppArmor profile 'orbin-puppeteer-chrome' loaded (thumbnails sandbox ok)"
     else
       warn "apparmor_parser failed: $(tail -1 /tmp/aa-chrome.log) — thumbnail captures will fail under Ubuntu 24.04+ until resolved"
     fi
   else
-    warn "deployment/apparmor/doable-puppeteer-chrome missing in repo — thumbnail captures may fail on Ubuntu 24.04+"
+    warn "deployment/apparmor/orbin-puppeteer-chrome missing in repo — thumbnail captures may fail on Ubuntu 24.04+"
   fi
   fi  # end userns-restricted guard (apparmor_restrict_unprivileged_userns)
 
@@ -2482,11 +2482,11 @@ if [ "$CONTAINER_MODE" != "1" ]; then
   # into the running jail's mount-ns. Wrapper restricts the allowed
   # operations to bind-mount + umount inside the project tree so it can
   # be granted NOPASSWD sudo to the API user without becoming a footgun.
-  mkdir -p /opt/doable/bin
-  cat > /opt/doable/bin/sandbox-mount <<'WRAPPER'
+  mkdir -p /opt/orbin/bin
+  cat > /opt/orbin/bin/sandbox-mount <<'WRAPPER'
 #!/bin/bash
 # Privileged helper invoked by packages/dovault/src/composers/mount-helper.ts.
-# Restricted to bind-mount + umount under /data/projects/* and /tmp/doable-*.
+# Restricted to bind-mount + umount under /data/projects/* and /tmp/orbin-*.
 # Called as: sandbox-mount bind <src> <dst> [ro|rw]
 #            sandbox-mount umount <dst>
 set -euo pipefail
@@ -2494,7 +2494,7 @@ op="${1:-}"; shift || true
 case "$op" in
   bind)
     src="${1:?missing src}"; dst="${2:?missing dst}"; mode="${3:-ro}"
-    case "$src" in /data/projects/*|/tmp/doable-*|/var/lib/doable/*) ;;
+    case "$src" in /data/projects/*|/tmp/orbin-*|/var/lib/orbin/*) ;;
       *) echo "[sandbox-mount] src $src not in allowed roots" >&2; exit 2 ;;
     esac
     mount --bind "$src" "$dst"
@@ -2510,8 +2510,8 @@ case "$op" in
     ;;
 esac
 WRAPPER
-  chmod 0755 /opt/doable/bin/sandbox-mount
-  chown root:root /opt/doable/bin/sandbox-mount
+  chmod 0755 /opt/orbin/bin/sandbox-mount
+  chown root:root /opt/orbin/bin/sandbox-mount
 
   # — Privileged setpriv wrapper for per-project UID drop —
   # Validates uid range (10001-65000), project_id (canonical UUID), and the
@@ -2520,7 +2520,7 @@ WRAPPER
   # Canonical source: deployment/bin/sandbox-spawn (shipped in repo). The
   # legacy setup-v3/sandbox-spawn path remains as a fallback for forks that
   # haven't picked up the rename. PROJECTS_PREFIX is sed-rewritten to match
-  # this install's INSTALL_DIR (upstream default is /opt/doable/services/api).
+  # this install's INSTALL_DIR (upstream default is /opt/orbin/services/api).
   SBSPAWN_SRC=""
   if [ -f "${INSTALL_DIR}/deployment/bin/sandbox-spawn" ]; then
     SBSPAWN_SRC="${INSTALL_DIR}/deployment/bin/sandbox-spawn"
@@ -2529,62 +2529,62 @@ WRAPPER
   fi
   if [ -n "$SBSPAWN_SRC" ]; then
     sed "s|^PROJECTS_PREFIX=.*|PROJECTS_PREFIX=\"${INSTALL_DIR}/services/api/projects\"|" \
-      "$SBSPAWN_SRC" > /opt/doable/bin/sandbox-spawn
-    chmod 0755 /opt/doable/bin/sandbox-spawn
-    chown root:root /opt/doable/bin/sandbox-spawn
+      "$SBSPAWN_SRC" > /opt/orbin/bin/sandbox-spawn
+    chmod 0755 /opt/orbin/bin/sandbox-spawn
+    chown root:root /opt/orbin/bin/sandbox-spawn
     ok "sandbox-spawn helper installed from ${SBSPAWN_SRC#${INSTALL_DIR}/} (PROJECTS_PREFIX=${INSTALL_DIR}/services/api/projects)"
   else
     warn "sandbox-spawn missing in repo (looked under deployment/bin/ and setup-v3/) — preview/dev-server jails will run as the API user (no UID drop)"
   fi
 
-  # — Polkit rule: let `doable` invoke systemd-run --scope —
+  # — Polkit rule: let `orbin` invoke systemd-run --scope —
   # dev-server-start.ts and vite-jail.ts wrap each preview spawn in a
   # transient systemd scope for cgroup + seccomp isolation. Without an
   # explicit polkit grant the call fails with "Failed to start transient
   # scope unit: Interactive authentication required" and every preview
   # request returns 503, blocking previews and thumbnails. The grant is
-  # scoped to the doable user only, on a non-interactive bus, so it doesn't
+  # scoped to the orbin user only, on a non-interactive bus, so it doesn't
   # expand the attack surface beyond what dovault already needs.
   mkdir -p /etc/polkit-1/rules.d
-  cat > /etc/polkit-1/rules.d/50-doable-systemd.rules <<'POLKIT'
+  cat > /etc/polkit-1/rules.d/50-orbin-systemd.rules <<'POLKIT'
 polkit.addRule(function(action, subject) {
     if ((action.id == "org.freedesktop.systemd1.manage-units" ||
          action.id == "org.freedesktop.systemd1.manage-unit-files") &&
-        subject.user == "doable") {
+        subject.user == "orbin") {
         return polkit.Result.YES;
     }
 });
 POLKIT
-  chmod 0644 /etc/polkit-1/rules.d/50-doable-systemd.rules
+  chmod 0644 /etc/polkit-1/rules.d/50-orbin-systemd.rules
   systemctl reload polkit 2>/dev/null || systemctl restart polkit 2>/dev/null || true
-  ok "Polkit rule installed (doable user can systemd-run transient scopes)"
+  ok "Polkit rule installed (orbin user can systemd-run transient scopes)"
 
   # — sudoers grant for the sandbox helpers —
   # NOPASSWD sudo for sandbox-mount and sandbox-spawn (installed by
   # dev-uid-allocator's setup-v3 flow). API process can drop privileges
   # but still bind-mount + setpriv via these wrappers.
-  cat > /etc/sudoers.d/doable-sandbox <<SUDO
-# Doable sandbox helpers — NOPASSWD for the composer + dev-uid-allocator.
+  cat > /etc/sudoers.d/orbin-sandbox <<SUDO
+# Orbin sandbox helpers — NOPASSWD for the composer + dev-uid-allocator.
 # Owned by root, mode 0440 (enforced by visudo).
 # - sandbox-mount, sandbox-spawn: setuid helpers for the dovault composer
 # - chown -R <uid>:<gid> projects/*: per-project ownership flip for UID drop
-# - chmod -R g+rwX + find -type d -exec chmod g+s: grants the API doable
+# - chmod -R g+rwX + find -type d -exec chmod g+s: grants the API orbin
 #   group write access on chowned project trees so AI tools (create_file,
 #   bash, install_package, link-sdk) keep working after the sandbox uid
 #   flip. R14 BUG-OWNERSHIP-SPLIT — without these the post-chown tree was
-#   owned 10001:10001 (no doable-group access) and every AI tool hit EACCES.
-# - chown -R doable:doable apps/web/.next, .turbo: self-heal stale root-owned
+#   owned 10001:10001 (no orbin-group access) and every AI tool hit EACCES.
+# - chown -R orbin:orbin apps/web/.next, .turbo: self-heal stale root-owned
 #   Next.js artifacts at start.sh boot (prevents "rm: Permission denied" silent
 #   build failure that surfaces externally as 502 on /dashboard).
-Cmnd_Alias DOABLE_SANDBOX = /opt/doable/bin/sandbox-mount, /opt/doable/bin/sandbox-spawn, /usr/bin/chown -R [0-9]*\:[0-9]* ${INSTALL_DIR}/services/api/projects/*, /usr/bin/chown -R [0-9]*\:[0-9]* /opt/doable/projects/*, /usr/bin/chmod -R g+rwX ${INSTALL_DIR}/services/api/projects/*, /usr/bin/chmod -R g+rwX /opt/doable/projects/*, /usr/bin/find ${INSTALL_DIR}/services/api/projects/* -type d -exec chmod g+s {} +, /usr/bin/find /opt/doable/projects/* -type d -exec chmod g+s {} +, /usr/bin/chown -R doable\:doable ${INSTALL_DIR}/apps/web/.next, /usr/bin/chown -R doable\:doable ${INSTALL_DIR}/apps/web/.turbo, /bin/chown -R doable\:doable ${INSTALL_DIR}/apps/web/.next, /bin/chown -R doable\:doable ${INSTALL_DIR}/apps/web/.turbo
-doable ALL=(root) NOPASSWD: DOABLE_SANDBOX
+Cmnd_Alias ORBIN_SANDBOX = /opt/orbin/bin/sandbox-mount, /opt/orbin/bin/sandbox-spawn, /usr/bin/chown -R [0-9]*\:[0-9]* ${INSTALL_DIR}/services/api/projects/*, /usr/bin/chown -R [0-9]*\:[0-9]* /opt/orbin/projects/*, /usr/bin/chmod -R g+rwX ${INSTALL_DIR}/services/api/projects/*, /usr/bin/chmod -R g+rwX /opt/orbin/projects/*, /usr/bin/find ${INSTALL_DIR}/services/api/projects/* -type d -exec chmod g+s {} +, /usr/bin/find /opt/orbin/projects/* -type d -exec chmod g+s {} +, /usr/bin/chown -R orbin\:orbin ${INSTALL_DIR}/apps/web/.next, /usr/bin/chown -R orbin\:orbin ${INSTALL_DIR}/apps/web/.turbo, /bin/chown -R orbin\:orbin ${INSTALL_DIR}/apps/web/.next, /bin/chown -R orbin\:orbin ${INSTALL_DIR}/apps/web/.turbo
+orbin ALL=(root) NOPASSWD: ORBIN_SANDBOX
 SUDO
-  chmod 0440 /etc/sudoers.d/doable-sandbox
-  if visudo -c -f /etc/sudoers.d/doable-sandbox >/dev/null 2>&1; then
-    ok "sandbox helpers installed at /opt/doable/bin/ + NOPASSWD sudoers"
+  chmod 0440 /etc/sudoers.d/orbin-sandbox
+  if visudo -c -f /etc/sudoers.d/orbin-sandbox >/dev/null 2>&1; then
+    ok "sandbox helpers installed at /opt/orbin/bin/ + NOPASSWD sudoers"
   else
-    err "Invalid sudoers file /etc/sudoers.d/doable-sandbox — removing for safety"
-    rm -f /etc/sudoers.d/doable-sandbox
+    err "Invalid sudoers file /etc/sudoers.d/orbin-sandbox — removing for safety"
+    rm -f /etc/sudoers.d/orbin-sandbox
   fi
 else
   echo "[SKIP-CONTAINER] Step 12.6/13: AppArmor + sandbox helpers (kernel-level, runs on host)"
@@ -2629,8 +2629,8 @@ if [ "$CONTAINER_MODE" != "1" ]; then
   else
     systemctl start cloudflared 2>/dev/null || systemctl restart cloudflared
   fi
-  systemctl start doable.service
-  systemctl start doable-watchdog.timer
+  systemctl start orbin.service
+  systemctl start orbin-watchdog.timer
 
   # Wait for services to come up
   echo -n "  Waiting for services"
@@ -2654,11 +2654,11 @@ if [ "$CONTAINER_MODE" != "1" ]; then
   fi
 else
   # CONTAINER_MODE: systemd PID 1 is up and the unit files were just written
-  # in Step 12. Daemon-reload + start them now from inside doable-init.
+  # in Step 12. Daemon-reload + start them now from inside orbin-init.
   systemctl daemon-reload
   systemctl start squid 2>/dev/null || true
-  systemctl start doable.service 2>/dev/null || true
-  systemctl start doable-watchdog.timer 2>/dev/null || true
+  systemctl start orbin.service 2>/dev/null || true
+  systemctl start orbin-watchdog.timer 2>/dev/null || true
 
   echo -n "  Waiting for services"
   for i in $(seq 1 30); do
@@ -2682,7 +2682,7 @@ cat << BANNER
 ╚═══════════════════════════════════════════════════════════════════╝
 
 ═══════════════════════════════════════════════════════════════════
-  Doable is running at: https://${DOMAIN}
+  Orbin is running at: https://${DOMAIN}
 ═══════════════════════════════════════════════════════════════════
 
   Step 1: Sign up at https://${DOMAIN}/signup
@@ -2716,12 +2716,12 @@ cat << BANNER
   Tunnel:         ${TUNNEL_NAME} (${TUNNEL_ID})
 
   ── Useful commands ──
-  tmux attach -t doable          # View live logs
-  systemctl restart doable       # Restart the app
+  tmux attach -t orbin          # View live logs
+  systemctl restart orbin       # Restart the app
   systemctl restart cloudflared  # Restart the tunnel
-  systemctl status doable cloudflared  # Check status
-  systemctl list-timers doable-watchdog*  # Watchdog timer
-  tail -f /var/log/doable/watchdog.log    # Watchdog log
+  systemctl status orbin cloudflared  # Check status
+  systemctl list-timers orbin-watchdog*  # Watchdog timer
+  tail -f /var/log/orbin/watchdog.log    # Watchdog log
   ufw status                          # Check firewall rules
 
 BANNER
@@ -2770,7 +2770,7 @@ check_creds() {
   if [[ -z "$val1" ]]; then
     warn "  ❌ ${feature}: ${key1} is empty — feature will NOT work until you set it."
     echo "       Register an OAuth app at ${url}"
-    echo "       Then add to /opt/doable/.env and 'systemctl restart doable.service'"
+    echo "       Then add to /opt/orbin/.env and 'systemctl restart orbin.service'"
     MISSING=$((MISSING+1))
   else
     ok "  ✓ ${feature}: configured"
@@ -2784,8 +2784,8 @@ check_creds "MiniMax AI"                  "MINIMAX_API_KEY" "${MINIMAX_API_KEY:-
 check_creds "Stripe billing"              "STRIPE_SECRET_KEY" "${STRIPE_SECRET_KEY:-}" "https://dashboard.stripe.com/apikeys (skip if you want bypass-mode)"
 if [ "$MISSING" -gt 0 ]; then
   echo ""
-  warn "  ${MISSING} integration(s) are not configured. Doable will run, but those features will return 401/404 to users."
-  echo "  Edit /opt/doable/.env to add the missing keys, then restart doable.service."
+  warn "  ${MISSING} integration(s) are not configured. Orbin will run, but those features will return 401/404 to users."
+  echo "  Edit /opt/orbin/.env to add the missing keys, then restart orbin.service."
 fi
 echo ""
 
@@ -2794,8 +2794,8 @@ echo "╔═══════════════════════�
 echo "║                 Security Posture Check                   ║"
 echo "╚══════════════════════════════════════════════════════════╝"
 echo ""
-echo "  ── systemd-analyze security (doable.service) ──"
-systemd-analyze security doable.service 2>/dev/null | tail -2 || \
+echo "  ── systemd-analyze security (orbin.service) ──"
+systemd-analyze security orbin.service 2>/dev/null | tail -2 || \
   echo "  (systemd-analyze not available or service not loaded yet)"
 echo ""
 echo "  ── .env permissions ──"
@@ -2809,9 +2809,9 @@ echo ""
 echo "  ── Summary ──"
 ENV_MODE=$(stat -c '%a' "${INSTALL_DIR}/.env" 2>/dev/null || echo "???")
 ENV_OWNER=$(stat -c '%U' "${INSTALL_DIR}/.env" 2>/dev/null || echo "???")
-SVC_USER=$(systemctl show doable.service -p User --value 2>/dev/null || echo "???")
-if [ "$SVC_USER" = "doable" ] && [ "$ENV_OWNER" = "doable" ] && [ "$ENV_MODE" = "600" ]; then
-  ok "NON-ROOT ✓  doable.service runs as 'doable' | .env mode 600 owned by doable"
+SVC_USER=$(systemctl show orbin.service -p User --value 2>/dev/null || echo "???")
+if [ "$SVC_USER" = "orbin" ] && [ "$ENV_OWNER" = "orbin" ] && [ "$ENV_MODE" = "600" ]; then
+  ok "NON-ROOT ✓  orbin.service runs as 'orbin' | .env mode 600 owned by orbin"
 else
   warn "SECURITY POSTURE: svc_user=${SVC_USER} env_owner=${ENV_OWNER} env_mode=${ENV_MODE} — check above"
 fi

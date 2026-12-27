@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { analyticsQueries } from "@doable/db";
-import { projectQueries } from "@doable/db";
+import { analyticsQueries } from "@orbin/db";
+import { projectQueries } from "@orbin/db";
 import { sql } from "../../db/index.js";
 import {
   getTrackingScript,

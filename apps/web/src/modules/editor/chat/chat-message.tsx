@@ -29,7 +29,7 @@ function PhaseIcon({ phase, className = "" }: { phase: AgentPhase; className?: s
     case "clarifying": return <Brain className={`${base} text-amber-400`} />;
     case "reading_files": return <Search className={`${base} text-blue-400`} />;
     case "writing_files": return <FileEdit className={`${base} text-blue-400 animate-pulse`} />;
-    case "running_command": return <Terminal className={`${base} text-purple-400 animate-pulse`} />;
+    case "running_command": return <Terminal className={`${base} text-brand-400 animate-pulse`} />;
     case "installing": return <Package className={`${base} text-orange-400 animate-pulse`} />;
     case "testing": return <Cpu className={`${base} text-indigo-400 animate-pulse`} />;
     case "fixing": return <Wrench className={`${base} text-amber-400 animate-spin`} />;
@@ -85,7 +85,7 @@ function GlowingProgressCard({ progress }: { progress?: AgentProgressState }) {
 
       {/* Orb */}
       <div className="flex flex-col items-center relative z-10">
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-400/20 via-purple-500/20 to-transparent border border-white/10 shadow-[0_0_30px_rgba(168,85,247,0.3)]">
+        <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-400/20 via-brand-500/20 to-transparent border border-white/10 shadow-[0_0_30px_rgba(168,85,247,0.3)]">
           <Sparkles className="h-7 w-7 text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.8)] animate-pulse" />
           {/* subtle rotating dashed border effect */}
           <div className="absolute inset-0 rounded-full border border-dashed border-white/20 animate-[spin_10s_linear_infinite]" />
@@ -136,7 +136,7 @@ function ProgressBar({ percent }: { percent: number }) {
   return (
     <div className="w-full h-0.5 bg-muted/50 rounded-full overflow-hidden my-1.5">
       <div
-        className="h-full bg-gradient-to-r from-brand-500 to-purple-500 rounded-full transition-all duration-700 ease-out"
+        className="h-full bg-gradient-to-r from-brand-500 to-brand-500 rounded-full transition-all duration-700 ease-out"
         style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
       />
     </div>
@@ -351,7 +351,7 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
         {/* Header row */}
         <div className="mb-1 flex items-center gap-2">
           <span className="text-xs font-semibold text-foreground">
-            {isUser ? "You" : "Doable AI"}
+            {isUser ? "You" : "Orbin AI"}
           </span>
           <span className="text-xs text-muted-foreground">
             {new Date(message.timestamp).toLocaleTimeString([], {

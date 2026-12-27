@@ -18,19 +18,19 @@ export interface PreviewErrorInfo {
 }
 
 /**
- * A Vite "Failed to resolve import" error for a pre-linked @doable/* package is
+ * A Vite "Failed to resolve import" error for a pre-linked @orbin/* package is
  * almost always a STARTUP TRANSIENT: the dev server begins serving before
- * linkDoableSdk has finished writing node_modules/@doable, or during a dep
+ * linkOrbinSdk has finished writing node_modules/@orbin, or during a dep
  * re-optimize window. It self-heals within a second or two. Surfacing it to the
  * AI is actively harmful — the auto-fix prompt tells the model to install the
- * package, but @doable/* are private + pre-linked (not on npm), so install_package
+ * package, but @orbin/* are private + pre-linked (not on npm), so install_package
  * 404s and the model improvises broken workarounds (local db stubs, .d.ts files,
  * hand-rolled fetch clients pointed at invented URLs). Detect this shape so the
  * caller can re-verify resolution and drop the error if it has already cleared.
  */
-export function isDoableResolveTransient(raw: string): boolean {
-  return /(?:failed to resolve import|cannot resolve|could not resolve)[^\n]*@doable\/(?:data|sdk|ai)/i.test(raw)
-    || /@doable\/(?:data|sdk|ai)[^\n]*(?:is not (?:installed|resolved|exported)|cannot be resolved)/i.test(raw);
+export function isOrbinResolveTransient(raw: string): boolean {
+  return /(?:failed to resolve import|cannot resolve|could not resolve)[^\n]*@orbin\/(?:data|sdk|ai)/i.test(raw)
+    || /@orbin\/(?:data|sdk|ai)[^\n]*(?:is not (?:installed|resolved|exported)|cannot be resolved)/i.test(raw);
 }
 
 /**
@@ -64,7 +64,7 @@ export function isHmrWsConnectError(text: string): boolean {
  * platform-locked build settings.ts / src/start.tsx, so the model burns attempts
  * (and a credit each) and dead-ends. Detect the shape so the caller can re-verify
  * and drop it if it has already cleared. See
- * doableinfo/Lovable_import_preview_error_fix.md.
+ * orbininfo/Lovable_import_preview_error_fix.md.
  */
 export const TANSTACK_DEV_ENTRY_RE =
   /virtual:tanstack-start-(?:dev-client|server)-entry|tanstack-start-dev-client-entry/i;
@@ -108,18 +108,18 @@ export function extractViteErrorOverlay(html: string): string | null {
  * something is broken, or null if everything is OK.
  */
 /**
- * Re-verify that every @doable/* package referenced in a resolve error now
+ * Re-verify that every @orbin/* package referenced in a resolve error now
  * resolves through Vite. Used to drop transient startup resolve errors before
  * they reach the AI. Returns true only when all referenced modules serve 2xx.
  */
-async function doableImportNowResolves(base: string, raw: string): Promise<boolean> {
+async function orbinImportNowResolves(base: string, raw: string): Promise<boolean> {
   const pkgs: string[] = [];
-  if (/@doable\/data/.test(raw)) pkgs.push("data");
-  if (/@doable\/sdk/.test(raw)) pkgs.push("sdk");
+  if (/@orbin\/data/.test(raw)) pkgs.push("data");
+  if (/@orbin\/sdk/.test(raw)) pkgs.push("sdk");
   if (pkgs.length === 0) return false;
   for (const p of pkgs) {
     try {
-      const r = await fetch(`${base}/node_modules/@doable/${p}/src/index.ts`, {
+      const r = await fetch(`${base}/node_modules/@orbin/${p}/src/index.ts`, {
         headers: { Accept: "application/javascript" },
         signal: AbortSignal.timeout(3000),
       });
@@ -201,10 +201,10 @@ export async function detectPreviewError(projectId: string): Promise<PreviewErro
             .replace(/\s+/g, " ")
             .trim()
             .slice(0, 800);
-          // Drop transient @doable/* resolve errors that have already cleared —
+          // Drop transient @orbin/* resolve errors that have already cleared —
           // surfacing them sends the AI down the install/stub/hand-rolled-client
           // rabbit hole for packages that are pre-linked, not on npm.
-          if (isDoableResolveTransient(clean) && (await doableImportNowResolves(base, clean))) {
+          if (isOrbinResolveTransient(clean) && (await orbinImportNowResolves(base, clean))) {
             continue;
           }
           // TanStack-Start cold-boot: during warm-up the dev middleware can answer
@@ -262,7 +262,7 @@ export async function detectPreviewError(projectId: string): Promise<PreviewErro
             .replace(/\s+/g, " ")
             .trim()
             .slice(0, 800);
-          if (isDoableResolveTransient(clean) && (await doableImportNowResolves(base, clean))) {
+          if (isOrbinResolveTransient(clean) && (await orbinImportNowResolves(base, clean))) {
             return null;
           }
           // TanStack-Start cold-boot warm-up transient (see file-probe/page-probe).
@@ -293,7 +293,7 @@ export async function detectPreviewError(projectId: string): Promise<PreviewErro
         const pageHtml = await pageRes.text();
         const overlayError = extractViteErrorOverlay(pageHtml);
         if (overlayError) {
-          if (isDoableResolveTransient(overlayError) && (await doableImportNowResolves(base, overlayError))) {
+          if (isOrbinResolveTransient(overlayError) && (await orbinImportNowResolves(base, overlayError))) {
             return null;
           }
           return {
@@ -308,13 +308,13 @@ export async function detectPreviewError(projectId: string): Promise<PreviewErro
         // NotFoundComponent (rendered because the dev bootstrap entry hasn't been
         // wired yet) and carries the dev-entry reference / router manifest. Match
         // the raw body (not the truncated `clean`, so the fingerprint isn't sliced
-        // off) and re-verify. NOTE the polarity is INVERTED vs doableImportNowResolves:
+        // off) and re-verify. NOTE the polarity is INVERTED vs orbinImportNowResolves:
         // here the fingerprint IS the failure, so a dev entry that STILL doesn't
         // resolve means "still warming" → drop; once it resolves, a "/" error is
         // real and is surfaced. A persistent dev-entry 404 is also dropped, which
         // loses nothing — the only remedy is in the platform-locked build settings.ts
         // / src/start.tsx that the auto-fixer cannot edit (same rationale as the
-        // unconditional HMR-ws drop). See doableinfo/Lovable_import_preview_error_fix.md.
+        // unconditional HMR-ws drop). See orbininfo/Lovable_import_preview_error_fix.md.
         if (isTanstackStartWarmupTransient(body) && !(await tanstackDevEntryNowResolves(base))) {
           return null;
         }
@@ -351,7 +351,7 @@ export async function detectPreviewError(projectId: string): Promise<PreviewErro
         const { probePreviewRuntime } = await import("../thumbnails/capture.js");
         const runtime = await probePreviewRuntime(`${base}/`);
         if (runtime) {
-          if (isDoableResolveTransient(runtime.message) && (await doableImportNowResolves(base, runtime.message))) {
+          if (isOrbinResolveTransient(runtime.message) && (await orbinImportNowResolves(base, runtime.message))) {
             return null;
           }
           // TUNNEL-MODE FALSE POSITIVE: a client-injected overlay that is only the
@@ -388,18 +388,18 @@ export async function detectPreviewError(projectId: string): Promise<PreviewErro
  * Build a targeted, structured prompt for the AI to fix a preview error.
  */
 export function buildAutoFixPrompt(error: string): string {
-  const doableNote = isDoableResolveTransient(error)
-    ? `\n⚠️ This error mentions @doable/data, @doable/sdk, or @doable/ai. These are PRE-LINKED platform ` +
+  const orbinNote = isOrbinResolveTransient(error)
+    ? `\n⚠️ This error mentions @orbin/data, @orbin/sdk, or @orbin/ai. These are PRE-LINKED platform ` +
       `packages (NOT on npm). DO NOT install_package them, DO NOT create a local db.ts / stub / ` +
       `.d.ts / wrapper, and DO NOT hand-roll a fetch client or invent an API URL (there is no ` +
-      `"api.doable.dev"). The ONLY correct usage is \`import { db } from "@doable/data"\` then ` +
+      `"api.orbin.dev"). The ONLY correct usage is \`import { db } from "@orbin/data"\` then ` +
       `\`await db.query(sql, params)\`. This resolve error is almost always a transient that clears ` +
-      `once the dev server finishes linking — re-save src/App.tsx UNCHANGED (keep the @doable/data ` +
+      `once the dev server finishes linking — re-save src/App.tsx UNCHANGED (keep the @orbin/data ` +
       `import) and stop. If you already created a local db wrapper/stub, DELETE it and import ` +
-      `@doable/data directly.\n` +
-      `For @doable/ai: NEVER remove the \`ai.chat()\` / \`ai.chatSync()\` call or replace it with a ` +
+      `@orbin/data directly.\n` +
+      `For @orbin/ai: NEVER remove the \`ai.chat()\` / \`ai.chatSync()\` call or replace it with a ` +
       `mock / setTimeout / canned-responses array to clear the error. These are pre-linked platform ` +
-      `packages (not on npm); keep the real \`import { ai } from "@doable/ai"\` plus the real call and ` +
+      `packages (not on npm); keep the real \`import { ai } from "@orbin/ai"\` plus the real call and ` +
       `fix the actual usage instead.\n`
     : "";
   // A "Failed to resolve import './x'" or "../x" is a LOCAL FILE path error, not
@@ -435,12 +435,12 @@ export function buildAutoFixPrompt(error: string): string {
   return (
     `URGENT: The live preview has an error that users can see. You MUST fix this now.\n\n` +
     `Error details:\n${error}\n` +
-    doableNote +
+    orbinNote +
     relativeNote +
     lucideNote +
     `\nRULES for fixing:\n` +
     `1. Read the file that has the error FIRST\n` +
-    `2. If it's "Failed to resolve import 'X'": when X is a RELATIVE path ("./" or "../") fix the path to the real local file (or create it) — do NOT install_package. When X is a bare package name, install it with install_package, then re-save the importing file (EXCEPT @doable/* — see the warning above; never install or stub those)\n` +
+    `2. If it's "Failed to resolve import 'X'": when X is a RELATIVE path ("./" or "../") fix the path to the real local file (or create it) — do NOT install_package. When X is a bare package name, install it with install_package, then re-save the importing file (EXCEPT @orbin/* — see the warning above; never install or stub those)\n` +
     `3. If it's a syntax error → read the file, find the exact issue, rewrite the COMPLETE file\n` +
     `4. If it's "X is not exported" → read the exporting file and fix the export\n` +
     `5. If it's a runtime error → read src/App.tsx and any mentioned files, fix the logic\n` +

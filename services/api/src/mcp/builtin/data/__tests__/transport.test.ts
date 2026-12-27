@@ -1,5 +1,5 @@
 /**
- * Builtin doable.data MCP transport (US-009 + US-010). Verifies the JSON-RPC
+ * Builtin orbin.data MCP transport (US-009 + US-010). Verifies the JSON-RPC
  * surface (initialize / tools/list / tools/call) and that tools route into the
  * worker executor with the right op/identity, using an injected fake executor
  * (no real PGlite worker). Also asserts the createTransport builtin: short-circuit.
@@ -25,15 +25,15 @@ test("tools/list exposes the 5 data.* tools with _meta.ui on schema+inspect", as
   assert.deepEqual(tools.map((x) => x.name), ["data.query", "data.exec", "data.migrate", "data.schema", "data.inspect"]);
   const schema = tools.find((x) => x.name === "data.schema")!;
   const inspect = tools.find((x) => x.name === "data.inspect")!;
-  assert.equal(schema._meta?.ui?.resourceUri, "ui://doable.data/schema-inspector");
-  assert.equal(inspect._meta?.ui?.resourceUri, "ui://doable.data/table-inspector?table={table}");
+  assert.equal(schema._meta?.ui?.resourceUri, "ui://orbin.data/schema-inspector");
+  assert.equal(inspect._meta?.ui?.resourceUri, "ui://orbin.data/table-inspector?table={table}");
 });
 
 test("initialize returns server capabilities", async () => {
   const t = new DataBuiltinTransport("p1", async () => okRows());
   const res = await t.sendRequest(rpc("initialize"));
   const r = res.result as { serverInfo: { name: string }; capabilities: { tools: unknown } };
-  assert.equal(r.serverInfo.name, "doable.data");
+  assert.equal(r.serverInfo.name, "orbin.data");
   assert.ok(r.capabilities.tools);
 });
 

@@ -70,7 +70,7 @@ export function openSupabaseOAuthPopup(
   }
 
   try {
-    localStorage.removeItem("doable_enhanced_auth_complete");
+    localStorage.removeItem("orbin_enhanced_auth_complete");
   } catch { /* storage may be blocked */ }
 
   return new Promise<void>((resolve, reject) => {
@@ -95,7 +95,7 @@ export function openSupabaseOAuthPopup(
 
     const onMessage = (ev: MessageEvent) => {
       const data = ev.data as { type?: string; integrationId?: string; status?: string } | null;
-      if (!data || data.type !== "doable:enhanced-auth-complete") return;
+      if (!data || data.type !== "orbin:enhanced-auth-complete") return;
       if (data.integrationId !== "supabase") return;
       if (data.status === "success") markSuccess();
       else markCancel("Supabase sign-in was cancelled or failed.");
@@ -103,7 +103,7 @@ export function openSupabaseOAuthPopup(
     window.addEventListener("message", onMessage);
 
     const onStorage = (ev: StorageEvent) => {
-      if (ev.key !== "doable_enhanced_auth_complete" || !ev.newValue) return;
+      if (ev.key !== "orbin_enhanced_auth_complete" || !ev.newValue) return;
       try {
         const parsed = JSON.parse(ev.newValue) as { integrationId?: string; status?: string };
         if (parsed.integrationId !== "supabase") return;

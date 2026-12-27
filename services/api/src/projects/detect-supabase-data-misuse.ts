@@ -1,5 +1,5 @@
 /**
- * Deterministic guard: block per-app PGlite (`@doable/data`) usage in apps whose
+ * Deterministic guard: block per-app PGlite (`@orbin/data`) usage in apps whose
  * database is a connected Supabase project.
  *
  * When a `supabase` connection exists for a project (the user connected it, or
@@ -7,25 +7,25 @@
  * per-app PGlite DB — is that project's database (framework-prompts/vite-react.ts
  * §0e). The model is told this, but under pressure (e.g. an `npm install
  * @supabase/supabase-js` that times out, or a long multi-file edit) it regresses
- * and writes `import { db } from "@doable/data"` again — so the user's records
+ * and writes `import { db } from "@orbin/data"` again — so the user's records
  * land in the throwaway per-app DB instead of their own Supabase project, and the
  * connected Supabase looks empty. Guidance alone does not stop this regression.
  *
  * So we enforce it deterministically at the single write chokepoint
  * (ai/project-files.ts: writeProjectFile, which both the native create_file/
  * edit_file tools and the copilot write path converge on). A generated/edited
- * source file that pulls in `@doable/data` while the project is Supabase-backed
+ * source file that pulls in `@orbin/data` while the project is Supabase-backed
  * is REJECTED with an actionable message telling the agent to use
  * `@supabase/supabase-js` instead.
  *
  * Precise + cheap by design:
  *   - Fast path: returns null immediately unless the file actually references the
- *     `@doable/data` import specifier — so the (one) DB lookup only happens on
+ *     `@orbin/data` import specifier — so the (one) DB lookup only happens on
  *     the rare write that is a candidate violation, never on the common case.
  *   - Fail-open: any error resolving the connection returns null (never blocks a
  *     legitimate write on infra failure).
  *   - Generic: keys only off "a supabase connection exists for this project" +
- *     "this file imports @doable/data". No project/account/Supabase-ref specifics.
+ *     "this file imports @orbin/data". No project/account/Supabase-ref specifics.
  */
 
 import { sql } from "../db/index.js";
@@ -39,12 +39,12 @@ function isInspectableSource(relPath: string): boolean {
 
 /**
  * True when the file pulls in the per-app PGlite DB. The import specifier
- * `@doable/data` is the definitive signal — it is how app code reaches the
- * inbuilt DB (`import { db } from "@doable/data"`). Matches single/double/back
+ * `@orbin/data` is the definitive signal — it is how app code reaches the
+ * inbuilt DB (`import { db } from "@orbin/data"`). Matches single/double/back
  * quotes and `import(...)`/`from "..."` forms.
  */
-function usesDoableData(content: string): boolean {
-  return /["'`]@doable\/data["'`]/.test(content);
+function usesOrbinData(content: string): boolean {
+  return /["'`]@orbin\/data["'`]/.test(content);
 }
 
 /**
@@ -80,12 +80,12 @@ export async function isProjectSupabaseBacked(projectId: string): Promise<boolea
 }
 
 /**
- * Return a human-readable reason when `content` uses `@doable/data` in a project
+ * Return a human-readable reason when `content` uses `@orbin/data` in a project
  * whose database is a connected Supabase project (and should use
  * `@supabase/supabase-js` instead), or `null` when the file is fine.
  *
  * Cheap: only does the connection lookup for files that actually reference
- * `@doable/data`. Safe to call on every write.
+ * `@orbin/data`. Safe to call on every write.
  */
 export async function supabaseDataMisuseViolation(
   projectId: string,
@@ -95,17 +95,17 @@ export async function supabaseDataMisuseViolation(
   if (!isInspectableSource(relPath)) return null;
   if (typeof content !== "string" || content.length === 0) return null;
 
-  // Fast path — the overwhelming majority of writes never touch @doable/data.
-  if (!usesDoableData(content)) return null;
+  // Fast path — the overwhelming majority of writes never touch @orbin/data.
+  if (!usesOrbinData(content)) return null;
 
   // Candidate: does this project's DB live in a connected Supabase project?
   if (!(await isProjectSupabaseBacked(projectId))) return null;
 
   return (
     "This project's database is a connected Supabase project, so it MUST NOT use " +
-    "the inbuilt per-app database (`@doable/data`) — records would land in a " +
+    "the inbuilt per-app database (`@orbin/data`) — records would land in a " +
     "throwaway PGlite DB instead of the user's Supabase, and their connected " +
-    "Supabase would look empty. Remove the `@doable/data` import and every " +
+    "Supabase would look empty. Remove the `@orbin/data` import and every " +
     "`db.query`/`db.exec`/`data.migrate`/`data.schema` call from this file, and " +
     "use the Supabase client instead:\n\n" +
     "  import { createClient } from \"@supabase/supabase-js\";\n" +
@@ -167,7 +167,7 @@ export async function supabaseNotConnectedViolation(
     "referencing tables that were never created).\n\n" +
     "STOP this turn now: do not write `@supabase/supabase-js` code and do not call " +
     "run_supabase_migration. End with a short message asking the user to finish " +
-    "connecting Supabase in the dialog. Doable will then restart the dev server and " +
+    "connecting Supabase in the dialog. Orbin will then restart the dev server and " +
     "automatically re-prompt you with 'Supabase provisioning complete' — ONLY THEN " +
     "create tables with run_supabase_migration and write the client code using " +
     "import.meta.env.VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY."

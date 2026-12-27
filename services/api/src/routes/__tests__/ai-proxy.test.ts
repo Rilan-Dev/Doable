@@ -1,5 +1,5 @@
 /**
- * Route tests for the runtime AI data plane (/__doable/ai/*).
+ * Route tests for the runtime AI data plane (/__orbin/ai/*).
  *
  * Uses a real project JWT (no DB lookup needed) and stubbed chat / embed
  * provider executors so the auth / tier / validation / streaming / error
@@ -132,7 +132,7 @@ async function consumeSse(res: Response): Promise<Array<{ type: string; data?: u
 test("no model resolved + no project default => 503 PROVIDER_ERROR", async () => {
   __setSettingsResolverForTest(async () => settings());
   __setEngineResolverForTest(async () => null);
-  const res = await req("/__doable/ai/chat", {
+  const res = await req("/__orbin/ai/chat", {
     messages: [{ role: "user", content: "Hi" }],
     stream: false,
   });
@@ -152,7 +152,7 @@ test("non-streaming chat with default model returns content + usage", async () =
     yield { type: "text_delta", data: ", there!" };
     yield { type: "done", data: { usage: { prompt_tokens: 5, completion_tokens: 2 } } };
   });
-  const res = await req("/__doable/ai/chat", {
+  const res = await req("/__orbin/ai/chat", {
     messages: [{ role: "user", content: "Hi" }],
     stream: false,
   });
@@ -173,7 +173,7 @@ test("streaming chat emits text_delta + done SSE frames", async () => {
     yield { type: "text_delta", data: "lo" };
     yield { type: "done", data: { usage: { prompt_tokens: 1, completion_tokens: 2 } } };
   });
-  const res = await req("/__doable/ai/chat", {
+  const res = await req("/__orbin/ai/chat", {
     messages: [{ role: "user", content: "say hi" }],
   });
   assert.equal(res.status, 200);
@@ -193,7 +193,7 @@ test("streaming chat surfaces inline executor error as SSE error frame", async (
     yield { type: "text_delta", data: "before failure" };
     yield { type: "error", data: "provider outage" };
   });
-  const res = await req("/__doable/ai/chat", { messages: [{ role: "user", content: "x" }] });
+  const res = await req("/__orbin/ai/chat", { messages: [{ role: "user", content: "x" }] });
   assert.equal(res.status, 200);
   const events = await consumeSse(res);
   const err = events.find((e) => e.type === "error");
@@ -209,7 +209,7 @@ test("model not in allowlist => 403 MODEL_NOT_ALLOWED", async () => {
     modelAllowlist: ["claude-sonnet-4-6"],
   }));
   __setEngineResolverForTest(async () => ({ model: "gpt-4o-mini" }));
-  const res = await req("/__doable/ai/chat", { messages: [{ role: "user", content: "x" }] });
+  const res = await req("/__orbin/ai/chat", { messages: [{ role: "user", content: "x" }] });
   assert.equal(res.status, 403);
   const j = (await res.json()) as { error: { code: string } };
   assert.equal(j.error.code, "MODEL_NOT_ALLOWED");
@@ -217,7 +217,7 @@ test("model not in allowlist => 403 MODEL_NOT_ALLOWED", async () => {
 
 test("AI disabled flag => 503 AI_DISABLED_FOR_PROJECT", async () => {
   __setSettingsResolverForTest(async () => settings({ enabled: false }));
-  const res = await req("/__doable/ai/chat", { messages: [{ role: "user", content: "x" }] });
+  const res = await req("/__orbin/ai/chat", { messages: [{ role: "user", content: "x" }] });
   assert.equal(res.status, 503);
   const j = (await res.json()) as { error: { code: string } };
   assert.equal(j.error.code, "AI_DISABLED_FOR_PROJECT");
@@ -231,7 +231,7 @@ test("input over maxInputTokens => 400 INPUT_TOO_LARGE", async () => {
   __setEngineResolverForTest(async () => ({ model: "claude-sonnet-4-6" }));
   // 80 chars ≈ 20 tokens, exceeds 10
   const longMessage = "x".repeat(80);
-  const res = await req("/__doable/ai/chat", { messages: [{ role: "user", content: longMessage }] });
+  const res = await req("/__orbin/ai/chat", { messages: [{ role: "user", content: longMessage }] });
   assert.equal(res.status, 400);
   const j = (await res.json()) as { error: { code: string } };
   assert.equal(j.error.code, "INPUT_TOO_LARGE");
@@ -249,7 +249,7 @@ test("pinned system prompt is prepended server-side, never echoed to caller", as
     yield { type: "text_delta", data: "meow" };
     yield { type: "done", data: { usage: { prompt_tokens: 1, completion_tokens: 1 } } };
   });
-  const res = await req("/__doable/ai/chat", {
+  const res = await req("/__orbin/ai/chat", {
     messages: [{ role: "user", content: "hi" }],
     stream: false,
   });
@@ -286,7 +286,7 @@ test("system_prompt_override is concatenated with legacy systemPrompt", async ()
     yield { type: "text_delta", data: "haiku" };
     yield { type: "done", data: { usage: { prompt_tokens: 1, completion_tokens: 1 } } };
   });
-  const res = await req("/__doable/ai/chat", {
+  const res = await req("/__orbin/ai/chat", {
     messages: [{ role: "user", content: "hi" }],
     stream: false,
   });
@@ -307,7 +307,7 @@ test("thinking_visibility=hide strips <think> blocks server-side (non-stream)", 
     yield { type: "text_delta", data: "The answer is 42." };
     yield { type: "done", data: { usage: { prompt_tokens: 1, completion_tokens: 2 } } };
   });
-  const res = await req("/__doable/ai/chat", {
+  const res = await req("/__orbin/ai/chat", {
     messages: [{ role: "user", content: "x" }],
     stream: false,
   });
@@ -328,7 +328,7 @@ test("UNSET thinking_visibility defaults to hide and strips <think> (OOB)", asyn
     yield { type: "text_delta", data: "Visible answer." };
     yield { type: "done", data: { usage: { prompt_tokens: 1, completion_tokens: 2 } } };
   });
-  const res = await req("/__doable/ai/chat", {
+  const res = await req("/__orbin/ai/chat", {
     messages: [{ role: "user", content: "x" }],
     stream: false,
   });
@@ -349,7 +349,7 @@ test("thinking_visibility=auto passes <think> through to the SDK", async () => {
     yield { type: "text_delta", data: "<think>sneaky</think>visible" };
     yield { type: "done", data: { usage: { prompt_tokens: 1, completion_tokens: 1 } } };
   });
-  const res = await req("/__doable/ai/chat", {
+  const res = await req("/__orbin/ai/chat", {
     messages: [{ role: "user", content: "x" }],
     stream: false,
   });
@@ -358,14 +358,14 @@ test("thinking_visibility=auto passes <think> through to the SDK", async () => {
 });
 
 test("streaming chat with empty messages => 400 PARAMS_INVALID", async () => {
-  const res = await req("/__doable/ai/chat", { messages: [] });
+  const res = await req("/__orbin/ai/chat", { messages: [] });
   assert.equal(res.status, 400);
   const j = (await res.json()) as { error: { code: string } };
   assert.equal(j.error.code, "PARAMS_INVALID");
 });
 
 test("missing Authorization header => 401 UNAUTHORIZED", async () => {
-  const res = await app.request("/__doable/ai/chat", {
+  const res = await app.request("/__orbin/ai/chat", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "http://localhost" },
     body: JSON.stringify({ messages: [{ role: "user", content: "x" }] }),
@@ -376,7 +376,7 @@ test("missing Authorization header => 401 UNAUTHORIZED", async () => {
 });
 
 test("invalid Bearer JWT => 401 UNAUTHORIZED", async () => {
-  const res = await app.request("/__doable/ai/chat", {
+  const res = await app.request("/__orbin/ai/chat", {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -389,7 +389,7 @@ test("invalid Bearer JWT => 401 UNAUTHORIZED", async () => {
 });
 
 test("malformed messages entry => 400 PARAMS_INVALID", async () => {
-  const res = await req("/__doable/ai/chat", {
+  const res = await req("/__orbin/ai/chat", {
     messages: [{ role: "not-a-real-role", content: "x" }],
   });
   assert.equal(res.status, 400);
@@ -400,27 +400,27 @@ test("too many messages => 400 PARAMS_INVALID", async () => {
     role: "user" as const,
     content: `m${i}`,
   }));
-  const res = await req("/__doable/ai/chat", { messages });
+  const res = await req("/__orbin/ai/chat", { messages });
   assert.equal(res.status, 400);
 });
 
 // ── /embed tests ───────────────────────────────────────────────────────────
 
 test("embed empty texts => 400 PARAMS_INVALID", async () => {
-  const res = await req("/__doable/ai/embed", { texts: [] });
+  const res = await req("/__orbin/ai/embed", { texts: [] });
   assert.equal(res.status, 400);
   const j = (await res.json()) as { error: { code: string } };
   assert.equal(j.error.code, "PARAMS_INVALID");
 });
 
 test("embed non-string entries => 400 PARAMS_INVALID", async () => {
-  const res = await req("/__doable/ai/embed", { texts: [123 as unknown as string] });
+  const res = await req("/__orbin/ai/embed", { texts: [123 as unknown as string] });
   assert.equal(res.status, 400);
 });
 
 test("embed too many texts => 400 PARAMS_INVALID", async () => {
   const texts = Array.from({ length: 200 }, (_, i) => `text${i}`);
-  const res = await req("/__doable/ai/embed", { texts });
+  const res = await req("/__orbin/ai/embed", { texts });
   assert.equal(res.status, 400);
 });
 
@@ -439,7 +439,7 @@ test("embed propagates executor result as ok envelope", async () => {
       prompt_tokens: 7,
     };
   });
-  const res = await req("/__doable/ai/embed", { texts: ["alpha", "beta"] });
+  const res = await req("/__orbin/ai/embed", { texts: ["alpha", "beta"] });
   assert.equal(res.status, 200);
   const j = (await res.json()) as {
     ok: boolean;
@@ -458,7 +458,7 @@ test("embed surfaces executor errors as 503 PROVIDER_ERROR envelope", async () =
   __setEmbedExecutorForTest(async () => {
     throw new Error("upstream down");
   });
-  const res = await req("/__doable/ai/embed", { texts: ["x"] });
+  const res = await req("/__orbin/ai/embed", { texts: ["x"] });
   assert.equal(res.status, 503);
   const j = (await res.json()) as { ok: boolean; error: { code: string; message: string } };
   assert.equal(j.ok, false);
@@ -468,7 +468,7 @@ test("embed surfaces executor errors as 503 PROVIDER_ERROR envelope", async () =
 
 test("embed returns 503 EMBEDDING_NOT_CONFIGURED when no provider configured anywhere", async () => {
   __setEmbeddingResolverForTest(async () => null);
-  const res = await req("/__doable/ai/embed", { texts: ["x"] });
+  const res = await req("/__orbin/ai/embed", { texts: ["x"] });
   assert.equal(res.status, 503);
   const j = (await res.json()) as { error: { code: string } };
   assert.equal(j.error.code, "EMBEDDING_NOT_CONFIGURED");
@@ -476,11 +476,11 @@ test("embed returns 503 EMBEDDING_NOT_CONFIGURED when no provider configured any
 
 // ── CORS preflight ─────────────────────────────────────────────────────────
 
-test("OPTIONS /__doable/ai/* returns 204 with CORS headers", async () => {
-  const res = await app.request("/__doable/ai/chat", { method: "OPTIONS" });
+test("OPTIONS /__orbin/ai/* returns 204 with CORS headers", async () => {
+  const res = await app.request("/__orbin/ai/chat", { method: "OPTIONS" });
   assert.equal(res.status, 204);
   assert.equal(res.headers.get("access-control-allow-methods"), "POST, OPTIONS");
-  assert.match(res.headers.get("access-control-allow-headers") ?? "", /x-doable-app-user/);
+  assert.match(res.headers.get("access-control-allow-headers") ?? "", /x-orbin-app-user/);
 });
 
 // ── Pure helper logic ──────────────────────────────────────────────────────
@@ -500,10 +500,10 @@ test("toolNotAllowed: JWT auth is unrestricted, api-key respects allowedTools", 
   assert.equal(toolNotAllowed(unrestricted, "embed"), false);
 });
 
-test("appUserId honors x-doable-app-user only for server-tier api keys", () => {
+test("appUserId honors x-orbin-app-user only for server-tier api keys", () => {
   function fakeCtx(headerVal?: string) {
     return {
-      req: { header: (n: string) => (n === "x-doable-app-user" ? headerVal : undefined) },
+      req: { header: (n: string) => (n === "x-orbin-app-user" ? headerVal : undefined) },
     } as unknown as Parameters<typeof appUserId>[0];
   }
   const server = { authMode: "api-key", tier: "server", userId: "u1" } as ResolvedAuth;

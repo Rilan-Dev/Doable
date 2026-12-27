@@ -2,8 +2,8 @@
  * Provider discovery types and helper functions.
  */
 
-import { PROVIDER_BY_ID } from "@doable/shared/ai/provider-catalog.js";
-import type { ProviderPreset, ModelPreset } from "@doable/shared/ai/provider-types.js";
+import { PROVIDER_BY_ID } from "@orbin/shared/ai/provider-catalog.js";
+import type { ProviderPreset, ModelPreset } from "@orbin/shared/ai/provider-types.js";
 
 // ─── Types ─────────────────────────────────────────────
 

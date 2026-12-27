@@ -52,7 +52,7 @@ export default function MarketplaceListingPage({ params }: { params: Promise<{ s
         // workspace sorted first, which on accounts with multiple ws
         // meant installs went to the wrong place.
         const activeId = typeof window !== "undefined"
-          ? localStorage.getItem("doable_active_workspace_id")
+          ? localStorage.getItem("orbin_active_workspace_id")
           : null;
         const active = activeId ? res.data.find((w) => w.id === activeId) : null;
         setWorkspace(active ?? res.data[0] ?? null);
@@ -67,7 +67,7 @@ export default function MarketplaceListingPage({ params }: { params: Promise<{ s
     if (next) {
       setWorkspace(next);
       if (typeof window !== "undefined") {
-        localStorage.setItem("doable_active_workspace_id", next.id);
+        localStorage.setItem("orbin_active_workspace_id", next.id);
       }
     }
   };
@@ -298,7 +298,7 @@ export default function MarketplaceListingPage({ params }: { params: Promise<{ s
               {listing.skill_count > 0 && (
                 <li className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-muted-foreground">
-                    <Sparkles className="w-4 h-4 text-violet-400" /> Skills
+                    <Sparkles className="w-4 h-4 text-brand-400" /> Skills
                   </span>
                   <span className="font-medium text-foreground">{listing.skill_count}</span>
                 </li>

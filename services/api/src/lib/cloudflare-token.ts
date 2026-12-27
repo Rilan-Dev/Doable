@@ -16,14 +16,14 @@
  * cannot proceed without a token surface their own "creds missing" path.
  */
 import { sql } from "../db/index.js";
-import { platformSettingQueries, PLATFORM_SETTING_KEYS } from "@doable/db";
+import { platformSettingQueries, PLATFORM_SETTING_KEYS } from "@orbin/db";
 import { encryptWithKek, decryptWithKek } from "./envelope-crypto.js";
 
 const platformSettings = platformSettingQueries(sql);
 
 // ─── At-rest encryption for sensitive platform_settings values ─────────
 // Sensitive keys (cf_api_token) are stored as `enc:v1:<base64>`. The base64
-// payload is a HEADER_VERSION_KEK envelope from envelope-crypto.ts so DOABLE_KEK
+// payload is a HEADER_VERSION_KEK envelope from envelope-crypto.ts so ORBIN_KEK
 // rotation goes through the existing path. Non-sensitive keys (dns_mode) stay
 // plaintext — encrypting them adds no value and makes debugging harder.
 //

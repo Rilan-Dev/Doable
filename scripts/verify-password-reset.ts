@@ -5,7 +5,7 @@
  * if DB is reachable it inserts a token; if not, the handler swallows
  * the error and still returns the generic envelope.
  *
- * Usage: `pnpm --filter @doable/api exec tsx scripts/verify-password-reset.ts`
+ * Usage: `pnpm --filter @orbin/api exec tsx scripts/verify-password-reset.ts`
  * from services/api or with full path from repo root.
  */
 import { Hono } from "hono";
@@ -29,10 +29,10 @@ async function probe(path: string, body: unknown): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  await probe("/auth/password-reset", { email: "qa-owner@doable.test" });
+  await probe("/auth/password-reset", { email: "qa-owner@orbin.test" });
   await probe("/auth/password-reset", { email: "x@x" });
   await probe("/auth/password-reset", {});
-  await probe("/auth/forgot-password", { email: "qa-owner@doable.test" });
+  await probe("/auth/forgot-password", { email: "qa-owner@orbin.test" });
 }
 
 void main();

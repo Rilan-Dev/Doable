@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Doable",
+  title: "Privacy Policy | Orbin",
   description:
-    "How Doable Works LLC collects, uses, and protects your personal information.",
+    "How Orbin Works LLC collects, uses, and protects your personal information.",
 };
 
 export default function PrivacyPage() {
@@ -15,10 +15,10 @@ export default function PrivacyPage() {
       </p>
 
       <p>
-        This Privacy Policy explains how <strong>Doable Works LLC</strong>{" "}
-        (&ldquo;Doable,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or
+        This Privacy Policy explains how <strong>Orbin Works LLC</strong>{" "}
+        (&ldquo;Orbin,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or
         &ldquo;our&rdquo;) collects, uses, and protects information when you use
-        the Doable platform at doable.me, dev.doable.me, and related services
+        the Orbin platform at orbin.example, dev.orbin.example, and related services
         (the &ldquo;Service&rdquo;).
       </p>
 
@@ -71,7 +71,7 @@ export default function PrivacyPage() {
         </li>
         <li>Stripe for billing and subscription status</li>
         <li>
-          Integration partners that you authorize Doable to connect with on your
+          Integration partners that you authorize Orbin to connect with on your
           behalf
         </li>
       </ul>
@@ -156,7 +156,7 @@ export default function PrivacyPage() {
           to protect rights, property, or safety
         </li>
         <li>
-          <strong>In a business transfer</strong> if Doable Works LLC is
+          <strong>In a business transfer</strong> if Orbin Works LLC is
           acquired, merged, or sells assets, in which case we will provide
           notice
         </li>
@@ -185,7 +185,7 @@ export default function PrivacyPage() {
       <p>
         No system is 100% secure. If you suspect a security issue, please
         contact{" "}
-        <a href="mailto:security@doable.me">security@doable.me</a>.
+        <a href="mailto:security@orbin.example">security@orbin.example</a>.
       </p>
 
       <h2>7. Your Rights</h2>
@@ -201,13 +201,13 @@ export default function PrivacyPage() {
       </ul>
       <p>
         To exercise these rights, email{" "}
-        <a href="mailto:privacy@doable.me">privacy@doable.me</a>. We will respond
+        <a href="mailto:privacy@orbin.example">privacy@orbin.example</a>. We will respond
         within 30 days.
       </p>
 
       <h2>8. International Transfers</h2>
       <p>
-        Doable Works LLC is based in the United States. If you access the
+        Orbin Works LLC is based in the United States. If you access the
         Service from outside the U.S., your information may be transferred to,
         stored, and processed in the U.S. or other countries where our service
         providers operate. Where required, we use Standard Contractual Clauses
@@ -219,7 +219,7 @@ export default function PrivacyPage() {
         The Service is not intended for children under 13. We do not knowingly
         collect personal information from children under 13. If you believe a
         child has provided us with personal information, please contact{" "}
-        <a href="mailto:privacy@doable.me">privacy@doable.me</a> and we will
+        <a href="mailto:privacy@orbin.example">privacy@orbin.example</a> and we will
         delete it.
       </p>
 
@@ -230,7 +230,7 @@ export default function PrivacyPage() {
         opt out of &ldquo;sales&rdquo; or &ldquo;sharing&rdquo; of personal
         information. We do not sell personal information. To exercise California
         rights, email{" "}
-        <a href="mailto:privacy@doable.me">privacy@doable.me</a>.
+        <a href="mailto:privacy@orbin.example">privacy@orbin.example</a>.
       </p>
 
       <h2>11. European Economic Area Rights (GDPR)</h2>
@@ -254,12 +254,12 @@ export default function PrivacyPage() {
       <p>
         Questions or requests about this Privacy Policy? Contact our privacy
         team at{" "}
-        <a href="mailto:privacy@doable.me">privacy@doable.me</a>.
+        <a href="mailto:privacy@orbin.example">privacy@orbin.example</a>.
       </p>
       <p>
-        <strong>Doable Works LLC</strong>
+        <strong>Orbin Works LLC</strong>
         <br />
-        Email: <a href="mailto:privacy@doable.me">privacy@doable.me</a>
+        Email: <a href="mailto:privacy@orbin.example">privacy@orbin.example</a>
       </p>
     </>
   );

@@ -38,7 +38,7 @@ export function traceQuery(queryText: string, durationMs: number, error?: string
     return;
   }
 
-  if (process.env.DOABLE_DB_TRACE === "1") {
+  if (process.env.ORBIN_DB_TRACE === "1") {
     console.log(`[DB:${seq}] ${durationMs}ms OK ${normalized} rows=${rowCount ?? "?"}`);
   }
 }

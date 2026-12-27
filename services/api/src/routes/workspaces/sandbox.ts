@@ -1,5 +1,5 @@
 /**
- * Workspace sandbox HTTP endpoints — consumed by the doable-CLI per
+ * Workspace sandbox HTTP endpoints — consumed by the orbin-CLI per
  * SandboxAgnosticSandboxingPRD ch 10.
  *
  *   GET    /workspaces/:wsId/sandbox/settings           — read defaults
@@ -127,7 +127,7 @@ workspaceSandboxRoutes.get("/:wsId/sandbox/profiles/:key", async (c) => {
     workspaceId: wsId,
     userId,
     sessionId: "_preview",
-    hardening: (process.env.DOABLE_HARDENING_LEVEL as any) ?? "dev",
+    hardening: (process.env.ORBIN_HARDENING_LEVEL as any) ?? "dev",
   }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
   return c.json({ profile });
 });

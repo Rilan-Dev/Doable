@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Doable bare-metal launcher — starts api / web / ws inside the `doable`
+# Orbin bare-metal launcher — starts api / web / ws inside the `orbin`
 # tmux session. Wired into systemd via `deployment/server-setup.sh` Step 12
 # as `ExecStart=${INSTALL_DIR}/start.sh`. Idempotent: re-running while the
 # session already exists is a no-op (RemainAfterExit=yes keeps systemd happy).
@@ -21,7 +21,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-SESSION="${DOABLE_TMUX_SESSION:-doable}"
+SESSION="${ORBIN_TMUX_SESSION:-orbin}"
 
 if tmux has-session -t "$SESSION" 2>/dev/null; then
   echo "[start.sh] tmux session '$SESSION' already running — nothing to do"
@@ -32,28 +32,28 @@ fi
 # launching the web pane. setup-server.sh's `pnpm build` step can land
 # .next/ as root-owned, then `next dev --turbopack` in the web pane hits
 # EACCES on `mkdir .next/dev` and crashes — dashboard surfaces a 502 from
-# cloudflared. The sudoers entry at /etc/sudoers.d/doable-sandbox permits
+# cloudflared. The sudoers entry at /etc/sudoers.d/orbin-sandbox permits
 # this exact chown form. Failures here are best-effort (|| true) so a
 # fresh install with no prior .next/ doesn't break.
 for d in "$SCRIPT_DIR/apps/web/.next" "$SCRIPT_DIR/apps/web/.turbo"; do
   if [ -d "$d" ]; then
-    sudo -n /usr/bin/chown -R doable:doable "$d" 2>/dev/null \
-      || sudo -n /bin/chown -R doable:doable "$d" 2>/dev/null \
+    sudo -n /usr/bin/chown -R orbin:orbin "$d" 2>/dev/null \
+      || sudo -n /bin/chown -R orbin:orbin "$d" 2>/dev/null \
       || echo "[start.sh] WARN: could not chown $d — web pane may EACCES"
   fi
 done
 # .env ownership self-heal: a root-side operation (e.g. setup-server.sh re-run)
-# can leave .env owned by root, making it unreadable to the `doable` user so
+# can leave .env owned by root, making it unreadable to the `orbin` user so
 # api/ws die on startup. Best-effort chown here keeps that from causing a pane
 # crash on every subsequent systemd start.
 if [ -f "$SCRIPT_DIR/.env" ]; then
-  sudo -n /usr/bin/chown doable:doable "$SCRIPT_DIR/.env" 2>/dev/null \
-    || sudo -n /bin/chown doable:doable "$SCRIPT_DIR/.env" 2>/dev/null \
+  sudo -n /usr/bin/chown orbin:orbin "$SCRIPT_DIR/.env" 2>/dev/null \
+    || sudo -n /bin/chown orbin:orbin "$SCRIPT_DIR/.env" 2>/dev/null \
     || echo "[start.sh] WARN: could not chown .env — api/ws may fail to read it"
 fi
 
 tmux new-session -d -s "$SESSION" -n api -x 200 -y 50
-tmux send-keys -t "${SESSION}:api" "bash run-service.sh api http://127.0.0.1:4000/health 'pnpm --filter @doable/api dev'" C-m
+tmux send-keys -t "${SESSION}:api" "bash run-service.sh api http://127.0.0.1:4000/health 'pnpm --filter @orbin/api dev'" C-m
 
 tmux new-window -t "$SESSION" -n web
 # Use the Next.js standalone production server, not `next dev --turbopack`.
@@ -71,9 +71,9 @@ tmux new-window -t "$SESSION" -n web
 tmux send-keys -t "${SESSION}:web" "bash run-service.sh web http://127.0.0.1:3000/ 'cd apps/web/.next/standalone && HOSTNAME=127.0.0.1 PORT=3000 NODE_ENV=production node apps/web/server.js'" C-m
 
 tmux new-window -t "$SESSION" -n ws
-tmux send-keys -t "${SESSION}:ws" "bash run-service.sh ws - 'pnpm --filter @doable/ws dev'" C-m
+tmux send-keys -t "${SESSION}:ws" "bash run-service.sh ws - 'pnpm --filter @orbin/ws dev'" C-m
 
 tmux new-window -t "$SESSION" -n notebooklm
 tmux send-keys -t "${SESSION}:notebooklm" "bash run-service.sh notebooklm http://127.0.0.1:3001/health 'node mcp-servers/notebooklm/server/dist/server.js'" C-m
 
-echo "[start.sh] doable tmux session started with 4 windows (api, web, ws, notebooklm). Attach: tmux a -t doable"
+echo "[start.sh] orbin tmux session started with 4 windows (api, web, ws, notebooklm). Attach: tmux a -t orbin"

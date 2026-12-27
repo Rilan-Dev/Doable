@@ -1,6 +1,6 @@
-# Contributing to Doable
+# Contributing to Orbin
 
-Thank you for your interest in contributing to Doable! This guide will help you get started.
+Thank you for your interest in contributing to Orbin! This guide will help you get started.
 
 ## Code of Conduct
 
@@ -18,8 +18,8 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 
 ```bash
 # Clone the repo
-git clone https://github.com/doable-me/doable.git
-cd doable
+git clone https://github.com/Rilan-Dev/Doable.git orbin
+cd orbin
 
 # Install dependencies
 pnpm install
@@ -96,7 +96,7 @@ refactor: simplify OAuth token refresh logic
 ## Project Structure
 
 ```
-doable/
+orbin/
 ├── apps/web/           # Next.js frontend
 ├── services/api/       # Hono REST API
 ├── services/ws/        # WebSocket server (Yjs CRDT)
@@ -111,7 +111,7 @@ doable/
 
 ## Reporting Bugs
 
-Use [GitHub Issues](https://github.com/doable-me/doable/issues) with the **bug** label. Include:
+Use [GitHub Issues](https://github.com/Rilan-Dev/Doable/issues) with the **bug** label. Include:
 
 - Steps to reproduce
 - Expected vs actual behavior
@@ -120,7 +120,7 @@ Use [GitHub Issues](https://github.com/doable-me/doable/issues) with the **bug**
 
 ## Requesting Features
 
-Open a [GitHub Issue](https://github.com/doable-me/doable/issues) with the **enhancement** label. Describe:
+Open a [GitHub Issue](https://github.com/Rilan-Dev/Doable/issues) with the **enhancement** label. Describe:
 
 - The problem you're trying to solve
 - Your proposed solution

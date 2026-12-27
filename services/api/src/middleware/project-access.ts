@@ -13,7 +13,7 @@
 
 import { createMiddleware } from "hono/factory";
 import { sql } from "../db/index.js";
-import { projectQueries, workspaceQueries } from "@doable/db";
+import { projectQueries, workspaceQueries } from "@orbin/db";
 import type { AuthEnv } from "./auth.js";
 
 const projects = projectQueries(sql);

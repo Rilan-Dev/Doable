@@ -49,7 +49,7 @@ export function VersionItem({
             : version.bookmarked
               ? "border-amber-400 bg-amber-50"
               : version.type === "ai"
-                ? "border-purple-400 bg-purple-50 dark:bg-purple-950"
+                ? "border-brand-400 bg-brand-50 dark:bg-brand-950"
                 : version.type === "sync"
                   ? "border-green-400 bg-green-50 dark:bg-green-950"
                   : version.type === "restore"
@@ -62,7 +62,7 @@ export function VersionItem({
         ) : version.bookmarked ? (
           <Star className="h-2 w-2 text-amber-500 fill-amber-500" />
         ) : version.type === "ai" ? (
-          <Sparkles className="h-2.5 w-2.5 text-purple-500" />
+          <Sparkles className="h-2.5 w-2.5 text-brand-500" />
         ) : version.type === "user" ? (
           <Pencil className="h-2.5 w-2.5 text-blue-500" />
         ) : version.type === "sync" ? (

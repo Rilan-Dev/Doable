@@ -10,7 +10,7 @@ export const DASHBOARD_EVENTS = {
   WORKSPACE_CHANGED: "dashboard:workspace-changed",
 } as const;
 
-export const PROJECT_DRAG_TYPE = "application/x-doable-project";
+export const PROJECT_DRAG_TYPE = "application/x-orbin-project";
 
 export type DashboardFilter = "all" | "starred" | "created-by-me" | "shared";
 

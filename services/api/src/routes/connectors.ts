@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../db/index.js";
-import { connectorQueries, workspaceQueries } from "@doable/db";
+import { connectorQueries, workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { getConnectorManager } from "../mcp/connector-manager.js";
 import { discoverMcpServer } from "../mcp/discovery.js";
@@ -135,7 +135,7 @@ connectorRoutes.get("/:workspaceId/connectors", async (c) => {
   // The per-app database connector (builtin:data) is provisioned PER PROJECT —
   // one mcp_connectors row per project (scope='project'), by design, because
   // each project owns its own PGlite database. This settings list is a
-  // per-server display, so without de-duplication "Doable Per-App Database"
+  // per-server display, so without de-duplication "Orbin Per-App Database"
   // shows up once per project (4 projects -> 4 identical rows). Collapse those
   // built-in per-project rows to a single representative entry. When a
   // projectId is in scope, prefer that project's own row.
@@ -712,7 +712,7 @@ function renderMcpOAuthResult(opts: {
   <script>
     if (window.opener) {
       window.opener.postMessage({
-        type: "doable:mcp-oauth-complete",
+        type: "orbin:mcp-oauth-complete",
         success: ${opts.success},
         error: ${opts.error ? JSON.stringify(opts.error) : "null"},
         connectorName: ${opts.connectorName ? JSON.stringify(opts.connectorName) : "null"}

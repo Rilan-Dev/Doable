@@ -13,7 +13,7 @@ __pycache__/
 *.lock
 .env
 .env.*
-.doable/
+.orbin/
 `;
 
 export function isGitRepo(projectPath: string): boolean {
@@ -22,8 +22,8 @@ export function isGitRepo(projectPath: string): boolean {
 
 export async function initRepo(projectPath: string): Promise<void> {
   await execGit(projectPath, ["init", "-b", "main"]);
-  await execGit(projectPath, ["config", "user.name", "Doable"]);
-  await execGit(projectPath, ["config", "user.email", "noreply@doable.me"]);
+  await execGit(projectPath, ["config", "user.name", "Orbin"]);
+  await execGit(projectPath, ["config", "user.email", "noreply@orbin.example"]);
 
   const gitignorePath = join(projectPath, ".gitignore");
   if (!existsSync(gitignorePath)) {
@@ -34,7 +34,7 @@ export async function initRepo(projectPath: string): Promise<void> {
   await execGit(projectPath, [
     "commit",
     "-m",
-    "Initial commit\n\nDoable-Type: init",
+    "Initial commit\n\nOrbin-Type: init",
     "--allow-empty",
   ]);
 }

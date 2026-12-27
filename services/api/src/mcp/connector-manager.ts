@@ -2,7 +2,7 @@ import type { McpConnectorConfig, McpToolDefinition, ResolvedMcpTool, McpToolCal
 import { McpClient } from "./client.js";
 import { createTransport } from "./transport.js";
 import { refreshMcpAccessToken } from "./oauth.js";
-import { connectorQueries } from "@doable/db";
+import { connectorQueries } from "@orbin/db";
 import { sql } from "../db/index.js";
 
 /** Thrown when an OAuth MCP connector's credentials have been invalidated by the

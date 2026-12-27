@@ -7,7 +7,7 @@ import { apiFetch } from "@/lib/api";
 /**
  * Platform-default embedding provider panel.
  *
- * The Doable admin configures this once (during /setup or here). All
+ * The Orbin admin configures this once (during /setup or here). All
  * workspaces inherit it silently. End users never see this — they just
  * ask the AI to build a chatbot and the runtime picks the embedding
  * provider via resolveEmbeddingEngine() which walks
@@ -176,7 +176,7 @@ export function EmbeddingProviderPanel() {
               <div className="mt-3 flex items-center gap-2 text-xs">
                 <AlertCircle className="h-3.5 w-3.5 text-yellow-500" />
                 <span className="text-yellow-500">
-                  Not configured — calls to /__doable/ai/embed will return EMBEDDING_NOT_CONFIGURED
+                  Not configured — calls to /__orbin/ai/embed will return EMBEDDING_NOT_CONFIGURED
                 </span>
               </div>
             )}

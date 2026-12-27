@@ -2,7 +2,7 @@
 
 /**
  * Thin API client for the Database settings tab.
- * All data-plane calls go through /__doable/data/* with the minted data token.
+ * All data-plane calls go through /__orbin/data/* with the minted data token.
  * The management-plane call (minting the token) uses the standard apiFetch.
  */
 
@@ -72,14 +72,14 @@ async function dataFetch<T>(
   token: string,
   body: unknown,
 ): Promise<T> {
-  const res = await fetch(`${apiBase}/__doable/data/${path}`, {
+  const res = await fetch(`${apiBase}/__orbin/data/${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${token}`,
-      // Required by the /__doable/data/* guard (PARAMS_INVALID without it).
-      "x-doable-data-api": "1",
-      "x-doable-surface": "settings-ui",
+      // Required by the /__orbin/data/* guard (PARAMS_INVALID without it).
+      "x-orbin-data-api": "1",
+      "x-orbin-surface": "settings-ui",
     },
     body: JSON.stringify(body),
   });
@@ -90,7 +90,7 @@ async function dataFetch<T>(
   return res.json() as Promise<T>;
 }
 
-// Raw query response from /__doable/data/query (data-worker contract).
+// Raw query response from /__orbin/data/query (data-worker contract).
 interface RawQueryResult {
   ok: boolean;
   rows: Record<string, unknown>[];

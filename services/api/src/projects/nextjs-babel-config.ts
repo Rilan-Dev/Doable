@@ -1,6 +1,6 @@
 /**
- * Helper for installing the doable visual-edit Babel plugin into a Next.js
- * project. Drops the CommonJS plugin under `<projectPath>/.doable/` and
+ * Helper for installing the orbin visual-edit Babel plugin into a Next.js
+ * project. Drops the CommonJS plugin under `<projectPath>/.orbin/` and
  * writes a `.babelrc.json` at the project root that references it.
  *
  * Trade-off: adding `.babelrc.json` switches Next.js from SWC (Rust-native,
@@ -20,16 +20,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BABELRC = JSON.stringify(
   {
     presets: ["next/babel"],
-    plugins: ["./.doable/babel-plugin-source-annotations.cjs"],
+    plugins: ["./.orbin/babel-plugin-source-annotations.cjs"],
   },
   null,
   2,
 );
 
 export async function ensureNextjsBabelPlugin(projectPath: string): Promise<void> {
-  const doableDir = path.join(projectPath, ".doable");
-  await mkdir(doableDir, { recursive: true });
-  const dest = path.join(doableDir, "babel-plugin-source-annotations.cjs");
+  const orbinDir = path.join(projectPath, ".orbin");
+  await mkdir(orbinDir, { recursive: true });
+  const dest = path.join(orbinDir, "babel-plugin-source-annotations.cjs");
   if (!existsSync(dest)) {
     const src = path.join(__dirname, "babel-plugin-source-annotations.cjs");
     await copyFile(src, dest);

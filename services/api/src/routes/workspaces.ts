@@ -1,11 +1,11 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { sql } from "../db/index.js";
-import { workspaceQueries, userQueries, environmentQueries } from "@doable/db";
+import { workspaceQueries, userQueries, environmentQueries } from "@orbin/db";
 import { type AuthEnv } from "../middleware/auth.js";
 import { authMiddlewareWithRls } from "../middleware/rls.js";
 import { requireRole } from "../middleware/workspace-role.js";
-import { SLUG_REGEX, SLUG_MIN_LENGTH, SLUG_MAX_LENGTH, type WorkspacePlan } from "@doable/shared";
+import { SLUG_REGEX, SLUG_MIN_LENGTH, SLUG_MAX_LENGTH, type WorkspacePlan } from "@orbin/shared";
 import { getEffectivePlanLimits } from "./admin-plan-limits.js";
 import { sendTemplatedEmail } from "../lib/email.js";
 import { ensureBuiltinConnectorsForWorkspace } from "../mcp/builtin-connectors.js";

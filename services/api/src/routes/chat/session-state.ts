@@ -35,7 +35,7 @@ export const activeRequests = new Map<string, { mode: string; startedAt: number 
  * Evict all cached chat sessions for a project so the next chat message
  * creates a fresh session that picks up updated context (identity.md,
  * soul.md, instructions.md, knowledge.md etc.). Without this, edits to
- * `.doable/*.md` only take effect after the user manually starts a new
+ * `.orbin/*.md` only take effect after the user manually starts a new
  * session — the AI keeps using the old system prompt.
  */
 export function evictProjectSessions(projectId: string): number {

@@ -1,9 +1,9 @@
 #!/bin/bash
 # ╔══════════════════════════════════════════════════════════════════════╗
-# ║  /opt/doable/bin/sandbox-spawn — privileged sandbox-drop wrapper     ║
+# ║  /opt/orbin/bin/sandbox-spawn — privileged sandbox-drop wrapper     ║
 # ║                                                                      ║
 # ║  Installed by deployment/server-setup.sh (root:root mode 0755).      ║
-# ║  Invoked by the unprivileged `doable` API user via sudo (NOPASSWD)   ║
+# ║  Invoked by the unprivileged `orbin` API user via sudo (NOPASSWD)   ║
 # ║  to drop into a per-project UID for dev-server / build spawns.       ║
 # ║                                                                      ║
 # ║  Sole privileged operation: setpriv --reuid/--regid/--clear-groups   ║
@@ -14,7 +14,7 @@
 # ╚══════════════════════════════════════════════════════════════════════╝
 #
 # Usage:
-#   sudo /opt/doable/bin/sandbox-spawn <uid> <project_id> <command> [args...]
+#   sudo /opt/orbin/bin/sandbox-spawn <uid> <project_id> <command> [args...]
 #
 # Exit codes:
 #   1   - argument / validation failure (rejected before privilege drop)
@@ -34,7 +34,7 @@ die() {
 
 # ─── Hard-coded constants (server-setup.sh sed-rewrites PROJECTS_PREFIX
 #     to match INSTALL_DIR/services/api/projects at install time) ───────
-PROJECTS_PREFIX="/opt/doable/services/api/projects"
+PROJECTS_PREFIX="/opt/orbin/services/api/projects"
 NODE_BIN="/usr/bin/node"
 BWRAP_BIN="/usr/bin/bwrap"
 MIN_UID=10001

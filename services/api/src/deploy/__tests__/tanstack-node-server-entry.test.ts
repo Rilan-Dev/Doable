@@ -17,7 +17,7 @@ import { TANSTACK_NODE_SERVER_ENTRY } from "../tanstack-node-server-entry.js";
  */
 describe("TANSTACK_NODE_SERVER_ENTRY (deploy node server)", () => {
   it("serves SSR and static client assets, listening on PORT/HOST", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "doable-ts-shim-"));
+    const dir = await mkdtemp(join(tmpdir(), "orbin-ts-shim-"));
     let proc: ChildProcess | undefined;
     try {
       await mkdir(join(dir, "dist", "server"), { recursive: true });

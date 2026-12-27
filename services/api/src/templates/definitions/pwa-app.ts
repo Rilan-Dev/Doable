@@ -14,7 +14,7 @@ export const pwaAppTemplate: TemplateDefinition = {
   codeFiles: {
     "package.json": JSON.stringify(
       {
-        name: "doable-pwa",
+        name: "orbin-pwa",
         private: true,
         version: "0.0.1",
         type: "module",
@@ -69,7 +69,7 @@ export default defineConfig({
       manifest: {
         name: "My App",
         short_name: "MyApp",
-        description: "A fast, installable app built with Doable",
+        description: "A fast, installable app built with Orbin",
         theme_color: "#6366f1",
         background_color: "#ffffff",
         display: "standalone",
@@ -210,11 +210,11 @@ export {};
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#g)"/>
-  <text x="600" y="330" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="56" font-weight="600" fill="#f8fafc">Built with Doable</text>
+  <text x="600" y="330" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="56" font-weight="600" fill="#f8fafc">Built with Orbin</text>
 </svg>
 `,
 
-    "public/robots.txt": `# Published Doable apps are public by default.
+    "public/robots.txt": `# Published Orbin apps are public by default.
 User-agent: *
 Allow: /
 `,
@@ -231,16 +231,16 @@ Allow: /
 
     <!-- SEO: replace title/description with real copy for THIS app, and
          keep the og:/twitter: copies in sync with them. -->
-    <meta name="description" content="An app built with Doable." />
+    <meta name="description" content="An app built with Orbin." />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="My App" />
-    <meta property="og:description" content="An app built with Doable." />
+    <meta property="og:description" content="An app built with Orbin." />
     <meta property="og:image" content="/og-image.svg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="My App" />
-    <meta name="twitter:description" content="An app built with Doable." />
+    <meta name="twitter:description" content="An app built with Orbin." />
     <meta name="twitter:image" content="/og-image.svg" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -278,7 +278,7 @@ class ErrorBoundary extends React.Component<
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     try {
       window.parent.postMessage({
-        type: "doable-preview-error",
+        type: "orbin-preview-error",
         errors: [{
           message: error.message,
           source: info.componentStack || "",
@@ -314,7 +314,7 @@ class ErrorBoundary extends React.Component<
               Making improvements...
             </h2>
             <p style={{ fontSize: "14px", color: "#6b7280", margin: "0 0 24px", lineHeight: 1.5 }}>
-              Doable is automatically fixing this. The preview will update in a moment.
+              Orbin is automatically fixing this. The preview will update in a moment.
             </p>
             <button
               onClick={() => window.location.reload()}

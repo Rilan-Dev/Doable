@@ -9,8 +9,8 @@
  *   import { DoCoreServer } from "docore";
  *
  *   const server = await DoCoreServer.create({
- *     baseDir: "/srv/doable/users",
- *     policiesPath: "/srv/doable/policies.json",
+ *     baseDir: "/srv/orbin/users",
+ *     policiesPath: "/srv/orbin/policies.json",
  *   });
  *
  *   // Runtime policy changes

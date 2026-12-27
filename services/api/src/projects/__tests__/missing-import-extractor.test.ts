@@ -8,7 +8,7 @@
  * the preview-proxy sees and feeds here. The extractor must pull the REAL npm
  * package name out of BOTH Vite diagnostics, for ANY package (not a hardcoded
  * allowlist), while never mistaking a relative import or the link-sdk'd
- * @doable/* scope for an installable dep.
+ * @orbin/* scope for an installable dep.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -63,8 +63,8 @@ test("never treats a relative import as an installable package", () => {
   assert.deepEqual(extractUnresolvedPackages(out), []);
 });
 
-test("never auto-installs the link-sdk'd @doable/* scope", () => {
-  const out = `Failed to resolve import "@doable/data" from "src/db.ts".`;
+test("never auto-installs the link-sdk'd @orbin/* scope", () => {
+  const out = `Failed to resolve import "@orbin/data" from "src/db.ts".`;
   assert.deepEqual(extractUnresolvedPackages(out), []);
 });
 

@@ -28,7 +28,7 @@ export class SystemdBackend implements ResourceBackend {
 
     // The binary EXISTING is not enough. This backend creates transient SYSTEM
     // scopes (`systemd-run --scope`, no `--user`). A non-root service account
-    // (e.g. Doable's `doable` user) running under polkit with no interactive
+    // (e.g. Orbin's `orbin` user) running under polkit with no interactive
     // agent gets "Failed to start transient scope unit: Interactive
     // authentication required" on EVERY scope it tries to create — and `--user`
     // mode is no help because such an account has no user session bus. If we

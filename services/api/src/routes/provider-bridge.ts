@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { sql } from "../db/index.js";
-import { aiSettingsQueries, workspaceQueries } from "@doable/db";
+import { aiSettingsQueries, workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { providerDiscovery, type ProviderConfig } from "../ai/provider-discovery.js";
-import type { WorkspaceRole } from "@doable/shared";
+import type { WorkspaceRole } from "@orbin/shared";
 import { ENCRYPTION_KEY } from "../lib/secrets.js";
 
 const aiSettings = aiSettingsQueries(sql, ENCRYPTION_KEY);

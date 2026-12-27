@@ -23,7 +23,7 @@
  *
  * Missing bwrap binary (Linux only):
  *   The linux branch is gated on process.platform only. The bwrap binary path
- *   is configurable via DOABLE_APP_DB_BWRAP (default "/usr/bin/bwrap") but is
+ *   is configurable via ORBIN_APP_DB_BWRAP (default "/usr/bin/bwrap") but is
  *   NOT checked for existence here. A missing binary is an operator error
  *   surfaced at spawn time by the pool (child_process.spawn ENOENT). This
  *   matches the vite-jail pattern of treating absent helper binaries as
@@ -63,9 +63,9 @@ export interface ComposeOpts {
   projectId: string;
   /**
    * Absolute host-side path to the worker's database directory
-   * (e.g. /srv/doable/projects/<id>/.doable/app.db).
-   * path.dirname(dataDir) is treated as the .doable dir and bind-mounted
-   * into /work/.doable inside the bwrap namespace.
+   * (e.g. /srv/orbin/projects/<id>/.orbin/app.db).
+   * path.dirname(dataDir) is treated as the .orbin dir and bind-mounted
+   * into /work/.orbin inside the bwrap namespace.
    */
   dataDir: string;
   /** Unix socket path (Linux/macOS). Pool creates the socket before spawn. */
@@ -141,15 +141,15 @@ function composeLinuxBwrap(
   node: string,
   heapMb: number,
 ): SandboxSpawnPlan {
-  const bwrap = process.env.DOABLE_APP_DB_BWRAP ?? "/usr/bin/bwrap";
+  const bwrap = process.env.ORBIN_APP_DB_BWRAP ?? "/usr/bin/bwrap";
 
-  // The .doable directory is path.dirname(dataDir) — e.g. /srv/.../app.db -> /srv/.../.doable
-  const doableDir = path.dirname(opts.dataDir);
+  // The .orbin directory is path.dirname(dataDir) — e.g. /srv/.../app.db -> /srv/.../.orbin
+  const orbinDir = path.dirname(opts.dataDir);
 
-  // Socket path inside the namespace: always /work/.doable/db.sock
-  // The bind mount maps host doableDir -> /work/.doable so the inode is shared.
-  const jailSocketPath = "/work/.doable/db.sock";
-  const jailDataDir = "/work/.doable/app.db";
+  // Socket path inside the namespace: always /work/.orbin/db.sock
+  // The bind mount maps host orbinDir -> /work/.orbin so the inode is shared.
+  const jailSocketPath = "/work/.orbin/db.sock";
+  const jailDataDir = "/work/.orbin/app.db";
 
   // bwrap namespace args (per 03-worker-process.md §"Linux: bwrap argv")
   const bwrapArgs: string[] = [
@@ -161,10 +161,10 @@ function composeLinuxBwrap(
     "--proc", "/proc",
     "--dev", "/dev",
     "--tmpfs", "/tmp",
-    // Bind the host-side .doable dir as /work/.doable (rw — worker writes db files)
-    "--bind", doableDir, "/work/.doable",
+    // Bind the host-side .orbin dir as /work/.orbin (rw — worker writes db files)
+    "--bind", orbinDir, "/work/.orbin",
     "--chdir", "/work",
-    "--setenv", "DOABLE_PROJECT_ID", opts.projectId,
+    "--setenv", "ORBIN_PROJECT_ID", opts.projectId,
     "--setenv", "PGLITE_TMPDIR", "/tmp",
     "--setenv", "NODE_OPTIONS", `--max-old-space-size=${heapMb}`,
     "--unshare-net",
@@ -208,7 +208,7 @@ function composePlain(
 ): SandboxSpawnPlan {
   // Derive pipe name for Windows IPC if not supplied.
   const pipeName =
-    opts.pipeName ?? `\\\\.\\pipe\\doable-db-${opts.projectId}`;
+    opts.pipeName ?? `\\\\.\\pipe\\orbin-db-${opts.projectId}`;
 
   const workerArgs: string[] = [
     opts.workerEntry,

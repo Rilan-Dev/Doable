@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-namespace: doable
+namespace: orbin
 
 # Dev overlay: single replica, smaller resource asks, no TLS (plain HTTP).
 # Replicas are already 1 in base, so no replica patch needed.
@@ -13,8 +13,8 @@ bases:
 
 # Override configmap values for dev (use http, localhost-style URLs).
 configMapGenerator:
-  - name: doable-config
-    namespace: doable
+  - name: orbin-config
+    namespace: orbin
     behavior: merge
     literals:
       - NEXT_PUBLIC_API_URL=http://app.example.com/api
@@ -30,7 +30,7 @@ patches:
       kind: Deployment
       metadata:
         name: api
-        namespace: doable
+        namespace: orbin
       spec:
         template:
           spec:
@@ -48,7 +48,7 @@ patches:
       kind: Deployment
       metadata:
         name: ws
-        namespace: doable
+        namespace: orbin
       spec:
         template:
           spec:
@@ -66,7 +66,7 @@ patches:
       kind: Deployment
       metadata:
         name: web
-        namespace: doable
+        namespace: orbin
       spec:
         template:
           spec:
@@ -84,7 +84,7 @@ patches:
       apiVersion: networking.k8s.io/v1
       kind: Ingress
       metadata:
-        name: doable
-        namespace: doable
+        name: orbin
+        namespace: orbin
       spec:
         tls: []

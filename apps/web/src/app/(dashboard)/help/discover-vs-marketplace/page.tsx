@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 export const metadata = {
-  title: "Discover vs Marketplace — Doable",
+  title: "Discover vs Marketplace — Orbin",
   description: "Understand the difference between Discover, Marketplace, and Deploy.",
 };
 
@@ -25,7 +25,7 @@ export default function DiscoverVsMarketplacePage() {
             Discover vs Marketplace
           </h1>
           <p className="text-muted-foreground">
-            Doable has three places to share things with the world. Here's how they're different.
+            Orbin has three places to share things with the world. Here's how they're different.
           </p>
         </div>
 
@@ -67,8 +67,8 @@ export default function DiscoverVsMarketplacePage() {
 
           <div className="rounded-xl border border-border bg-card p-5">
             <div className="flex items-center gap-2 mb-3">
-              <div className="p-1.5 bg-violet-500/15 rounded-md">
-                <Store className="w-4 h-4 text-violet-400" />
+              <div className="p-1.5 bg-brand-500/15 rounded-md">
+                <Store className="w-4 h-4 text-brand-400" />
               </div>
               <h2 className="font-semibold text-foreground">List on Marketplace</h2>
             </div>
@@ -98,7 +98,7 @@ export default function DiscoverVsMarketplacePage() {
               a="Share to Discover."
             />
             <DecisionRow
-              icon={<Download className="w-4 h-4 text-violet-400" />}
+              icon={<Download className="w-4 h-4 text-brand-400" />}
               q="I built a useful set of skills + rules and want others to install them."
               a="List on Marketplace."
             />
@@ -153,7 +153,7 @@ export default function DiscoverVsMarketplacePage() {
         <section className="mb-12">
           <h2 className="text-xl font-semibold text-foreground mb-4">Standards we follow</h2>
           <p className="text-sm text-muted-foreground mb-4">
-            Marketplace bundles are interoperable. The same bundle installs in Doable and works
+            Marketplace bundles are interoperable. The same bundle installs in Orbin and works
             in tools that follow these standards.
           </p>
           <ul className="text-sm text-muted-foreground space-y-2">

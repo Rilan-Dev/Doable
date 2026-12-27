@@ -6,8 +6,8 @@ import type {
   WorkspaceInviteRow,
   CreditsRow,
 } from "../types.js";
-import type { WorkspacePlan, WorkspaceRole } from "@doable/shared";
-import { PLAN_LIMITS, WORKSPACE_PLANS } from "@doable/shared";
+import type { WorkspacePlan, WorkspaceRole } from "@orbin/shared";
+import { PLAN_LIMITS, WORKSPACE_PLANS } from "@orbin/shared";
 import crypto from "node:crypto";
 
 export function workspaceQueries(sql: postgres.Sql) {

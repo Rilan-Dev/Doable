@@ -1,6 +1,6 @@
 /**
  * Tests for extract-lovable-system-prompt.ts (see PRD
- * doableinfo/LOVABLE_CHATBOT_PERSONA_PRESERVATION.md §9.1).
+ * orbininfo/LOVABLE_CHATBOT_PERSONA_PRESERVATION.md §9.1).
  *
  * Run: pnpm exec tsx --test services/api/src/projects/__tests__/extract-lovable-system-prompt.test.ts
  */

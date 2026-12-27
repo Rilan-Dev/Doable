@@ -54,7 +54,7 @@ export const RETRY_HTML = `<!doctype html>
  * Injected into preview HTML so a scaffolded static SPA can call the
  * connector-proxy endpoint without manually plumbing a JWT. The editor
  * host page postMessages a token after the iframe loads; this snippet
- * stores it in memory and exposes `window.__doable.callConnector(...)`.
+ * stores it in memory and exposes `window.__orbin.callConnector(...)`.
  *
  * The token has a 15-min lifetime — when the SPA's call returns 401
  * (jwt-expired), the helper requests a fresh token via postMessage to
@@ -65,16 +65,16 @@ export const RETRY_HTML = `<!doctype html>
  */
 export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
 (function() {
-  if (window.__doable && window.__doable.callConnector) return;
+  if (window.__orbin && window.__orbin.callConnector) return;
   var token = null;
   var pendingRequests = [];
   function setToken(t) {
     token = t;
     // Per-app DB (PRD per-app-db 08 §4): the same project JWT authenticates the
-    // /__doable/data/* surface, so expose it as the global the @doable/data SDK
-    // reads lazily (window.__DOABLE_DATA_TOKEN). No %%PROJECT_JWT%% placeholder —
+    // /__orbin/data/* surface, so expose it as the global the @orbin/data SDK
+    // reads lazily (window.__ORBIN_DATA_TOKEN). No %%PROJECT_JWT%% placeholder —
     // the token is delivered through this existing bridge, not a static template.
-    try { window.__DOABLE_DATA_TOKEN = t; } catch (e) {}
+    try { window.__ORBIN_DATA_TOKEN = t; } catch (e) {}
     var queue = pendingRequests; pendingRequests = [];
     queue.forEach(function (resume) { resume(t); });
   }
@@ -88,14 +88,14 @@ export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
     var m = window.location.pathname.match(/\\/preview\\/([0-9a-f-]{36})\\//i);
     if (m) pid = m[1];
     if (!pid) {
-      var meta = document.querySelector('meta[name="doable-project-id"]');
+      var meta = document.querySelector('meta[name="orbin-project-id"]');
       pid = meta ? meta.getAttribute("content") : null;
     }
     if (!pid) return;
     // Per-app-DB identity (chatbot-infra): forward a platform access token when
     // one is reachable so the minted connector-proxy JWT carries the viewer's
     // userId (→ app.user_id → owner-RLS INSERT passes). Sources, in order:
-    //   1. window.__DOABLE_ACCESS_TOKEN — an app with its own Doable-session
+    //   1. window.__ORBIN_ACCESS_TOKEN — an app with its own Orbin-session
     //      bridge can set this before this snippet runs.
     //   2. Same-origin cookies (credentials:"include") — harmless today (the API
     //      is cookieless) but future-proofs a server-set session cookie.
@@ -103,17 +103,17 @@ export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
     // preview keeps working), so this is purely additive.
     var hdrs = {};
     try {
-      var at = window.__DOABLE_ACCESS_TOKEN;
+      var at = window.__ORBIN_ACCESS_TOKEN;
       if (typeof at === "string" && at) hdrs["authorization"] = "Bearer " + at;
     } catch (e) {}
-    fetch("/preview/" + pid + "/__doable/token", { method: "POST", credentials: "include", headers: hdrs })
+    fetch("/preview/" + pid + "/__orbin/token", { method: "POST", credentials: "include", headers: hdrs })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) { if (d && d.token) setToken(d.token); })
       .catch(function () {});
   }
   window.addEventListener("message", function (ev) {
     if (!ev.data || typeof ev.data !== "object") return;
-    if (ev.data.type === "doable:connector-proxy-token" && typeof ev.data.token === "string") {
+    if (ev.data.type === "orbin:connector-proxy-token" && typeof ev.data.token === "string") {
       setToken(ev.data.token);
     }
   });
@@ -121,17 +121,17 @@ export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
   // endpoint (fetchTokenDirect) rather than depending solely on the editor
   // host's postMessage handshake — that handshake can race the app's first AI
   // call or never fire (e.g. the host listener regressed), which left
-  // window.__DOABLE_DATA_TOKEN unset and silently broke @doable/ai chat. The
+  // window.__ORBIN_DATA_TOKEN unset and silently broke @orbin/ai chat. The
   // postMessage path is kept as an additional source for embedded previews;
   // setToken is idempotent so a second token simply refreshes it.
   if (window.parent !== window) {
-    try { window.parent.postMessage({ type: "doable:connector-proxy-ready" }, "*"); } catch (e) {}
+    try { window.parent.postMessage({ type: "orbin:connector-proxy-ready" }, "*"); } catch (e) {}
   }
   fetchTokenDirect();
   async function callConnector(integration, action, props) {
     var t = await awaitToken();
     var doFetch = function (theToken) {
-      return fetch("/__doable/connector-proxy/" + encodeURIComponent(integration) + "/" + encodeURIComponent(action), {
+      return fetch("/__orbin/connector-proxy/" + encodeURIComponent(integration) + "/" + encodeURIComponent(action), {
         method: "POST",
         headers: { "content-type": "application/json", "authorization": "Bearer " + theToken },
         body: JSON.stringify({ props: props || {} }),
@@ -142,7 +142,7 @@ export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
       // token expired — clear and request a fresh one, then retry once
       token = null;
       if (window.parent !== window) {
-        try { window.parent.postMessage({ type: "doable:connector-proxy-ready" }, "*"); } catch (e) {}
+        try { window.parent.postMessage({ type: "orbin:connector-proxy-ready" }, "*"); } catch (e) {}
       }
       fetchTokenDirect();
       var t2 = await awaitToken();
@@ -156,7 +156,7 @@ export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
   async function callMcp(toolName, args) {
     var t = await awaitToken();
     var doFetch = function (theToken) {
-      return fetch("/__doable/connector-proxy/mcp/" + encodeURIComponent(toolName), {
+      return fetch("/__orbin/connector-proxy/mcp/" + encodeURIComponent(toolName), {
         method: "POST",
         headers: { "content-type": "application/json", "authorization": "Bearer " + theToken },
         body: JSON.stringify({ props: args || {} }),
@@ -166,7 +166,7 @@ export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
     if (res.status === 401) {
       token = null;
       if (window.parent !== window) {
-        try { window.parent.postMessage({ type: "doable:connector-proxy-ready" }, "*"); } catch (e) {}
+        try { window.parent.postMessage({ type: "orbin:connector-proxy-ready" }, "*"); } catch (e) {}
       }
       fetchTokenDirect();
       var t2 = await awaitToken();
@@ -201,13 +201,13 @@ export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
   });
 
   // ─── Fetch Interceptor ───
-  // Intercept fetch("/__doable/mcp/call") and route through the bridge's
+  // Intercept fetch("/__orbin/mcp/call") and route through the bridge's
   // authenticated callMcp() — this is the SINGLE mechanism for all modes
   // (preview, standalone, published). No separate passthrough endpoint needed.
   var _origFetch = window.fetch;
   window.fetch = function (input, init) {
     var url = typeof input === "string" ? input : (input && input.url ? input.url : "");
-    if (url === "/__doable/mcp/call" || url.endsWith("/__doable/mcp/call")) {
+    if (url === "/__orbin/mcp/call" || url.endsWith("/__orbin/mcp/call")) {
       // Parse the body to extract toolName and args
       var bodyText = init && init.body ? (typeof init.body === "string" ? init.body : null) : null;
       if (bodyText) {
@@ -235,33 +235,33 @@ export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
   };
 
   // ─── Per-app database client ───
-  // Mirrors callConnector: token-aware POST to /__doable/data/{query,schema}
+  // Mirrors callConnector: token-aware POST to /__orbin/data/{query,schema}
   // with one 401 refresh-and-retry. Generated apps can use either this injected
-  // global (window.__doable.db) or the @doable/data SDK import (which reads
-  // window.__DOABLE_DATA_TOKEN set above) — both hit the same surface.
+  // global (window.__orbin.db) or the @orbin/data SDK import (which reads
+  // window.__ORBIN_DATA_TOKEN set above) — both hit the same surface.
   async function dataCall(verb, body) {
     var t = await awaitToken();
     var doFetch = function (theToken) {
-      return fetch("/__doable/data/" + verb, {
+      return fetch("/__orbin/data/" + verb, {
         method: "POST",
-        headers: { "content-type": "application/json", "authorization": "Bearer " + theToken, "x-doable-data-api": "1" },
+        headers: { "content-type": "application/json", "authorization": "Bearer " + theToken, "x-orbin-data-api": "1" },
         body: JSON.stringify(body || {}),
       });
     };
     var res = await doFetch(t);
     if (res.status === 401) {
       token = null;
-      if (window.parent !== window) { try { window.parent.postMessage({ type: "doable:connector-proxy-ready" }, "*"); } catch (e) {} }
+      if (window.parent !== window) { try { window.parent.postMessage({ type: "orbin:connector-proxy-ready" }, "*"); } catch (e) {} }
       else { fetchTokenDirect(); }
       res = await doFetch(await awaitToken());
     }
     return res.json();
   }
 
-  window.__doable = window.__doable || {};
-  window.__doable.callConnector = callConnector;
-  window.__doable.callMcp = callMcp;
-  window.__doable.db = {
+  window.__orbin = window.__orbin || {};
+  window.__orbin.callConnector = callConnector;
+  window.__orbin.callMcp = callMcp;
+  window.__orbin.db = {
     query: function (sql, params, opts) { return dataCall("query", Object.assign({ sql: sql, params: params || [] }, opts || {})); },
     schema: function () { return dataCall("schema", {}); },
   };
@@ -287,7 +287,7 @@ export const CONNECTOR_BRIDGE_SNIPPET = `<script data-cfasync="false">
  * preamble into index.html — but some setups never get that HTML transform and
  * the preamble is missing, so EVERY component throws on mount → blank preview.
  *
- * The most common case in Doable: imported Lovable **TanStack Start** projects
+ * The most common case in Orbin: imported Lovable **TanStack Start** projects
  * run as an SPA (entry `/src/main.tsx`, `disableSSR`). Their HTML is produced by
  * the TanStack Start dev middleware, which bypasses `@vitejs/plugin-react`'s
  * `transformIndexHtml`, so the preamble never lands. (Verified: the served HTML
@@ -444,7 +444,7 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
     if (errors.length === 0) return;
     var batch = errors.splice(0, errors.length);
     window.parent.postMessage({
-      type: 'doable-preview-error',
+      type: 'orbin-preview-error',
       errors: batch
     }, '*');
   }
@@ -461,18 +461,18 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
   // appMounted() was true, but a PERMANENTLY-failing HMR socket (e.g. a misrouted
   // relay) fires while unmounted too, so the loop survived. Drop it unconditionally.
   var HMR_WS_RE = /failed to connect to websocket|\\[vite\\][^\\n]*websocket|server connection lost|websocket connection[^\\n]*fail|websocket closed without opened|websocket is closed before the connection is established/i;
-  // CONNECTOR-AUTH FALSE POSITIVE: @doable/data and @doable/ai authenticate with
-  // a connector JWT (globalThis.__DOABLE_DATA_TOKEN) that the bridge injects
+  // CONNECTOR-AUTH FALSE POSITIVE: @orbin/data and @orbin/ai authenticate with
+  // a connector JWT (globalThis.__ORBIN_DATA_TOKEN) that the bridge injects
   // ASYNCHRONOUSLY. An app's on-mount call can fire before the token lands, so
   // the first request gets HTTP 401 and the app logs it (e.g. console.error(
-  // r.error.message)) or @doable/ai throws. The SDKs wait/retry and the call
+  // r.error.message)) or @orbin/ai throws. The SDKs wait/retry and the call
   // succeeds once the token arrives — the app actually works. Reporting this
   // transient auth-timing artifact (plus RATE_LIMITED / BUDGET_EXCEEDED quota
   // surfaces, which are also not code defects) to the auto-fix loop is a false
   // positive: the model can't fix an auth/quota timing issue, so it burns all
   // attempts and the user sees "Auto-fix paused ... after N attempts". Scoped to
   // connector-surface strings so generic app text is not over-matched.
-  var CONNECTOR_AUTH_RE = /unauthorized|missing authorization|invalid or expired token|__doable\\/(data|ai)|\\bRATE_LIMITED\\b|\\bBUDGET_EXCEEDED\\b/i;
+  var CONNECTOR_AUTH_RE = /unauthorized|missing authorization|invalid or expired token|__orbin\\/(data|ai)|\\bRATE_LIMITED\\b|\\bBUDGET_EXCEEDED\\b/i;
   // TANSTACK-START WARM-UP FALSE POSITIVE: on a cold boot the per-project dev
   // server binds its port BEFORE TanStack Start's Vite plugin has registered its
   // dev virtual modules, so the client's import() of the bootstrap entry
@@ -483,7 +483,7 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
   // model can't touch it — it burns fix attempts (and 1 credit each) and the user
   // sees "Auto-fix paused". Scoped to the literal virtual-module id family so a
   // real application 404 is never matched. This mirrors the HMR_WS / CONNECTOR_AUTH
-  // drops above. See doableinfo/Lovable_import_preview_error_fix.md.
+  // drops above. See orbininfo/Lovable_import_preview_error_fix.md.
   var TANSTACK_DEV_ENTRY_RE = /virtual:tanstack-start-(?:dev-client|server)-entry|tanstack-start-dev-client-entry/i;
   function appMounted() {
     try {
@@ -551,7 +551,7 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
   observer.observe(document.documentElement, { childList: true, subtree: true });
 
   window.addEventListener('message', function(e) {
-    if (e.data && e.data.type === 'doable-refresh') {
+    if (e.data && e.data.type === 'orbin-refresh') {
       window.location.reload();
     }
   });
@@ -565,10 +565,10 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
   // socket closes we poll this same URL; as soon as the proxy serves a real
   // 200 (server back + final app), we force ONE reload so the iframe always
   // lands on the finished app. A short per-window guard prevents reload loops.
-  var __doableReloadArmed = false;
-  function __doableArmReloadOnRecover() {
-    if (__doableReloadArmed) return;
-    __doableReloadArmed = true;
+  var __orbinReloadArmed = false;
+  function __orbinArmReloadOnRecover() {
+    if (__orbinReloadArmed) return;
+    __orbinReloadArmed = true;
     var tries = 0;
     var iv = setInterval(function() {
       tries++;
@@ -580,12 +580,12 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
             clearInterval(iv);
             var now = Date.now();
             var last = 0;
-            try { last = +(sessionStorage.getItem('__doable_reload_at') || 0); } catch (e) {}
+            try { last = +(sessionStorage.getItem('__orbin_reload_at') || 0); } catch (e) {}
             if (now - last > 8000) {
-              try { sessionStorage.setItem('__doable_reload_at', String(now)); } catch (e) {}
+              try { sessionStorage.setItem('__orbin_reload_at', String(now)); } catch (e) {}
               window.location.reload();
             } else {
-              __doableReloadArmed = false;
+              __orbinReloadArmed = false;
             }
           })
           .catch(function() {});
@@ -606,14 +606,14 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
             var data = JSON.parse(e.data);
             if (data.type === 'update' || data.type === 'full-reload') {
               window.parent.postMessage({
-                type: 'doable-hmr-update',
+                type: 'orbin-hmr-update',
                 updateType: data.type,
                 timestamp: Date.now()
               }, '*');
             }
             if (data.type === 'connected') {
               window.parent.postMessage({
-                type: 'doable-hmr-connected',
+                type: 'orbin-hmr-connected',
                 timestamp: Date.now()
               }, '*');
             }
@@ -621,7 +621,7 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
         });
         ws.addEventListener('open', function() {
           window.parent.postMessage({
-            type: 'doable-hmr-connected',
+            type: 'orbin-hmr-connected',
             timestamp: Date.now()
           }, '*');
         });
@@ -629,7 +629,7 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
           // Dev server went away (restart after a build, or idle recycle).
           // Recover by reloading once it answers again, so a stale/scaffold
           // preview never gets stuck.
-          __doableArmReloadOnRecover();
+          __orbinArmReloadOnRecover();
         });
       }
       return ws;
@@ -642,7 +642,7 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
   }
 
   window.addEventListener('load', function() {
-    window.parent.postMessage({ type: 'doable-preview-loaded' }, '*');
+    window.parent.postMessage({ type: 'orbin-preview-loaded' }, '*');
     // ─── Blank-mount self-heal (first-compile recovery) ──────────
     // A freshly-generated app can paint a blank #root on its very first
     // compile — Vite's optimizeDeps cache isn't warm yet, or the
@@ -658,7 +658,7 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
         if (appMounted()) {
           // Mounted — clear the counter so a LATER blank (e.g. after a deploy)
           // gets a fresh set of recovery reloads.
-          try { sessionStorage.removeItem('__doable_blank_reloads'); } catch (e) {}
+          try { sessionStorage.removeItem('__orbin_blank_reloads'); } catch (e) {}
           return;
         }
         // Bounded auto-recovery. A freshly-generated app can stay blank for the
@@ -667,9 +667,9 @@ export const ERROR_CAPTURE_SNIPPET = `<script>
         // throws, nothing mounts. Reload a few times to ride that window out;
         // cap at 3 so a genuinely-erroring app never loops forever.
         var n = 0;
-        try { n = +(sessionStorage.getItem('__doable_blank_reloads') || 0); } catch (e) {}
+        try { n = +(sessionStorage.getItem('__orbin_blank_reloads') || 0); } catch (e) {}
         if (n < 3) {
-          try { sessionStorage.setItem('__doable_blank_reloads', String(n + 1)); } catch (e) {}
+          try { sessionStorage.setItem('__orbin_blank_reloads', String(n + 1)); } catch (e) {}
           setTimeout(function() { window.location.reload(); }, 1500);
         }
       } catch (e) {}

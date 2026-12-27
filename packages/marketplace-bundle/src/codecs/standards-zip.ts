@@ -19,16 +19,16 @@ import {
  *   - **Claude Code Plugin** — root `plugin.json` summarising the bundle so
  *     it can be picked up by `claude plugin install ./bundle.zip`.
  *
- * A single zip is therefore both a Doable bundle AND a portable Cursor /
+ * A single zip is therefore both a Orbin bundle AND a portable Cursor /
  * Claude / Anthropic skill pack. Round-trips through `decodeStandardsZip`
- * preserve everything required by Doable (extra Doable-specific metadata
- * lives in `doable.manifest.json` at the root).
+ * preserve everything required by Orbin (extra Orbin-specific metadata
+ * lives in `orbin.manifest.json` at the root).
  *
  * Pure function — no fs, no fetch, runs in Node 18+ and the browser.
  */
 export const STANDARDS_ZIP_FORMAT = "standards.zip.v1" as const;
 
-const DOABLE_MANIFEST_FILE = "doable.manifest.json";
+const ORBIN_MANIFEST_FILE = "orbin.manifest.json";
 const PLUGIN_FILE = "plugin.json";
 const MCP_FILE = "mcp.json";
 const SKILLS_DIR = "skills/";
@@ -49,7 +49,7 @@ export function encodeStandardsZip(manifest: BundleManifest): StandardsZipEncode
   const stamped: BundleManifest = { ...manifest, format: STANDARDS_ZIP_FORMAT };
   const files: Record<string, Uint8Array> = {};
 
-  files[DOABLE_MANIFEST_FILE] = strToU8(JSON.stringify(stamped, null, 2));
+  files[ORBIN_MANIFEST_FILE] = strToU8(JSON.stringify(stamped, null, 2));
   files[PLUGIN_FILE] = strToU8(JSON.stringify(buildPluginJson(stamped), null, 2));
 
   for (const skill of stamped.skills) {
@@ -90,10 +90,10 @@ export function encodeStandardsZip(manifest: BundleManifest): StandardsZipEncode
 export function decodeStandardsZip(zipBytes: Uint8Array): BundleManifest {
   const files = unzipSync(zipBytes);
 
-  // Prefer the Doable manifest if present (lossless round-trip).
-  const doableRaw = files[DOABLE_MANIFEST_FILE];
-  if (doableRaw) {
-    const parsed = JSON.parse(strFromU8(doableRaw));
+  // Prefer the Orbin manifest if present (lossless round-trip).
+  const orbinRaw = files[ORBIN_MANIFEST_FILE];
+  if (orbinRaw) {
+    const parsed = JSON.parse(strFromU8(orbinRaw));
     return bundleManifestSchema.parse({ ...parsed, format: STANDARDS_ZIP_FORMAT });
   }
 
@@ -126,7 +126,7 @@ export function decodeStandardsZip(zipBytes: Uint8Array): BundleManifest {
     }
   }
 
-  // Plugin.json informs metadata when no Doable manifest exists.
+  // Plugin.json informs metadata when no Orbin manifest exists.
   const pluginRaw = files[PLUGIN_FILE];
   const plugin: { name?: string; description?: string; version?: string; tags?: string[] } = pluginRaw
     ? safeJson(strFromU8(pluginRaw))

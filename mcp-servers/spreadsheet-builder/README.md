@@ -1,8 +1,8 @@
-# spreadsheet-builder — Doable built-in MCP App
+# spreadsheet-builder — Orbin built-in MCP App
 
 A standards-compliant MCP App that produces a real Office Open XML
 workbook (.xlsx) plus a CSV export, with a live HTML table preview
-inside Doable's chat. Theme-adaptive (light/dark) per
+inside Orbin's chat. Theme-adaptive (light/dark) per
 [mcpui.dev](https://mcpui.dev).
 
 ## Tools

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2, AlertTriangle, Cpu } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { PLAN_LABELS } from "@doable/shared";
+import { PLAN_LABELS } from "@orbin/shared";
 
 interface PlatformAiDefault {
   plan: string;

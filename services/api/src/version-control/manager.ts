@@ -1,5 +1,5 @@
 import { sql } from "../db/index.js";
-import type { ProjectVersionRow } from "@doable/db";
+import type { ProjectVersionRow } from "@orbin/db";
 import { createSnapshot, snapshotToJson, jsonToSnapshot } from "./snapshot.js";
 import { diffSnapshots, type DiffResult } from "./diff.js";
 

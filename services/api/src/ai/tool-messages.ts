@@ -242,10 +242,10 @@ export function stripServerPaths(text: string): string {
   let result = text;
   // 1. Full project paths: /path/to/projects/<uuid>/ → (empty, leaves relative)
   result = result.replace(SERVER_PATH_RE, "");
-  // 2. Common server install dirs: /<any-path>/doable/
-  result = result.replace(/(?:\/[\w.-]+)+\/doable\//g, "");
-  // 3. Bare project dir reference without trailing file: /<any-path>/doable/projects/<uuid>
-  result = result.replace(/(?:\/[\w.-]+)+\/doable\/projects\/[a-f0-9-]+/g, ".");
+  // 2. Common server install dirs: /<any-path>/orbin/
+  result = result.replace(/(?:\/[\w.-]+)+\/orbin\//g, "");
+  // 3. Bare project dir reference without trailing file: /<any-path>/orbin/projects/<uuid>
+  result = result.replace(/(?:\/[\w.-]+)+\/orbin\/projects\/[a-f0-9-]+/g, ".");
   return result;
 }
 

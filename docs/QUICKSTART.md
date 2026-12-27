@@ -1,20 +1,20 @@
-# Doable — Quickstart
+# Orbin — Quickstart
 
 ## Just want to play with it? (60 seconds, no domain required)
 
 ### Linux / macOS / Windows-via-WSL2 / Git Bash
 
 ```bash
-git clone https://github.com/doable-me/doable.git
-cd doable
+git clone https://github.com/Rilan-Dev/Doable.git orbin
+cd orbin
 ./deployment/docker/setup.sh
 ```
 
 ### Native Windows (PowerShell, no WSL, no Git Bash)
 
 ```powershell
-git clone https://github.com/doable-me/doable.git
-cd doable
+git clone https://github.com/Rilan-Dev/Doable.git orbin
+cd orbin
 ./deployment/docker/setup.ps1
 ```
 
@@ -44,7 +44,7 @@ wizard (Step 2). Or connect GitHub Copilot if you have a subscription.
 ## Full VPS Setup
 
 This guide takes you from a fresh Linux VPS to a working public
-Doable instance with HTTPS, AI features, sandboxed previews, and
+Orbin instance with HTTPS, AI features, sandboxed previews, and
 per-tenant DNS for published sites.
 
 There are **two supported deployment shapes** for VPS installs:
@@ -61,7 +61,7 @@ difference is which env vars / flags you pass.
 
 ## What you'll get
 
-> Doable is not hardcoded to any domain. Substitute `<your-domain>`
+> Orbin is not hardcoded to any domain. Substitute `<your-domain>`
 > with your actual zone (e.g. `example.com`) everywhere below.
 > `setup.sh` defaults to `localhost` when no domain is provided.
 
@@ -83,7 +83,7 @@ the box with this layout.
 
 ## Prerequisites
 
-### What you need to host doable publicly
+### What you need to host orbin publicly
 
 1. **A VPS** — Ubuntu 22.04 / 24.04 or Debian 12, root SSH access, at
    least 4 GB RAM and 20 GB disk. Any cloud or bare-metal host works.
@@ -129,8 +129,8 @@ box where Docker Desktop is running):
 **Linux / macOS / WSL2:**
 
 ```bash
-git clone https://github.com/doable-me/doable.git
-cd doable
+git clone https://github.com/Rilan-Dev/Doable.git orbin
+cd orbin
 
 DOMAIN=app.example.com \
 EMAIL=you@example.com \
@@ -140,8 +140,8 @@ EMAIL=you@example.com \
 **Native Windows (PowerShell — self-hosting on a Windows machine):**
 
 ```powershell
-git clone https://github.com/doable-me/doable.git
-cd doable
+git clone https://github.com/Rilan-Dev/Doable.git orbin
+cd orbin
 
 .\deployment\docker\setup.ps1 -Domain app.example.com -Email you@example.com
 ```
@@ -155,8 +155,8 @@ What happens (~10 min on a 2-vCPU VPS):
 
 1. `setup.sh` detects Linux + docker, writes `deployment/docker/.env`
    with random secrets
-2. Caddy env vars set: `DOABLE_SITE=app.example.com`, `DOABLE_TLS=you@example.com`,
-   `DOABLE_BIND_ADDR=0.0.0.0`
+2. Caddy env vars set: `ORBIN_SITE=app.example.com`, `ORBIN_TLS=you@example.com`,
+   `ORBIN_BIND_ADDR=0.0.0.0`
 3. `docker compose build` (5–10 min on first install) + `up -d`
 4. The Caddy container binds 0.0.0.0:80 + 0.0.0.0:443 and **auto-fetches
    a Let's Encrypt cert via the HTTP-01 challenge** — no certbot, no
@@ -213,14 +213,14 @@ cloudflared tunnel login
 # Pick your zone in the browser, click "Authorize"
 
 # 3. Create a named tunnel:
-cloudflared tunnel create doable
+cloudflared tunnel create orbin
 # Note the UUID printed — you'll need it in step 5
 
 # 4. Run setup.sh in behind-proxy mode:
-git clone https://github.com/doable-me/doable.git
-cd doable
+git clone https://github.com/Rilan-Dev/Doable.git orbin
+cd orbin
 DOMAIN=app.example.com ./deployment/docker/setup.sh --skip-ssl
-# --skip-ssl (or DOABLE_BEHIND_PROXY=1) tells Caddy:
+# --skip-ssl (or ORBIN_BEHIND_PROXY=1) tells Caddy:
 #   - Bind 127.0.0.1 only (no public 0.0.0.0 — the tunnel is the only ingress)
 #   - Use internal self-signed for the origin↔tunnel hop
 #     (Cloudflare Tunnel doesn't verify the origin cert)
@@ -245,8 +245,8 @@ ingress:
 EOF
 
 # 6. Route DNS for each public hostname:
-cloudflared tunnel route dns doable app.example.com
-cloudflared tunnel route dns doable "*.example.com"    # wildcard for published sites
+cloudflared tunnel route dns orbin app.example.com
+cloudflared tunnel route dns orbin "*.example.com"    # wildcard for published sites
 
 # 7. Install cloudflared as a systemd service so it survives reboots:
 sudo cloudflared service install
@@ -325,7 +325,7 @@ at `https://<your-domain>/admin` → DNS settings → "Auto-configure wildcard".
 ```
 
 `reconfigure-domain.sh` rewrites `.env`, rebuilds `apps/web` (NEXT_PUBLIC_*
-are baked at build time), and restarts the doable service.
+are baked at build time), and restarts the orbin service.
 
 ---
 

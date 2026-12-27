@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { sql } from "../db/index.js";
-import { securityQueries } from "@doable/db/queries/security.js";
+import { securityQueries } from "@orbin/db/queries/security.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { getProjectPath } from "../projects/file-manager.js";
 import { runFullScan } from "../security/scanner.js";

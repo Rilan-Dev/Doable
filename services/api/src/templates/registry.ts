@@ -12,7 +12,7 @@ import { viteJsBlankTemplate, staticHtmlBlankTemplate, tanstackStartBlankTemplat
 import { getEnabledFrameworkIds } from "../frameworks/init.js";
 // Templates for the 6 disabled frameworks (nuxt, sveltekit, astro, django,
 // fastapi, hono) were removed alongside their adapters and AI prompt files.
-// Backups live at ~/Documents/doable-disabled-frameworks-backup-<date>/.
+// Backups live at ~/Documents/orbin-disabled-frameworks-backup-<date>/.
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -70,7 +70,7 @@ const BUILT_IN_TEMPLATES = new Map<string, TemplateDefinition>([
  * Get all available templates as summaries (no code).
  *
  * Templates whose `framework_id` isn't in the enabled framework set
- * (controlled by `DOABLE_ENABLED_FRAMEWORKS` — see frameworks/init.ts)
+ * (controlled by `ORBIN_ENABLED_FRAMEWORKS` — see frameworks/init.ts)
  * are filtered out so the UI picker stays consistent with what the
  * backend actually runs. Default ships only vite-react + nextjs-app.
  */

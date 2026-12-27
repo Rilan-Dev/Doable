@@ -3,7 +3,6 @@
 
 @layer base {
   /* ─── Brand color palettes ─────────────────────────── */
-  :root,
   [data-brand="purple"] {
     --brand-50: 250 100% 98%;
     --brand-100: 251 91% 95%;
@@ -46,18 +45,19 @@
     --brand-950: 204 80% 16%;
   }
 
+  :root:not([data-brand]),
   [data-brand="emerald"] {
-    --brand-50: 152 81% 96%;
-    --brand-100: 149 80% 90%;
-    --brand-200: 152 76% 80%;
-    --brand-300: 156 72% 67%;
-    --brand-400: 158 64% 52%;
-    --brand-500: 160 84% 39%;
-    --brand-600: 161 94% 30%;
-    --brand-700: 163 94% 24%;
-    --brand-800: 163 88% 20%;
-    --brand-900: 164 86% 16%;
-    --brand-950: 166 91% 9%;
+    --brand-50: 160.8 96.2% 68.7%;
+    --brand-100: 161.2 91.5% 50.9%;
+    --brand-200: 162.1 82.7% 51.1%;
+    --brand-300: 163.5 70.4% 49.4%;
+    --brand-400: 165.6 56.5% 50.4%;
+    --brand-500: 169.2 39.1% 84.7%;
+    --brand-600: 167.8 26.9% 100.0%;
+    --brand-700: 167.5 23.6% 100.0%;
+    --brand-800: 167.2 18.4% 100.0%;
+    --brand-900: 166.7 13.5% 100.0%;
+    --brand-950: 164.8 6.6% 100.0%;
   }
 
   [data-brand="rose"] {
@@ -76,7 +76,7 @@
 
   /* ─── Light theme ──────────────────────────────────── */
   :root {
-    --background: 40 33% 98%;
+    --background: 150.0 98.4% 48.4%;
     --foreground: 240 10% 3.9%;
     --card: 0 0% 100%;
     --card-foreground: 240 10% 3.9%;
@@ -84,30 +84,30 @@
     --popover-foreground: 240 10% 3.9%;
     --primary: var(--brand-700);
     --primary-foreground: 0 0% 100%;
-    --secondary: 260 10% 95%;
+    --secondary: 150.3 93.8% 38.1%;
     --secondary-foreground: 240 5.9% 10%;
     --muted: 40 20% 94%;
     --muted-foreground: 240 5% 32%;
-    --accent: 260 10% 95%;
+    --accent: 161.7 87.6% 56.4%;
     --accent-foreground: 240 5.9% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
     --border: 40 10% 90%;
     --input: 40 10% 88%;
-    --ring: var(--brand-700);
+    --ring: var(--brand-600);
     --radius: 0.75rem;
   }
 
   /* ─── Dark theme ───────────────────────────────────── */
   .dark {
-    --background: 240 10% 4%;
+    --background: 183.2 4.2% 46.1%;
     --foreground: 0 0% 95%;
-    --card: 240 10% 6%;
+    --card: 179.5 7.4% 38.3%;
     --card-foreground: 0 0% 95%;
-    --popover: 240 10% 6%;
+    --popover: 179.5 7.4% 38.3%;
     --popover-foreground: 0 0% 95%;
     --primary: var(--brand-500);
-    --primary-foreground: 0 0% 100%;
+    --primary-foreground: 180 30% 8%;
     --secondary: 240 4% 16%;
     --secondary-foreground: 0 0% 95%;
     --muted: 240 4% 16%;
@@ -116,7 +116,7 @@
     --accent-foreground: 0 0% 95%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 4% 16%;
+    --border: 200 12% 20%;
     --input: 240 4% 16%;
     --ring: var(--brand-500);
   }

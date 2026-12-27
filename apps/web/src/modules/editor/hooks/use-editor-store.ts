@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Plan, PlanStep, ClarificationQuestion, PlanPhase } from "@doable/shared/types/ai";
+import type { Plan, PlanStep, ClarificationQuestion, PlanPhase } from "@orbin/shared/types/ai";
 import type { AgentProgressState, AgentTimelineEvent } from "./use-agent-progress";
 
 // ─── MCP-Apps UI Resource ─────────────────────────────────────
@@ -421,7 +421,7 @@ export const useEditorStore = create<EditorState>()(
       setActiveSidebarTab: (tab) => set({ activeSidebarTab: tab }),
     }),
     {
-      name: "doable-editor-state",
+      name: "orbin-editor-state",
       partialize: (state) => ({
         panelSizes: state.panelSizes,
         sidebarCollapsed: state.sidebarCollapsed,

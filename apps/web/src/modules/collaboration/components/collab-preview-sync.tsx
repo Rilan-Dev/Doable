@@ -81,11 +81,11 @@ export function CollabPreviewSync({ iframeRef }: { iframeRef: React.RefObject<HT
       const sel = selectedSelectorRef.current;
       if (sel) sendVisualEditTextChange(sel, text);
     };
-    window.addEventListener("doable:ve-style", onStyle);
-    window.addEventListener("doable:ve-text", onText);
+    window.addEventListener("orbin:ve-style", onStyle);
+    window.addEventListener("orbin:ve-text", onText);
     return () => {
-      window.removeEventListener("doable:ve-style", onStyle);
-      window.removeEventListener("doable:ve-text", onText);
+      window.removeEventListener("orbin:ve-style", onStyle);
+      window.removeEventListener("orbin:ve-text", onText);
     };
   }, [joined, sendVisualEditStyleChange, sendVisualEditTextChange]);
 
@@ -93,8 +93,8 @@ export function CollabPreviewSync({ iframeRef }: { iframeRef: React.RefObject<HT
   useEffect(() => {
     if (!joined) return;
     const onRefresh = () => send({ type: "visual-edit:preview-refresh" });
-    window.addEventListener("doable:preview-refresh", onRefresh);
-    return () => window.removeEventListener("doable:preview-refresh", onRefresh);
+    window.addEventListener("orbin:preview-refresh", onRefresh);
+    return () => window.removeEventListener("orbin:preview-refresh", onRefresh);
   }, [joined, send]);
 
   // ── Receive remote edits + refresh signals ──

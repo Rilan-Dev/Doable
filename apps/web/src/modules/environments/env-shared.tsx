@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 export const COLOR_OPTIONS = [
   { value: "blue", class: "bg-blue-500" },
   { value: "green", class: "bg-green-500" },
-  { value: "purple", class: "bg-purple-500" },
+  { value: "purple", class: "bg-brand-500" },
   { value: "orange", class: "bg-orange-500" },
   { value: "pink", class: "bg-pink-500" },
   { value: "yellow", class: "bg-yellow-500" },
@@ -38,7 +38,7 @@ export const ENV_TABS: { key: EnvTab; label: string; icon: React.ReactNode }[] =
   { key: "settings", label: "Settings", icon: <Boxes className="h-3.5 w-3.5" /> },
 ];
 
-export const ENV_PANEL_MODE_KEY = "doable:env-panel-mode";
+export const ENV_PANEL_MODE_KEY = "orbin:env-panel-mode";
 
 // ─── Inline Edit ────────────────────────────────────────────
 
@@ -107,7 +107,7 @@ export function ScopeBadge({ scope }: { scope: string }) {
   const colors: Record<string, string> = {
     workspace: "bg-blue-500/15 text-blue-500 border-blue-500/20",
     project: "bg-green-500/15 text-green-500 border-green-500/20",
-    user: "bg-purple-500/15 text-purple-500 border-purple-500/20",
+    user: "bg-brand-500/15 text-brand-500 border-brand-500/20",
   };
   return (
     <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0 border", colors[scope] ?? "")}>

@@ -4,7 +4,7 @@
  * Serves the static MCP App UI assets for the built-in per-app database
  * inspector iframes.
  *
- * Route: GET /__doable/mcp-apps/data/:resource
+ * Route: GET /__orbin/mcp-apps/data/:resource
  *
  * Only whitelisted resource names are served.  All others return 404.
  * Every response carries the documented CSP and X-Content-Type-Options headers

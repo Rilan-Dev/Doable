@@ -1,5 +1,5 @@
 /**
- * Default content for .doable/ context files.
+ * Default content for .orbin/ context files.
  *
  * Each file serves a distinct purpose in shaping how the AI understands
  * and works within a project. Content is markdown so users can edit
@@ -8,7 +8,7 @@
  * Organized by injection priority (P0–P3) per PRD 14 Section 3.4.
  */
 
-import type { ContextMergeStrategy } from "@doable/shared";
+import type { ContextMergeStrategy } from "@orbin/shared";
 
 export interface ContextFileDefinition {
   filename: string;

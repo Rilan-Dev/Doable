@@ -2,7 +2,7 @@
   "name": "spreadsheet-builder-mcp",
   "version": "0.1.0",
   "license": "MIT",
-  "description": "Built-in Doable MCP App: AI-narrated spreadsheet builder with live preview + .xlsx + .csv download.",
+  "description": "Built-in Orbin MCP App: AI-narrated spreadsheet builder with live preview + .xlsx + .csv download.",
   "type": "module",
   "bin": {
     "spreadsheet-builder-mcp": "./index.mjs"

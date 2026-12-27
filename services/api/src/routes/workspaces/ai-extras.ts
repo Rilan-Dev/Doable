@@ -1,5 +1,5 @@
 /**
- * Workspace-level extras for the "Doable AI" surface.
+ * Workspace-level extras for the "Orbin AI" surface.
  *
  * - GET /workspaces/:workspaceId/ai-extras   — default thinking + system prompt
  * - PUT /workspaces/:workspaceId/ai-extras   — admin-only update
@@ -14,9 +14,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { sql } from "../../db/index.js";
-import { workspaceQueries } from "@doable/db";
+import { workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../../middleware/auth.js";
-import type { WorkspaceRole } from "@doable/shared";
+import type { WorkspaceRole } from "@orbin/shared";
 
 const workspaces = workspaceQueries(sql);
 

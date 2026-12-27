@@ -6,7 +6,7 @@ import type {
   StreamEventType,
   StreamEventData,
   ToolResult,
-} from "@doable/shared/types/ai.js";
+} from "@orbin/shared/types/ai.js";
 
 // ─── Event Factories ──────────────────────────────────────
 

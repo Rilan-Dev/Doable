@@ -45,7 +45,7 @@ type CreationMode = "blank" | "prompt" | "template";
 // Mirrors `services/api/src/frameworks/init.ts:DEFAULT_ENABLED`. Default
 // ships only React (Vite) and Next.js — the two frameworks with the most
 // production mileage. The backend rejects creates for any framework not
-// in DOABLE_ENABLED_FRAMEWORKS, so even if a stale build of this file
+// in ORBIN_ENABLED_FRAMEWORKS, so even if a stale build of this file
 // sent a disabled id, the API guards against it.
 //
 // This is the FULL set of known frameworks (for icon/color mapping).
@@ -55,7 +55,7 @@ const FRAMEWORK_META: Record<string, { icon: typeof Globe; color: string }> = {
   "nextjs-app": { icon: Globe, color: "text-white" },
   "sveltekit": { icon: Hexagon, color: "text-orange-400" },
   "nuxt": { icon: Layers, color: "text-green-400" },
-  "astro": { icon: Wind, color: "text-purple-400" },
+  "astro": { icon: Wind, color: "text-brand-400" },
   "hono": { icon: Zap, color: "text-orange-300" },
   "fastapi": { icon: Server, color: "text-emerald-400" },
   "django": { icon: Code2, color: "text-green-300" },

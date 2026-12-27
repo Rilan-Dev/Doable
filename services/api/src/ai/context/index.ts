@@ -1,16 +1,16 @@
 import { join } from "node:path";
-import type { DoableContextFile, ProjectContext } from "@doable/shared/types/ai.js";
+import type { OrbinContextFile, ProjectContext } from "@orbin/shared/types/ai.js";
 import {
   getProjectPath,
   readProjectFile,
   writeProjectFile,
-  ensureDoableDir,
+  ensureOrbinDir,
 } from "../project-files.js";
 import { CONTEXT_DEFAULTS } from "./defaults.js";
 
 // ─── All Context Files ────────────────────────────────────
 
-const CONTEXT_FILE_NAMES: DoableContextFile[] = [
+const CONTEXT_FILE_NAMES: OrbinContextFile[] = [
   "knowledge.md",
   "instructions.md",
   "identity.md",
@@ -26,10 +26,10 @@ export async function loadProjectContext(
   projectId: string,
 ): Promise<ProjectContext> {
   const projectPath = getProjectPath(projectId);
-  const contextFiles: Partial<Record<DoableContextFile, string>> = {};
+  const contextFiles: Partial<Record<OrbinContextFile, string>> = {};
 
   for (const fileName of CONTEXT_FILE_NAMES) {
-    const filePath = join(".doable", fileName);
+    const filePath = join(".orbin", fileName);
     try {
       const content = await readProjectFile(projectId, filePath);
       contextFiles[fileName] = content;
@@ -45,10 +45,10 @@ export async function loadProjectContext(
 // ─── Initialize Context ───────────────────────────────────
 
 export async function initializeContext(projectId: string): Promise<void> {
-  await ensureDoableDir(projectId);
+  await ensureOrbinDir(projectId);
 
   for (const fileName of CONTEXT_FILE_NAMES) {
-    const filePath = join(".doable", fileName);
+    const filePath = join(".orbin", fileName);
     try {
       await readProjectFile(projectId, filePath);
       // File exists, skip
@@ -63,11 +63,11 @@ export async function initializeContext(projectId: string): Promise<void> {
 
 export async function updateContextFile(
   projectId: string,
-  fileName: DoableContextFile,
+  fileName: OrbinContextFile,
   content: string,
 ): Promise<void> {
-  await ensureDoableDir(projectId);
-  const filePath = join(".doable", fileName);
+  await ensureOrbinDir(projectId);
+  const filePath = join(".orbin", fileName);
   await writeProjectFile(projectId, filePath, content);
 }
 
@@ -75,9 +75,9 @@ export async function updateContextFile(
 
 export async function readContextFile(
   projectId: string,
-  fileName: DoableContextFile,
+  fileName: OrbinContextFile,
 ): Promise<string> {
-  const filePath = join(".doable", fileName);
+  const filePath = join(".orbin", fileName);
   try {
     return await readProjectFile(projectId, filePath);
   } catch {

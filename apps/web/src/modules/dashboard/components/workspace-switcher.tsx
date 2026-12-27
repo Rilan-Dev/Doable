@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import type { Workspace } from "@doable/shared";
+import type { Workspace } from "@orbin/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -54,7 +54,7 @@ function slugify(text: string): string {
 const COLOR_MAP: Record<string, string> = {
   blue: "bg-blue-500",
   green: "bg-green-500",
-  purple: "bg-purple-500",
+  purple: "bg-brand-500",
   orange: "bg-orange-500",
   pink: "bg-pink-500",
   yellow: "bg-yellow-500",

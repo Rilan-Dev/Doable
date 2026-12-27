@@ -55,7 +55,7 @@ export interface PathSafetyResult {
  */
 function getProjectsRoot(): string {
   return (
-    process.env.DOABLE_PROJECTS_DIR ?? path.join(process.cwd(), "projects")
+    process.env.ORBIN_PROJECTS_DIR ?? path.join(process.cwd(), "projects")
   );
 }
 

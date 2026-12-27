@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { sql } from "../../db/index.js";
-import { starQueries } from "@doable/db";
-import { projectViewQueries } from "@doable/db";
-import { shareTrackingQueries } from "@doable/db";
+import { starQueries } from "@orbin/db";
+import { projectViewQueries } from "@orbin/db";
+import { shareTrackingQueries } from "@orbin/db";
 import type { AuthEnv } from "../../middleware/auth.js";
 import {
   DEFAULT_PAGE_SIZE,
@@ -12,7 +12,7 @@ import {
   SLUG_MIN_LENGTH,
   SLUG_MAX_LENGTH,
   type WorkspacePlan,
-} from "@doable/shared";
+} from "@orbin/shared";
 import { projects, workspacesQ, getUserWorkspaceId, getUserWorkspaceIdWithMinRole, validateUuidQueryParam } from "./helpers.js";
 import { getEnabledFrameworkIds } from "../../frameworks/init.js";
 import { getEffectivePlanLimits } from "../admin-plan-limits.js";
@@ -319,11 +319,11 @@ projectListRoutes.post("/", async (c) => {
     frameworkId,
   });
 
-  // US-011: register the per-project builtin doable.data MCP connector so the
+  // US-011: register the per-project builtin orbin.data MCP connector so the
   // AI's data.* tools are available for this project. The chat-turn create path
   // (send-handler.ts) does the same; this covers the dashboard POST /projects
   // create path. Fire-and-forget; gated on the feature flag.
-  if (process.env.DOABLE_APP_DB_ENABLED !== "0") {
+  if (process.env.ORBIN_APP_DB_ENABLED !== "0") {
     const { ensureDataConnectorForProject } = await import("../../mcp/builtin/data/register.js");
     ensureDataConnectorForProject(project.id, workspaceId, userId).catch((err) => {
       console.error("[builtin-data] connector provision failed (project create):", err);

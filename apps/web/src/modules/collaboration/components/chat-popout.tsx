@@ -29,8 +29,8 @@ export function ChatPopout({ currentUserId }: Props) {
       setChatVisible(true);
       setMinimized(false);
     };
-    window.addEventListener("doable:open-chat-popout", handler);
-    return () => window.removeEventListener("doable:open-chat-popout", handler);
+    window.addEventListener("orbin:open-chat-popout", handler);
+    return () => window.removeEventListener("orbin:open-chat-popout", handler);
   }, [setChatPopoutOpen, setChatVisible]);
 
   if (!chatPopoutOpen) return null;

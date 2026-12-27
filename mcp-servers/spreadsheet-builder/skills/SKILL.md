@@ -1,11 +1,11 @@
 ---
 name: xlsx
-description: Spreadsheet creation guidance for Doable's spreadsheet-builder MCP App. Adapted from the Anthropic xlsx skill — focuses on real data, hierarchical column structure, formulas (never hardcoded sums), and standards-compliant Office Open XML output via exceljs.
+description: Spreadsheet creation guidance for Orbin's spreadsheet-builder MCP App. Adapted from the Anthropic xlsx skill — focuses on real data, hierarchical column structure, formulas (never hardcoded sums), and standards-compliant Office Open XML output via exceljs.
 ---
 
 # Spreadsheet design guide
 
-Adapted for Doable's `spreadsheet-builder` MCP App. The actual file
+Adapted for Orbin's `spreadsheet-builder` MCP App. The actual file
 is rendered server-side with [exceljs](https://github.com/exceljs/exceljs).
 
 ## Hard requirements

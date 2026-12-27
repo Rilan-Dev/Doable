@@ -1,6 +1,6 @@
 #!/bin/bash
 # ╔══════════════════════════════════════════════════════════════╗
-# ║  Doable — Re-configure DOMAIN on an existing install         ║
+# ║  Orbin — Re-configure DOMAIN on an existing install         ║
 # ║  Idempotent. Operator passes their zone via env or flag.    ║
 # ╚══════════════════════════════════════════════════════════════╝
 #
@@ -11,19 +11,19 @@
 #   * Operator just registered a real domain and wants the install
 #     to publish at https://<domain> instead.
 #
-#   This script rewrites every host-bearing env var in /root/doable/.env
+#   This script rewrites every host-bearing env var in /root/orbin/.env
 #   (or $INSTALL_DIR/.env) to reflect the new DOMAIN, rebuilds the web
 #   standalone bundle (NEXT_PUBLIC_* are baked at build time), and
-#   restarts the doable systemd service so api/ws/web all pick it up.
+#   restarts the orbin systemd service so api/ws/web all pick it up.
 #
 # Usage:
 #   DOMAIN=acme.example.com   ./deployment/reconfigure-domain.sh
-#   DOMAIN=dev.doable.me      ./deployment/reconfigure-domain.sh
-#   ./deployment/reconfigure-domain.sh --domain dev.doable.me
+#   DOMAIN=dev.orbin.example      ./deployment/reconfigure-domain.sh
+#   ./deployment/reconfigure-domain.sh --domain dev.orbin.example
 #
 # Flags:
 #   --domain <zone>     Override DOMAIN env. Required if env not set.
-#   --install-dir <p>   Path to the doable install (default: /root/doable
+#   --install-dir <p>   Path to the orbin install (default: /root/orbin
 #                       or $INSTALL_DIR).
 #   --api-domain <h>    Override computed API_DOMAIN (single-level dashed
 #                       form derived from DOMAIN by default).
@@ -34,7 +34,7 @@
 #                       or 'prefix' if unset.
 #   --wildcard-hostname <h>
 #                       For --layout infix: the wildcard CNAME hostname
-#                       (e.g. '*.dev.doable.me'). Defaults to '*.<domain>'.
+#                       (e.g. '*.dev.orbin.example'). Defaults to '*.<domain>'.
 #   --publish-prefix <s>
 #                       For --layout prefix: the published-site subdomain
 #                       prefix (e.g. 'dev-'). Defaults to whatever the
@@ -43,13 +43,13 @@
 #   --no-rebuild        Skip apps/web rebuild (only env rewrite + service
 #                       restart). USE WITH CAUTION — the running web
 #                       bundle still has the OLD NEXT_PUBLIC_* baked in.
-#   --no-restart        Skip systemctl restart doable.service.
+#   --no-restart        Skip systemctl restart orbin.service.
 #   --dry-run           Print the diff but don't write anything.
 #
 # Honors the same Cloudflare-naming rule as setup-server.sh:
-#   * Multi-level DOMAIN (e.g. dev.doable.me) →
+#   * Multi-level DOMAIN (e.g. dev.orbin.example) →
 #       API/WS subdomains use a DASH:
-#         dev-api.doable.me, dev-ws.doable.me
+#         dev-api.orbin.example, dev-ws.orbin.example
 #       (under free Cloudflare Universal SSL one-level wildcard)
 #   * Apex DOMAIN (e.g. acme.example.com) →
 #       API/WS subdomains use a DOT:
@@ -64,7 +64,7 @@ warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 err()   { echo -e "${RED}[ERROR]${NC} $*"; exit 1; }
 
 # ── Args ────────────────────────────────────────────────────────
-INSTALL_DIR="${INSTALL_DIR:-/root/doable}"
+INSTALL_DIR="${INSTALL_DIR:-/root/orbin}"
 DOMAIN="${DOMAIN:-}"
 API_DOMAIN="${API_DOMAIN:-}"
 WS_DOMAIN="${WS_DOMAIN:-}"
@@ -120,7 +120,7 @@ fi
 
 # ── Derive publish layout (default: keep existing, else prefix) ──
 # PUBLISH_LAYOUT='infix' means the operator has Cloudflare ACM and wants
-# multi-level wildcard URLs (slug.dev.doable.me). 'prefix' is the default
+# multi-level wildcard URLs (slug.dev.orbin.example). 'prefix' is the default
 # (works with free Universal SSL): <prefix><slug>.<zone>.
 if [ -z "$PUBLISH_LAYOUT" ]; then
   EXISTING_LAYOUT=$(grep -oP "(?<=^PUBLISH_LAYOUT=).+" "${INSTALL_DIR}/.env" 2>/dev/null | head -1 || true)
@@ -142,19 +142,19 @@ if [[ "$PUBLISH_LAYOUT" == "infix" ]]; then
   if [[ "$WILDCARD_BARE" != "$DOMAIN" && "$WILDCARD_BARE" != "$ZONE_APEX" && "$WILDCARD_BARE" != *".${ZONE_APEX}" ]]; then
     err "--wildcard-hostname '${WILDCARD_HOSTNAME}' must be inside zone '${ZONE_APEX}'"
   fi
-  # DOABLE_DOMAIN is what publish URLs are built from. For infix it's the
-  # wildcard's bare suffix (e.g. dev.doable.me), and PUBLISH_SUBDOMAIN_PREFIX
-  # is empty so the URL comes out as <slug>.dev.doable.me.
-  DOABLE_APEX="${WILDCARD_BARE}"
+  # ORBIN_DOMAIN is what publish URLs are built from. For infix it's the
+  # wildcard's bare suffix (e.g. dev.orbin.example), and PUBLISH_SUBDOMAIN_PREFIX
+  # is empty so the URL comes out as <slug>.dev.orbin.example.
+  ORBIN_APEX="${WILDCARD_BARE}"
   NEW_PUBLISH_PREFIX=""
   info "Publish layout: infix → https://<slug>.${WILDCARD_BARE} (requires Cloudflare ACM)"
 else
-  # Prefix mode: DOABLE_DOMAIN is the zone, so <prefix><slug>.<zone> resolves
+  # Prefix mode: ORBIN_DOMAIN is the zone, so <prefix><slug>.<zone> resolves
   # under the single-level Universal SSL wildcard.
-  DOABLE_APEX="${ZONE_APEX}"
+  ORBIN_APEX="${ZONE_APEX}"
   # Precedence: --publish-prefix > PUBLISH_PREFIX env > existing .env value
   # > derived default. Derived default is '<env>-' for multi-level DOMAINs
-  # (so dev.doable.me → dev-) and empty for apex DOMAINs.
+  # (so dev.orbin.example → dev-) and empty for apex DOMAINs.
   if [ -n "$PUBLISH_PREFIX_OVERRIDE" ]; then
     NEW_PUBLISH_PREFIX="$PUBLISH_PREFIX_OVERRIDE"
   else
@@ -178,7 +178,7 @@ declare -A NEW_VALS=(
   [NEXT_PUBLIC_WS_URL]="wss://${WS_DOMAIN}"
   [CORS_ORIGINS]="https://${DOMAIN}"
   [WS_ALLOWED_ORIGINS]="https://${DOMAIN}"
-  [DOABLE_DOMAIN]="${DOABLE_APEX}"
+  [ORBIN_DOMAIN]="${ORBIN_APEX}"
   [PUBLISH_LAYOUT]="${PUBLISH_LAYOUT}"
   [PUBLISH_SUBDOMAIN_PREFIX]="${NEW_PUBLISH_PREFIX}"
   [WILDCARD_HOSTNAME]="${WILDCARD_HOSTNAME}"
@@ -253,9 +253,9 @@ else
   RUN_USER=$(stat -c '%U' "${INSTALL_DIR}/.env")
   info "Rebuilding apps/web standalone as user '${RUN_USER}' (this can take 3-6 min)..."
   if [ "$(id -un)" = "$RUN_USER" ]; then
-    (cd "${INSTALL_DIR}" && env -u NODE_ENV NODE_ENV=production pnpm --filter @doable/web build)
+    (cd "${INSTALL_DIR}" && env -u NODE_ENV NODE_ENV=production pnpm --filter @orbin/web build)
   else
-    sudo -u "$RUN_USER" bash -c "cd '${INSTALL_DIR}' && env -u NODE_ENV NODE_ENV=production pnpm --filter @doable/web build"
+    sudo -u "$RUN_USER" bash -c "cd '${INSTALL_DIR}' && env -u NODE_ENV NODE_ENV=production pnpm --filter @orbin/web build"
   fi
   ok "Web standalone rebuilt."
 fi
@@ -267,11 +267,11 @@ fi
 # routes *.<wildcard-zone> → 127.0.0.1:8080, so without a matching :8080 host-match
 # block every published site 502s (dead port) or serves the wrong/old domain. We
 # re-emit the canonical block idempotently so a domain change keeps Caddy, cloudflared
-# and .env consistent (the failure mode that broke demo.doable.me after its rename).
+# and .env consistent (the failure mode that broke demo.orbin.example after its rename).
 CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
 if command -v caddy >/dev/null 2>&1 && [ -f "$CADDYFILE" ] && [ -w "$CADDYFILE" ]; then
   # Publish wildcard zone: registrable zone for multi-level domains
-  # (dev.doable.me → doable.me), the domain itself for a zone-apex. Mirrors
+  # (dev.orbin.example → orbin.example), the domain itself for a zone-apex. Mirrors
   # server-setup.sh's PUBLISH_WILDCARD_DOMAIN so the Caddy host-match agrees
   # with the cloudflared "*.<zone>" ingress wildcard.
   if [ "$(echo "$DOMAIN" | tr '.' '\n' | grep -c .)" -gt 2 ]; then
@@ -310,16 +310,16 @@ if command -v caddy >/dev/null 2>&1 && [ -f "$CADDYFILE" ] && [ -w "$CADDYFILE" 
         header_regexp subdomain Host ^([a-z0-9][-a-z0-9]*)\\.${PUB_RE}\$
     }
 
-    # AI-generated PUBLISHED apps call origin-relative /__doable/data/* and
-    # /__doable/ai/* (+ /__doable/connector-proxy/*) with a baked production
+    # AI-generated PUBLISHED apps call origin-relative /__orbin/data/* and
+    # /__orbin/ai/* (+ /__orbin/connector-proxy/*) with a baked production
     # token (see deploy/auto-api-key.ts). Proxy those to the API so per-app DB
-    # + Doable AI work in the DEPLOYED app, not just the preview. The baked
+    # + Orbin AI work in the DEPLOYED app, not just the preview. The baked
     # token — not the Host — identifies the project, so one proxy correctly
     # serves every published subdomain. MUST precede the file_server handle
     # below, otherwise these POSTs are 405'd as static GETs and data/AI-backed
     # apps hang on "Loading…". (Path topology gets this via the main-domain
     # Caddy block; subdomain topology needs it here too.)
-    handle /__doable/* {
+    handle /__orbin/* {
         reverse_proxy 127.0.0.1:4000
     }
 
@@ -355,13 +355,13 @@ fi
 
 # ── Restart service ─────────────────────────────────────────────
 if [ "$SKIP_RESTART" = "1" ]; then
-  warn "--no-restart: services still running with OLD .env. Restart manually with: systemctl restart doable.service"
-elif systemctl list-unit-files doable.service >/dev/null 2>&1; then
-  info "Restarting doable.service..."
-  systemctl restart doable.service
-  ok "doable.service restarted."
+  warn "--no-restart: services still running with OLD .env. Restart manually with: systemctl restart orbin.service"
+elif systemctl list-unit-files orbin.service >/dev/null 2>&1; then
+  info "Restarting orbin.service..."
+  systemctl restart orbin.service
+  ok "orbin.service restarted."
 else
-  warn "doable.service not found — restart services manually (api/ws need new CORS env; web needs new build)."
+  warn "orbin.service not found — restart services manually (api/ws need new CORS env; web needs new build)."
 fi
 
 # ── Smoke ───────────────────────────────────────────────────────

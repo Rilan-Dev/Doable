@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { apiFetch } from "@/lib/api";
-import type { ProviderPreset } from "@doable/shared";
+import type { ProviderPreset } from "@orbin/shared";
 
 interface CatalogState {
   catalog: ProviderPreset[];

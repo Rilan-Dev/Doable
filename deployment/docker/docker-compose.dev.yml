@@ -1,5 +1,5 @@
 # ==============================================================================
-# Doable — Docker Compose
+# Orbin — Docker Compose
 # ==============================================================================
 # Quick start:
 #   cp deployment/docker/.env.example deployment/docker/.env   # then edit secrets
@@ -17,7 +17,7 @@ services:
   # --- PostgreSQL with pgvector ---
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: doable-postgres
+    container_name: orbin-postgres
     restart: unless-stopped
     ports:
       - "127.0.0.1:5432:5432"
@@ -40,7 +40,7 @@ services:
       context: ../..
       dockerfile: deployment/docker/Dockerfile
       target: migrate
-    container_name: doable-migrate
+    container_name: orbin-migrate
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,7 +54,7 @@ services:
       context: ../..
       dockerfile: deployment/docker/Dockerfile
       target: api
-    container_name: doable-api
+    container_name: orbin-api
     restart: unless-stopped
     ports:
       - "127.0.0.1:4000:4000"  # Host binds to localhost only; 0.0.0.0 inside container is required for Docker networking
@@ -65,7 +65,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-doable}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deployment/docker/.env — run ./deployment/docker/setup.sh to generate}@postgres:5432/${POSTGRES_DB:-doable}
       DATABASE_POOL_SIZE: 20
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in deployment/docker/.env}
-      JWT_ISSUER: doable
+      JWT_ISSUER: orbin
       JWT_ACCESS_TOKEN_EXPIRES_IN: 15m
       JWT_REFRESH_TOKEN_EXPIRES_IN: 7d
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in deployment/docker/.env}
@@ -81,7 +81,7 @@ services:
       NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:4001}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       # ─── AI provider env-seed passthrough ─────────────────────────────────
-      # Doable supports 50+ providers via the runtime wizard
+      # Orbin supports 50+ providers via the runtime wizard
       # (packages/shared/src/ai/provider-catalog.ts). The vars below are the
       # ones whose values get auto-seeded into platform_config on first boot
       # by services/api/src/lib/seedAiProviderFromEnv.ts so the wizard's AI
@@ -123,14 +123,14 @@ services:
       PROJECTS_ROOT: ./projects
       REDIS_URL: ${REDIS_URL:-}
       # KEK for envelope encryption of wizard-saved secrets (required)
-      DOABLE_KEK: ${DOABLE_KEK:?Set DOABLE_KEK in deployment/docker/.env — openssl rand -base64 32}
+      ORBIN_KEK: ${ORBIN_KEK:?Set ORBIN_KEK in deployment/docker/.env — openssl rand -base64 32}
       # First-run bootstrap (single-use; setup.sh generates these)
       INSTALL_BOOTSTRAP_TOKEN: ${INSTALL_BOOTSTRAP_TOKEN:-}
       INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT: ${INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT:-}
-      # Per-app database + AI runtime. ON by default; set DOABLE_APP_DB_ENABLED=0
-      # / DOABLE_APP_AI_ENABLED=0 in deployment/docker/.env to disable.
-      DOABLE_APP_DB_ENABLED: ${DOABLE_APP_DB_ENABLED:-1}
-      DOABLE_APP_AI_ENABLED: ${DOABLE_APP_AI_ENABLED:-1}
+      # Per-app database + AI runtime. ON by default; set ORBIN_APP_DB_ENABLED=0
+      # / ORBIN_APP_AI_ENABLED=0 in deployment/docker/.env to disable.
+      ORBIN_APP_DB_ENABLED: ${ORBIN_APP_DB_ENABLED:-1}
+      ORBIN_APP_AI_ENABLED: ${ORBIN_APP_AI_ENABLED:-1}
     volumes:
       - api_projects:/app/services/api/projects
       - api_thumbnails:/app/services/api/thumbnails
@@ -141,7 +141,7 @@ services:
       context: ../..
       dockerfile: deployment/docker/Dockerfile
       target: ws
-    container_name: doable-ws
+    container_name: orbin-ws
     restart: unless-stopped
     ports:
       - "127.0.0.1:4001:4001"
@@ -170,7 +170,7 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
         NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:4001}
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-    container_name: doable-web
+    container_name: orbin-web
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000"
@@ -188,7 +188,7 @@ services:
   # --- Redis (optional, enabled with --profile redis) ---
   redis:
     image: redis:7-alpine
-    container_name: doable-redis
+    container_name: orbin-redis
     profiles: ["redis"]
     restart: unless-stopped
     ports:

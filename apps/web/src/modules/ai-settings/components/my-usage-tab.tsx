@@ -64,14 +64,14 @@ function GlowCard({
   const ring = {
     blue: "group-hover:shadow-blue-500/10",
     emerald: "group-hover:shadow-emerald-500/10",
-    violet: "group-hover:shadow-violet-500/10",
+    violet: "group-hover:shadow-brand-500/10",
     amber: "group-hover:shadow-amber-500/10",
     rose: "group-hover:shadow-rose-500/10",
   }[accent];
   const iconColor = {
     blue: "text-blue-400",
     emerald: "text-emerald-400",
-    violet: "text-violet-400",
+    violet: "text-brand-400",
     amber: "text-amber-400",
     rose: "text-rose-400",
   }[accent];

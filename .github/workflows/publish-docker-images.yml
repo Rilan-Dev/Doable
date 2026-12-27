@@ -1,18 +1,18 @@
 # ==============================================================================
-# Publish Doable Docker images to GitHub Container Registry (ghcr.io)
+# Publish Orbin Docker images to GitHub Container Registry (ghcr.io)
 # ==============================================================================
 # Triggers:
 #   - push of a version tag like `v1.2.3` → publishes :v1.2.3 AND :latest
 #   - manual workflow_dispatch (for one-off rebuilds, publishes :latest only)
 #
 # Images published:
-#   - ghcr.io/doable-me/doable-api:<tag>
-#   - ghcr.io/doable-me/doable-ws:<tag>
-#   - ghcr.io/doable-me/doable-web:<tag>
-#   - ghcr.io/doable-me/doable-migrate:<tag>
+#   - ghcr.io/orbin-me/orbin-api:<tag>
+#   - ghcr.io/orbin-me/orbin-ws:<tag>
+#   - ghcr.io/orbin-me/orbin-web:<tag>
+#   - ghcr.io/orbin-me/orbin-migrate:<tag>
 #
 # The web image is built WITHOUT NEXT_PUBLIC_* build args so its client
-# bundle keeps the __DOABLE_*_URL__ placeholders. The container's runtime
+# bundle keeps the __ORBIN_*_URL__ placeholders. The container's runtime
 # entrypoint (deployment/docker/web-runtime-entrypoint.sh) sed-replaces them at start
 # with the operator's actual URLs from env. One image works for any URL.
 # ==============================================================================
@@ -31,7 +31,7 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/doable
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/orbin
 
 jobs:
   publish:

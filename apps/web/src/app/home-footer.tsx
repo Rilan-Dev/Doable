@@ -15,9 +15,9 @@ const linkColumns = [
     title: "Resources",
     links: [
       { label: "Documentation", href: "/help" },
-      { label: "GitHub", href: "https://github.com/doable-me/doable" },
+      { label: "GitHub", href: "https://github.com/Rilan-Dev/Doable" },
       { label: "Support", href: "/contact" },
-      { label: "Status", href: "https://status.doable.me" },
+      { label: "Status", href: "https://status.orbin.example" },
     ],
   },
   {
@@ -40,18 +40,18 @@ export function HomeFooter() {
           <div className="lg:col-span-2">
             <Link href="/" className="flex items-center gap-2">
               <div className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-brand-500 to-brand-300">
-                <span className="text-xs font-bold text-white self-end mb-1">D</span>
-                <span className="h-2 w-2 rounded-full bg-violet-700 self-end mb-2 ml-0.5 shrink-0" />
+                <span className="text-xs font-bold text-white self-end mb-1">O</span>
+                <span className="h-2 w-2 rounded-full bg-brand-700 self-end mb-2 ml-0.5 shrink-0" />
               </div>
-              <span className="text-base font-semibold text-white">Doable</span>
+              <span className="text-base font-semibold text-white">Orbin</span>
             </Link>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-gray-500">
-              Tell AI what you want to do and Doable gets it done.
+              Tell AI what you want to do and Orbin gets it done.
               From idea to deployed app in minutes.
             </p>
             <div className="mt-4 flex gap-4">
               <a
-                href="https://twitter.com/doable_me"
+                href="https://twitter.com/orbin_me"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-gray-600 transition-colors hover:text-gray-400"
@@ -60,7 +60,7 @@ export function HomeFooter() {
                 <Twitter className="h-5 w-5" />
               </a>
               <a
-                href="https://github.com/doable-me/doable"
+                href="https://github.com/Rilan-Dev/Doable"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-gray-600 transition-colors hover:text-gray-400"
@@ -69,7 +69,7 @@ export function HomeFooter() {
                 <Github className="h-5 w-5" />
               </a>
               <a
-                href="https://linkedin.com/company/doable-works"
+                href="https://linkedin.com/company/orbin-works"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-gray-600 transition-colors hover:text-gray-400"
@@ -115,7 +115,7 @@ export function HomeFooter() {
 
         <div className="mt-12 flex flex-col gap-3 border-t border-gray-800/50 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-gray-600">
-            &copy; {new Date().getFullYear()} Doable Works LLC. All rights reserved.
+            &copy; {new Date().getFullYear()} Orbin Works LLC. All rights reserved.
           </p>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600">
             <Link href="/terms" className="hover:text-gray-400">

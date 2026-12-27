@@ -3,7 +3,7 @@ import type {
   LoginRequest,
   RegisterRequest,
   User,
-} from "@doable/shared";
+} from "@orbin/shared";
 import { apiFetch, storeTokens, getStoredTokens, clearTokens } from "./api-core";
 import { isMfaChallenge, type MfaChallenge } from "./api-mfa";
 
@@ -84,7 +84,7 @@ export async function apiLogout(): Promise<void> {
   } finally {
     clearTokens();
     if (typeof window !== "undefined") {
-      localStorage.removeItem("doable_active_workspace_id");
+      localStorage.removeItem("orbin_active_workspace_id");
     }
   }
 }

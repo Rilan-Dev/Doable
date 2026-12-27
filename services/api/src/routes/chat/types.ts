@@ -44,7 +44,7 @@ export interface ChatStreamState {
    * The DB connection does not exist until the user completes that dialog, so
    * auto-continue must NOT fire — otherwise the nudged model races ahead and,
    * finding Supabase still unconnected, falls back to the per-app PGlite DB
-   * (`@doable/data`) and builds the whole app there. The turn must end and wait
+   * (`@orbin/data`) and builds the whole app there. The turn must end and wait
    * for the editor's "Supabase provisioning complete" re-prompt instead.
    */
   awaitingSupabaseProvision: boolean;

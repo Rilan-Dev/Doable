@@ -1,7 +1,7 @@
-# Doable — Fly.io Operator Guide
+# Orbin — Fly.io Operator Guide
 
-This guide covers a full fresh deployment of Doable on Fly.io: three apps
-(`doable-api`, `doable-ws`, `doable-web`), a shared Postgres cluster, and
+This guide covers a full fresh deployment of Orbin on Fly.io: three apps
+(`orbin-api`, `orbin-ws`, `orbin-web`), a shared Postgres cluster, and
 persistent volumes. Read every section before running commands.
 
 ---
@@ -10,7 +10,7 @@ persistent volumes. Read every section before running commands.
 
 - [flyctl](https://fly.io/docs/hands-on/install-flyctl/) installed and on PATH
 - A Fly.io account with billing set up (shared-cpu machines require it)
-- Docker-published images at `ghcr.io/doable-me/doable-{api,ws,web}:latest`
+- Docker-published images at `ghcr.io/orbin-me/orbin-{api,ws,web}:latest`
   (CI pushes these on every merge to main — no local build needed)
 
 ```bash
@@ -25,12 +25,12 @@ fly auth login
 
 ```
 Internet
-  └─► doable-web  (public, fly.dev + custom domain, port 3000)
-        ├─► /api/*  rewritten → http://doable-api.flycast:4000  (private)
-        └─► /ws/*   rewritten → http://doable-ws.flycast:4001   (private)
+  └─► orbin-web  (public, fly.dev + custom domain, port 3000)
+        ├─► /api/*  rewritten → http://orbin-api.flycast:4000  (private)
+        └─► /ws/*   rewritten → http://orbin-ws.flycast:4001   (private)
 
-doable-api ──► doable-postgres (Fly Postgres, private)
-doable-ws  ──► doable-postgres (same cluster, shared)
+orbin-api ──► orbin-postgres (Fly Postgres, private)
+orbin-ws  ──► orbin-postgres (same cluster, shared)
 ```
 
 api and ws are **internal-only** — no public IP, reachable only via Fly's
@@ -47,19 +47,19 @@ the manual steps.
 ### 1. Create the apps
 
 ```bash
-fly apps create doable-api
-fly apps create doable-ws
-fly apps create doable-web
+fly apps create orbin-api
+fly apps create orbin-ws
+fly apps create orbin-web
 ```
 
 ### 2. Create Postgres and volumes
 
 ```bash
-fly postgres create --name doable-postgres --region iad \
+fly postgres create --name orbin-postgres --region iad \
   --vm-size shared-cpu-1x --volume-size 10
 
-fly volumes create doable_api_data --app doable-api --size 5 --region iad
-fly volumes create doable_ws_data  --app doable-ws  --size 1 --region iad
+fly volumes create orbin_api_data --app orbin-api --size 5 --region iad
+fly volumes create orbin_ws_data  --app orbin-ws  --size 1 --region iad
 ```
 
 ### 3. Attach DB to api and ws
@@ -68,8 +68,8 @@ fly volumes create doable_ws_data  --app doable-ws  --size 1 --region iad
 target app.
 
 ```bash
-fly postgres attach --app doable-api doable-postgres
-fly postgres attach --app doable-ws  doable-postgres
+fly postgres attach --app orbin-api orbin-postgres
+fly postgres attach --app orbin-ws  orbin-postgres
 ```
 
 ### 4. Enable Postgres extensions
@@ -78,7 +78,7 @@ fly postgres attach --app doable-ws  doable-postgres
 echo "CREATE EXTENSION IF NOT EXISTS vector; \
       CREATE EXTENSION IF NOT EXISTS pg_trgm; \
       CREATE EXTENSION IF NOT EXISTS pgcrypto;" \
-  | fly postgres connect --app doable-postgres
+  | fly postgres connect --app orbin-postgres
 ```
 
 ### 5. Set required secrets on api
@@ -87,32 +87,32 @@ Generate cryptographically random values for each secret. **Never reuse these
 across environments.**
 
 ```bash
-fly secrets set --app doable-api \
+fly secrets set --app orbin-api \
   JWT_SECRET=$(openssl rand -hex 32) \
   ENCRYPTION_KEY=$(openssl rand -hex 32) \
   INTERNAL_SECRET=$(openssl rand -hex 32) \
-  DOABLE_KEK=$(openssl rand -base64 32) \
+  ORBIN_KEK=$(openssl rand -base64 32) \
   INSTALL_BOOTSTRAP_TOKEN=$(openssl rand -hex 32) \
   INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT=$(date -u -d '+24 hours' +%Y-%m-%dT%H:%M:%SZ) \
-  NEXT_PUBLIC_API_URL=https://doable-web.fly.dev/api \
-  NEXT_PUBLIC_WS_URL=wss://doable-web.fly.dev/ws \
-  NEXT_PUBLIC_APP_URL=https://doable-web.fly.dev \
-  CORS_ORIGINS=https://doable-web.fly.dev
+  NEXT_PUBLIC_API_URL=https://orbin-web.fly.dev/api \
+  NEXT_PUBLIC_WS_URL=wss://orbin-web.fly.dev/ws \
+  NEXT_PUBLIC_APP_URL=https://orbin-web.fly.dev \
+  CORS_ORIGINS=https://orbin-web.fly.dev
 ```
 
 > **Custom domain**: if you have `app.example.com` instead of
-> `doable-web.fly.dev`, replace all three URL values above with your domain
-> and run `fly certs add app.example.com --app doable-web`.
+> `orbin-web.fly.dev`, replace all three URL values above with your domain
+> and run `fly certs add app.example.com --app orbin-web`.
 
 ### 6. Mirror shared secrets to ws
 
 Fly does **not** expose secret values across apps. Copy `JWT_SECRET` and
-`INTERNAL_SECRET` to `doable-ws` manually with the same values you used above:
+`INTERNAL_SECRET` to `orbin-ws` manually with the same values you used above:
 
 ```bash
-fly secrets set --app doable-ws \
-  JWT_SECRET=<same value as doable-api> \
-  INTERNAL_SECRET=<same value as doable-api>
+fly secrets set --app orbin-ws \
+  JWT_SECRET=<same value as orbin-api> \
+  INTERNAL_SECRET=<same value as orbin-api>
 ```
 
 ### 7. Optional: AI provider keys
@@ -122,7 +122,7 @@ Uncomment whichever providers you want:
 The 19 vars `seedAiProviderFromEnv()` consumes at api boot. Set any one or more:
 
 ```bash
-fly secrets set --app doable-api \
+fly secrets set --app orbin-api \
   # ANTHROPIC_API_KEY=sk-ant-... \
   # OPENAI_API_KEY=sk-... \
   # GEMINI_API_KEY=... \
@@ -153,9 +153,9 @@ Local providers (Ollama, LM Studio, vLLM, …) need no env var — configure the
 ```bash
 # Deploy in order: api first (runs DB migrations via release_command),
 # then ws, then web.
-fly deploy --app doable-api --config deployment/platforms/fly/api.toml
-fly deploy --app doable-ws  --config deployment/platforms/fly/ws.toml
-fly deploy --app doable-web --config deployment/platforms/fly/web.toml
+fly deploy --app orbin-api --config deployment/platforms/fly/api.toml
+fly deploy --app orbin-ws  --config deployment/platforms/fly/ws.toml
+fly deploy --app orbin-web --config deployment/platforms/fly/web.toml
 ```
 
 Each deploy streams logs. The api deploy runs
@@ -164,13 +164,13 @@ live (Fly release phase) — watch for migration output in the log stream.
 
 ### Re-deploy after image update
 
-CI tags `ghcr.io/doable-me/doable-{api,ws,web}:latest` on every main merge.
+CI tags `ghcr.io/orbin-me/orbin-{api,ws,web}:latest` on every main merge.
 To pick up the new images:
 
 ```bash
-fly deploy --app doable-api --config deployment/platforms/fly/api.toml --image ghcr.io/doable-me/doable-api:latest
-fly deploy --app doable-ws  --config deployment/platforms/fly/ws.toml  --image ghcr.io/doable-me/doable-ws:latest
-fly deploy --app doable-web --config deployment/platforms/fly/web.toml  --image ghcr.io/doable-me/doable-web:latest
+fly deploy --app orbin-api --config deployment/platforms/fly/api.toml --image ghcr.io/orbin-me/orbin-api:latest
+fly deploy --app orbin-ws  --config deployment/platforms/fly/ws.toml  --image ghcr.io/orbin-me/orbin-ws:latest
+fly deploy --app orbin-web --config deployment/platforms/fly/web.toml  --image ghcr.io/orbin-me/orbin-web:latest
 ```
 
 ---
@@ -179,18 +179,18 @@ fly deploy --app doable-web --config deployment/platforms/fly/web.toml  --image 
 
 ```bash
 # Public health check
-curl -i https://doable-web.fly.dev/
-curl -i https://doable-web.fly.dev/api/health
+curl -i https://orbin-web.fly.dev/
+curl -i https://orbin-web.fly.dev/api/health
 
 # Internal health check (from inside the private network)
-fly ssh console --app doable-web
+fly ssh console --app orbin-web
 # Inside the console:
-curl http://doable-api.flycast:4000/health
-curl http://doable-ws.flycast:4001/health
+curl http://orbin-api.flycast:4000/health
+curl http://orbin-ws.flycast:4001/health
 exit
 
 # Then open a browser:
-# https://doable-web.fly.dev/auth/register
+# https://orbin-web.fly.dev/auth/register
 ```
 
 ---
@@ -203,8 +203,8 @@ exit
 | `auto_stop_machines = "stop"` causes slow first request | Expected. `min_machines_running = 1` keeps one machine warm at all times. |
 | Volume region mismatch | Volumes are pinned per region. If you scale to a second region, create per-region volumes first. |
 | Cross-app secret sharing | Fly intentionally does not expose secret values across apps. Set `JWT_SECRET` and `INTERNAL_SECRET` on both api and ws with identical values. |
-| `INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT` expired | Re-generate: `fly secrets set --app doable-api INSTALL_BOOTSTRAP_TOKEN=$(openssl rand -hex 32) INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT=$(date -u -d '+24 hours' +%Y-%m-%dT%H:%M:%SZ)` |
-| Migration fails on release | Check `fly releases --app doable-api` and `fly logs --app doable-api` for the release phase output. Fix the migration, push a new image, redeploy. |
+| `INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT` expired | Re-generate: `fly secrets set --app orbin-api INSTALL_BOOTSTRAP_TOKEN=$(openssl rand -hex 32) INSTALL_BOOTSTRAP_TOKEN_EXPIRES_AT=$(date -u -d '+24 hours' +%Y-%m-%dT%H:%M:%SZ)` |
+| Migration fails on release | Check `fly releases --app orbin-api` and `fly logs --app orbin-api` for the release phase output. Fix the migration, push a new image, redeploy. |
 
 ---
 

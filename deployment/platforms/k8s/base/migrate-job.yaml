@@ -8,7 +8,7 @@
 # e.g. with ArgoCD sync waves or explicit `kubectl wait` ordering:
 #
 #   kubectl apply -f deploy-templates/k8s/base/migrate-job.yaml
-#   kubectl wait --for=condition=complete job/migrate -n doable --timeout=300s
+#   kubectl wait --for=condition=complete job/migrate -n orbin --timeout=300s
 #   kubectl apply -k deploy-templates/k8s/base/
 #
 # If you use this Job, you may remove the initContainers blocks from
@@ -17,7 +17,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: migrate
-  namespace: doable
+  namespace: orbin
 spec:
   backoffLimit: 6
   template:
@@ -38,7 +38,7 @@ spec:
               done
       containers:
         - name: migrate
-          image: ghcr.io/doable-me/doable-migrate:latest
+          image: ghcr.io/orbin-me/orbin-migrate:latest
           envFrom:
             - secretRef:
-                name: doable-secrets
+                name: orbin-secrets

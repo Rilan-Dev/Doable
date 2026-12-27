@@ -8,16 +8,16 @@ import {
   requiresModeration,
   JSON_V1_FORMAT,
   STANDARDS_ZIP_FORMAT,
-} from "@doable/marketplace-bundle";
+} from "@orbin/marketplace-bundle";
 import { sql } from "../db/index.js";
-import { environmentQueries } from "@doable/db/queries/environments";
-import { skillsQueries } from "@doable/db/queries/skills";
-import { marketplaceQueries, type ManifestSummary } from "@doable/db/queries/marketplace";
+import { environmentQueries } from "@orbin/db/queries/environments";
+import { skillsQueries } from "@orbin/db/queries/skills";
+import { marketplaceQueries, type ManifestSummary } from "@orbin/db/queries/marketplace";
 
 /**
- * Bundle Service — owns the translation between Doable's internal environment
+ * Bundle Service — owns the translation between Orbin's internal environment
  * model and portable Marketplace Bundles. The codec lives in
- * @doable/marketplace-bundle (pure / dependency-free); this service is the
+ * @orbin/marketplace-bundle (pure / dependency-free); this service is the
  * thin DB-aware wrapper used by HTTP routes.
  *
  * Single source of truth for build/install operations — the routes layer

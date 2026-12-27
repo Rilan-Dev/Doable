@@ -1,7 +1,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 
-const TOKEN_COOKIE = "doable_access_token";
+const TOKEN_COOKIE = "orbin_access_token";
 
 interface AuthMeResponse {
   user?: { id?: string; email?: string; isPlatformAdmin?: boolean };
@@ -127,7 +127,7 @@ export async function middleware(req: NextRequest) {
   // Marketing landing (`/`): redirect authenticated visitors to /dashboard on
   // the server so a logged-in user who hits `/` (e.g. via the legal pages'
   // "Back to home" link) never sees the marketing page flash before the
-  // client-side useEffect redirect fires. See doableinfo/dmca.md.
+  // client-side useEffect redirect fires. See orbininfo/dmca.md.
   //
   // Only cookie *presence* is checked — deliberately no /auth/me round-trip on
   // every landing hit. A stale/expired cookie is caught by the POST_AUTH_PATHS

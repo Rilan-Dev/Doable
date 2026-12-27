@@ -72,7 +72,7 @@ export function WorkspaceUsageTab({ workspaceId }: WorkspaceUsageTabProps) {
           accent="emerald"
         />
         <StatCard
-          icon={<Hash className="h-3.5 w-3.5 text-violet-400" />}
+          icon={<Hash className="h-3.5 w-3.5 text-brand-400" />}
           label="Total Requests"
           value={summary ? summary.requestCount.toLocaleString("en-US") : undefined}
           loading={summaryLoading}
@@ -108,7 +108,7 @@ export function WorkspaceUsageTab({ workspaceId }: WorkspaceUsageTabProps) {
       {/* ── Member Usage with Model Breakdown ── */}
       <div className="bg-card backdrop-blur border border-border rounded-2xl p-5">
         <h3 className="text-sm font-medium text-foreground mb-5 flex items-center gap-2">
-          <Cpu className="h-4 w-4 text-violet-400" /> Member Usage by Model
+          <Cpu className="h-4 w-4 text-brand-400" /> Member Usage by Model
         </h3>
         {membersLoading || memberModelsLoading ? (
           <div className="space-y-3">
@@ -144,7 +144,7 @@ export function WorkspaceUsageTab({ workspaceId }: WorkspaceUsageTabProps) {
       {/* ── Provider Distribution (donut + legend) ── */}
       <div className="bg-card backdrop-blur border border-border rounded-2xl p-5">
         <h3 className="text-sm font-medium text-foreground mb-5 flex items-center gap-2">
-          <Server className="h-4 w-4 text-violet-400" /> Provider Distribution
+          <Server className="h-4 w-4 text-brand-400" /> Provider Distribution
         </h3>
         {providersLoading ? (
           <div className="flex items-center justify-center py-8">
@@ -200,7 +200,7 @@ function TopConsumersList({ consumers }: { consumers: TopConsumer[] }) {
             </div>
             <div className="h-2 bg-muted rounded-full overflow-hidden">
               <div
-                className="h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r from-blue-500 to-violet-500"
+                className="h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r from-blue-500 to-brand-500"
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -484,7 +484,7 @@ function StatCard({
   const ring = {
     blue: "group-hover:shadow-blue-500/10",
     emerald: "group-hover:shadow-emerald-500/10",
-    violet: "group-hover:shadow-violet-500/10",
+    violet: "group-hover:shadow-brand-500/10",
     amber: "group-hover:shadow-amber-500/10",
   }[accent] ?? "group-hover:shadow-blue-500/10";
 

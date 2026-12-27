@@ -44,7 +44,7 @@ function writeStarter(root: string, id: string) {
 
 test("new starters detect their own framework", () => {
   for (const [framework, template] of cases) {
-    const root = mkdtempSync(join(tmpdir(), "doable-starter-"));
+    const root = mkdtempSync(join(tmpdir(), "orbin-starter-"));
     try {
       writeStarter(root, template);
       assert.equal(detectRuntime(root)?.frameworkId, framework);
@@ -76,13 +76,13 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-// Opt in to real npm installs and builds with DOABLE_TEST_STARTERS=1.
+// Opt in to real npm installs and builds with ORBIN_TEST_STARTERS=1.
 test("starters install, serve under preview paths and build", {
-  skip: process.env.DOABLE_TEST_STARTERS !== "1", timeout: 600_000,
+  skip: process.env.ORBIN_TEST_STARTERS !== "1", timeout: 600_000,
 }, async () => {
   initFrameworks();
   for (const [framework, template, expected] of cases) {
-    const root = mkdtempSync(join(tmpdir(), "doable-live-starter-"));
+    const root = mkdtempSync(join(tmpdir(), "orbin-live-starter-"));
     let child: ReturnType<typeof spawn> | undefined;
     let log = "";
     try {
@@ -96,7 +96,7 @@ test("starters install, serve under preview paths and build", {
       }
       const port = await freePort();
       const spec = adapter.dev({ ...ctx, host: "127.0.0.1", port });
-      child = spawn(spec.command, spec.args, { cwd: spec.cwd, env: { ...process.env, ...spec.env, DOABLE_BASE_PATH: ctx.basePath } });
+      child = spawn(spec.command, spec.args, { cwd: spec.cwd, env: { ...process.env, ...spec.env, ORBIN_BASE_PATH: ctx.basePath } });
       child.stdout?.on("data", (d: Buffer) => { log += d.toString(); });
       child.stderr?.on("data", (d: Buffer) => { log += d.toString(); });
       let html = "";

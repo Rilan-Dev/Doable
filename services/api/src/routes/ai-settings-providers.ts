@@ -2,11 +2,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../db/index.js";
-import { aiSettingsQueries, workspaceQueries } from "@doable/db";
+import { aiSettingsQueries, workspaceQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { providerDiscovery, type ProviderConfig } from "../ai/provider-discovery.js";
-import type { WorkspaceRole } from "@doable/shared";
-import { PROVIDER_BY_ID } from "@doable/shared/ai/provider-catalog.js";
+import type { WorkspaceRole } from "@orbin/shared";
+import { PROVIDER_BY_ID } from "@orbin/shared/ai/provider-catalog.js";
 import { ENCRYPTION_KEY } from "../lib/secrets.js";
 import { hasWorkspaceReadAccessViaProject } from "./projects/helpers.js";
 

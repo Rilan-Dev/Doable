@@ -15,7 +15,7 @@ import {
 } from "./vite-plugin-source-annotations.js";
 import { ensureTailwindV4Consistency } from "./normalize-tailwind.js";
 import { ensureFlakyPeerDeps } from "./normalize-peer-deps.js";
-import { linkDoableSdk } from "./link-sdk.js";
+import { linkOrbinSdk } from "./link-sdk.js";
 import { spawnJailedVite } from "./vite-jail.js";
 import {
   acquireDevUid,
@@ -204,20 +204,20 @@ function runInstallBatch(projectId: string, pkgs: string[]): void {
     `[DevServer] auto-installing missing dep${pkgs.length > 1 ? "s" : ""} "${label}" for project ${projectId}`,
   );
   installingPeerDep.set(projectId, { pkg: label, startedAt: Date.now() });
-  // Remove the link-sdk'd @doable/* scope before installing. npm reorganizes
-  // node_modules during any install and chokes on the linked @doable packages
-  // with `ENOTEMPTY: rename node_modules/@doable/data -> …`, which aborts the
-  // WHOLE install so the requested package never lands. @doable is re-linked
-  // right after (the restart path's linkDoableSdk on success, the explicit
-  // linkDoableSdk on failure), so dropping it here is safe and makes the
+  // Remove the link-sdk'd @orbin/* scope before installing. npm reorganizes
+  // node_modules during any install and chokes on the linked @orbin packages
+  // with `ENOTEMPTY: rename node_modules/@orbin/data -> …`, which aborts the
+  // WHOLE install so the requested package never lands. @orbin is re-linked
+  // right after (the restart path's linkOrbinSdk on success, the explicit
+  // linkOrbinSdk on failure), so dropping it here is safe and makes the
   // install resilient. Best-effort.
   try {
-    rmSync(pathJoin(projectPath, "node_modules", "@doable"), {
+    rmSync(pathJoin(projectPath, "node_modules", "@orbin"), {
       recursive: true,
       force: true,
     });
   } catch {
-    // ignore — install proceeds; linkDoableSdk re-creates the scope after
+    // ignore — install proceeds; linkOrbinSdk re-creates the scope after
   }
   // --legacy-peer-deps: generated apps pin React 19 while many app-code libs
   //   still declare a React ^16–18 peer range; without this npm ERESOLVE-fails.
@@ -270,10 +270,10 @@ function runInstallBatch(projectId: string, pkgs: string[]): void {
       console.warn(
         `[DevServer] npm install "${label}" failed for project ${projectId} (exit ${code}): ${npmStderr.slice(-500)}`,
       );
-      // A failed npm install can still have pruned the link-sdk'd @doable/*
+      // A failed npm install can still have pruned the link-sdk'd @orbin/*
       // packages (extraneous to package.json). Re-link so their imports stay
       // resolvable even though we did NOT restart the dev server here.
-      linkDoableSdk(projectPath).catch(() => {});
+      linkOrbinSdk(projectPath).catch(() => {});
     }
   });
   npmChild.on("error", (err) => {
@@ -294,12 +294,12 @@ function runInstallBatch(projectId: string, pkgs: string[]): void {
  */
 export function queueMissingDepInstall(projectId: string, pkg: string): void {
   if (!pkg || !NPM_PKG_NAME_RE.test(pkg)) return;
-  // @doable/* packages are link-sdk'd into node_modules (they are NOT on npm).
-  // NEVER auto-install them: `npm install @doable/data` 404s AND npm prunes the
+  // @orbin/* packages are link-sdk'd into node_modules (they are NOT on npm).
+  // NEVER auto-install them: `npm install @orbin/data` 404s AND npm prunes the
   // link-sdk'd copies (absent from package.json), making the import unresolvable
   // — the exact failure that pushed generated apps to localStorage instead of
-  // the inbuilt DB. linkDoableSdk re-links them on dev-server (re)start.
-  if (pkg.startsWith("@doable/")) return;
+  // the inbuilt DB. linkOrbinSdk re-links them on dev-server (re)start.
+  if (pkg.startsWith("@orbin/")) return;
   let attempted = peerDepInstallAttempts.get(projectId);
   if (!attempted) {
     attempted = new Set<string>();
@@ -349,7 +349,7 @@ export function noteUnresolvedImports(
  * Pure extractor (no side effects): pull the set of REAL, installable npm
  * package names out of build/transform output, from both diagnostics. Filters
  * relative-path captures ("./Foo") via NPM_PKG_NAME_RE and excludes the
- * link-sdk'd @doable/* scope (never on npm). Exported for unit testing and
+ * link-sdk'd @orbin/* scope (never on npm). Exported for unit testing and
  * reuse. Generic — matches any package name, not a hardcoded list.
  */
 export function extractUnresolvedPackages(output: string): string[] {
@@ -359,7 +359,7 @@ export function extractUnresolvedPackages(output: string): string[] {
     let match: RegExpExecArray | null;
     while ((match = re.exec(output)) !== null) {
       const pkg = match[1];
-      if (pkg && NPM_PKG_NAME_RE.test(pkg) && !pkg.startsWith("@doable/")) {
+      if (pkg && NPM_PKG_NAME_RE.test(pkg) && !pkg.startsWith("@orbin/")) {
         found.add(pkg);
       }
     }
@@ -546,8 +546,8 @@ async function detectMissingPeerDeps(
     // never runs the install (or an interrupted install) leaves a declared-yet-
     // absent package that Vite still fails to resolve; relying on
     // installedDeps.has(pkg) alone would skip it and blank the preview.
-    // @doable/* are link-sdk'd separately — never npm-install them here.
-    if (pkg.startsWith("@doable/")) continue;
+    // @orbin/* are link-sdk'd separately — never npm-install them here.
+    if (pkg.startsWith("@orbin/")) continue;
     try {
       statSync(pathJoin(projectPath, "node_modules", pkg));
     } catch {
@@ -639,7 +639,7 @@ async function doStartDevServer(
     SELECT framework_id FROM projects WHERE id = ${projectId}
   `;
   if (!project) throw new Error(`Project ${projectId} not found`);
-  if (!detected && project.framework_id === "vite-react") throw new Error("Unsupported project runtime. Add a supported framework dependency or configure .doable/runtime.json.");
+  if (!detected && project.framework_id === "vite-react") throw new Error("Unsupported project runtime. Add a supported framework dependency or configure .orbin/runtime.json.");
   const adapter = defaultRegistry.getAdapter(project.framework_id);
 
   const port = await allocatePort();
@@ -649,7 +649,7 @@ async function doStartDevServer(
   const url = `http://127.0.0.1:${port}`;
 
   // Acquire sandbox UID BEFORE API-side writes (ensureSourceAnnotationsPlugin,
-  // linkDoableSdk) — chown -R happens after those writes complete to avoid
+  // linkOrbinSdk) — chown -R happens after those writes complete to avoid
   // EACCES when the API uid hits a directory already owned by the sandbox uid.
   // Returns null on Windows/Mac or when chown isn't available.
   let sandboxUid: number | null = acquireDevUid(projectId);
@@ -668,7 +668,7 @@ async function doStartDevServer(
     rejectReady = reject;
   });
 
-  // Write the platform-owned HMR config wrapper on every start so DOABLE_DOMAIN
+  // Write the platform-owned HMR config wrapper on every start so ORBIN_DOMAIN
   // changes and any AI edits to the file are overwritten before the next Vite boot.
   if (["vite-react", "vite-js", "tanstack-start"].includes(adapter.id)) {
     try {
@@ -707,11 +707,11 @@ async function doStartDevServer(
     }
   }
 
-  // Reclaim @doable/sdk to the API uid before linkDoableSdk writes it.
+  // Reclaim @orbin/sdk to the API uid before linkOrbinSdk writes it.
   // The final chown -R below re-owns to sandboxUid. Use the actual euid —
-  // the API runs as the doable user (uid 5000), not root.
+  // the API runs as the orbin user (uid 5000), not root.
   if (sandboxUid !== null && process.platform === "linux") {
-    const sdkDir = `${projectPath}/node_modules/@doable/sdk`;
+    const sdkDir = `${projectPath}/node_modules/@orbin/sdk`;
     const apiUid = process.geteuid?.() ?? 0;
     const apiGid = process.getegid?.() ?? apiUid;
     await new Promise<void>((resolve) => {
@@ -726,11 +726,11 @@ async function doStartDevServer(
     });
   }
 
-  // Ensure @doable/sdk is linked (idempotent — skips if already present)
+  // Ensure @orbin/sdk is linked (idempotent — skips if already present)
   try {
-    await linkDoableSdk(projectPath);
+    await linkOrbinSdk(projectPath);
   } catch (err) {
-    console.warn("[DevServer] Failed to link @doable/sdk:", err);
+    console.warn("[DevServer] Failed to link @orbin/sdk:", err);
   }
 
   // chown -R LAST, after all API-side writes. Group = API gid so the API
@@ -898,11 +898,11 @@ async function doStartDevServer(
     port,
     env: {
       ...userEnvVars,
-      DOABLE_BASE_PATH: base,
-      // Inject SDK env vars so @doable/sdk/server can reach the connector-proxy
+      ORBIN_BASE_PATH: base,
+      // Inject SDK env vars so @orbin/sdk/server can reach the connector-proxy
       // during preview (Next.js Server Actions / API routes need this).
-      DOABLE_PROJECT_ID: projectId,
-      DOABLE_PROXY_URL: `http://127.0.0.1:${process.env.API_PORT ?? "4000"}/__doable/connector-proxy`,
+      ORBIN_PROJECT_ID: projectId,
+      ORBIN_PROXY_URL: `http://127.0.0.1:${process.env.API_PORT ?? "4000"}/__orbin/connector-proxy`,
     },
     userId: opts?.userId,
   });
@@ -936,12 +936,12 @@ async function doStartDevServer(
         // preview-proxy ensureDependencies fires the recovery install.
         // Forcing NODE_ENV=development + --include=dev keeps devDeps in
         // place and makes the install purely additive.
-        // Drop the linked @doable/* scope so npm's node_modules reorg doesn't
-        // ENOTEMPTY-abort the install; the post-install linkDoableSdk below
+        // Drop the linked @orbin/* scope so npm's node_modules reorg doesn't
+        // ENOTEMPTY-abort the install; the post-install linkOrbinSdk below
         // re-creates it before Vite spawns. --legacy-peer-deps lets React
         // ^16–18-peered libs install into the React-19 app. (See runInstallBatch.)
         try {
-          rmSync(pathJoin(projectPath, "node_modules", "@doable"), {
+          rmSync(pathJoin(projectPath, "node_modules", "@orbin"), {
             recursive: true,
             force: true,
           });
@@ -1003,30 +1003,30 @@ async function doStartDevServer(
     );
   }
 
-  // The pre-spawn `npm install` above prunes node_modules/@doable: the linked
+  // The pre-spawn `npm install` above prunes node_modules/@orbin: the linked
   // workspace packages are "extraneous" (absent from package.json), so npm
-  // removes them. That leaves a generated app's `import { db } from "@doable/data"`
+  // removes them. That leaves a generated app's `import { db } from "@orbin/data"`
   // unresolvable until the next restart — the model then sees a persistent Vite
   // resolve error and improvises broken workarounds. Re-link AFTER the install
   // and BEFORE Vite spawns so the link is present the instant Vite builds its
   // module graph. Idempotent.
   try {
-    await linkDoableSdk(projectPath);
+    await linkOrbinSdk(projectPath);
     // The relink ran as the API uid, AFTER the chown -R to sandboxUid above, so
-    // the new @doable files are owned api:apiGid. The sandboxed Vite runs as
+    // the new @orbin files are owned api:apiGid. The sandboxed Vite runs as
     // sandboxUid and is not in apiGid, so it could otherwise only read them via
     // the world-read bit — which is umask-dependent and would break under a
-    // hardened umask (0027/0077). Re-own just the @doable scope dir to sandboxUid
+    // hardened umask (0027/0077). Re-own just the @orbin scope dir to sandboxUid
     // so reads never depend on world bits. Scoped + cheap (a few small files).
     if (sandboxUid !== null && process.platform === "linux") {
-      const doableDir = `${projectPath}/node_modules/@doable`;
+      const orbinDir = `${projectPath}/node_modules/@orbin`;
       const apiGid = process.getegid?.() ?? 0;
       const useSudo = isSandboxWrapperAvailable();
       await new Promise<void>((resolve) => {
         const cmd = useSudo ? "sudo" : "chown";
         const args = useSudo
-          ? ["-n", "chown", "-R", `${sandboxUid}:${apiGid}`, doableDir]
-          : ["-R", `${sandboxUid}:${apiGid}`, doableDir];
+          ? ["-n", "chown", "-R", `${sandboxUid}:${apiGid}`, orbinDir]
+          : ["-R", `${sandboxUid}:${apiGid}`, orbinDir];
         const ch = nodeSpawn(cmd, args, { stdio: "ignore" });
         ch.on("exit", () => resolve());
         ch.on("error", () => resolve());
@@ -1034,7 +1034,7 @@ async function doStartDevServer(
     }
   } catch (err) {
     console.warn(
-      `[DevServer] post-install @doable/* re-link failed for ${projectId}: ${
+      `[DevServer] post-install @orbin/* re-link failed for ${projectId}: ${
         err instanceof Error ? err.message : String(err)
       }`,
     );

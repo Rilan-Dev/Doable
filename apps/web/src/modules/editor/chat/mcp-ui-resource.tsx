@@ -152,7 +152,7 @@ export function McpUiResourceCard({ resource, projectId, onResource, onPrompt, i
   const handleToolCall = useCallback(
     async (toolName: string, params: Record<string, unknown>) => {
       const token =
-        typeof window !== "undefined" ? localStorage.getItem("doable_access_token") : null;
+        typeof window !== "undefined" ? localStorage.getItem("orbin_access_token") : null;
       try {
         const res = await fetch(`${API_URL}/projects/${projectId}/chat/mcp-call`, {
           method: "POST",

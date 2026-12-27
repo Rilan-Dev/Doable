@@ -2,11 +2,11 @@
 /**
  * Domain-agnostic post-deploy /admin smoke test.
  *
- * Doable is open-source — anyone can clone the repo, point setup-server.sh
+ * Orbin is open-source — anyone can clone the repo, point setup-server.sh
  * at their own domain (acme.com, foo.io, anything), and run their own
  * instance. This smoke test verifies that the /admin surface actually
  * works end-to-end on whatever domain the operator deployed to — without
- * embedding any reference to doable.me anywhere in the code path.
+ * embedding any reference to orbin.example anywhere in the code path.
  *
  * What it does:
  *   1. POST $API_BASE/auth/login with the admin email + password.

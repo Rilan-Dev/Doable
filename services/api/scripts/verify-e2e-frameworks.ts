@@ -2,7 +2,7 @@
  * Real-build end-to-end smoke test for the 3 remaining process-kind
  * frameworks: Nuxt, SvelteKit, Astro. Each phase materialises a real
  * minimal source tree, runs the framework's actual build, deploys via
- * doable-cloud, starts via node-standalone, HTTP-probes, then tears down.
+ * orbin-cloud, starts via node-standalone, HTTP-probes, then tears down.
  *
  * Linux + systemd only. Each phase takes 1-3 minutes for npm install +
  * build, so the whole script can run 5-10 minutes.
@@ -118,12 +118,12 @@ async function runFrameworkPhase(spec: FrameworkSpec): Promise<void> {
     spec.expectedBuildEntry,
   );
 
-  // 4. doable-cloud deploy.
+  // 4. orbin-cloud deploy.
   process.env.PROJECTS_ROOT = PROJECTS_ROOT;
-  const { DoableCloudAdapter } = await import(
-    path.resolve(HERE, "../src/deploy/adapters/doable-cloud.js")
+  const { OrbinCloudAdapter } = await import(
+    path.resolve(HERE, "../src/deploy/adapters/orbin-cloud.js")
   );
-  const adapter = new DoableCloudAdapter();
+  const adapter = new OrbinCloudAdapter();
   try {
     await adapter.deploy({
       projectId: slug,
@@ -179,7 +179,7 @@ async function runFrameworkPhase(spec: FrameworkSpec): Promise<void> {
   // 7. systemd show.
   const sd = spawnSync(
     "systemctl",
-    ["show", `doable-app@${slug}.service`, "--property=ActiveState", "--property=ExecMainStatus", "--no-pager"],
+    ["show", `orbin-app@${slug}.service`, "--property=ActiveState", "--property=ExecMainStatus", "--no-pager"],
     { encoding: "utf-8" },
   );
   step(`${spec.prefix}:systemd-show`, sd.status === 0, sd.stdout?.replace(/\n/g, " ").trim() ?? `error: ${sd.stderr?.trim()}`);

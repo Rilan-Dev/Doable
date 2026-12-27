@@ -20,10 +20,10 @@
       "@/*": [
         "./src/*"
       ],
-      "@doable/shared": [
+      "@orbin/shared": [
         "../../packages/shared/src"
       ],
-      "@doable/shared/*": [
+      "@orbin/shared/*": [
         "../../packages/shared/src/*"
       ]
     },

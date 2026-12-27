@@ -1,9 +1,9 @@
-# markdown-builder — Doable built-in MCP App
+# markdown-builder — Orbin built-in MCP App
 
 A standards-compliant MCP App ([modelcontextprotocol.io/extensions/apps](https://modelcontextprotocol.io/extensions/apps/overview))
-that ships with Doable. Renders polished Markdown documents with a
+that ships with Orbin. Renders polished Markdown documents with a
 live HTML preview, .md download, and rendered .html download — all
-theme-adaptive (light/dark) inside Doable's chat.
+theme-adaptive (light/dark) inside Orbin's chat.
 
 ## Tools
 

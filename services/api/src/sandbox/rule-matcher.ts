@@ -8,7 +8,7 @@
  *
  * Pattern semantics (intentionally minimal — we don't want a full
  * regex engine because rules will eventually be authored from a
- * doable-CLI TUI by humans):
+ * orbin-CLI TUI by humans):
  *   - `*`        matches any run of characters (including empty)
  *   - `?`        matches exactly one character
  *   - everything else is matched literally, case-sensitive

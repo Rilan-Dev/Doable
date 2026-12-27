@@ -1,8 +1,8 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { sql } from "../db/index.js";
-import { folderQueries, workspaceQueries } from "@doable/db";
-import type { FolderRow } from "@doable/db";
+import { folderQueries, workspaceQueries } from "@orbin/db";
+import type { FolderRow } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 
 const folders = folderQueries(sql);

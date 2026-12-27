@@ -7,7 +7,7 @@ import { createVault, Tracer as VaultTracer } from "dovault";
 import type { Vault } from "dovault";
 
 import { sql } from "../db/index.js";
-import { projectQueries } from "@doable/db/queries/projects";
+import { projectQueries } from "@orbin/db/queries/projects";
 import { defaultRegistry } from "../frameworks/registry.js";
 import { createBuildContext } from "../frameworks/context.js";
 import { buildSafeEnv } from "../projects/safe-env.js";
@@ -24,6 +24,7 @@ import { shouldJail, getHardeningLevel } from "../runtime/hardening-level.js";
 import { jailedSpawn } from "../sandbox/orchestrator.js";
 import { pinLovableTanstackConfigSync } from "./tanstack-pin.js";
 import { detectTanStackStart } from "../projects/detect-tanstack-start.js";
+import { resolveBuildOutput } from "./build-output.js";
 
 const projects = projectQueries(sql);
 
@@ -287,15 +288,15 @@ export async function runBuild(
     }
   }
 
-  // A pin-triggered reinstall (npm install) prunes the @doable/* SDK that the
+  // A pin-triggered reinstall (npm install) prunes the @orbin/* SDK that the
   // pipeline linked before the build, so the build would fail resolving
-  // "@doable/data". Re-link after the reinstall to restore them. Only runs when
+  // "@orbin/data". Re-link after the reinstall to restore them. Only runs when
   // we actually re-pinned (TanStack projects on a .output-emitting config).
   if (tanstackNeedsRepin) {
     try {
-      const { linkDoableSdk } = await import("../projects/link-sdk.js");
-      await linkDoableSdk(projectDir);
-      onLog?.("[tanstack-pin] re-linked @doable/* SDK after pin reinstall\n");
+      const { linkOrbinSdk } = await import("../projects/link-sdk.js");
+      await linkOrbinSdk(projectDir);
+      onLog?.("[tanstack-pin] re-linked @orbin/* SDK after pin reinstall\n");
     } catch (err) {
       onLog?.(`[tanstack-pin] re-link warning: ${err instanceof Error ? err.message : String(err)}\n`);
     }
@@ -332,11 +333,23 @@ export async function runBuild(
   const spec = adapter.build(buildCtx);
 
   const outputDir = path.join(projectDir, spec.outputDir);
+  const isTanStack = frameworkId === "tanstack-start" || detectTanStackStart(projectDir);
+  const finishBuild = (log: string, durationMs: number): BuildResult => {
+    try {
+      const resolved = resolveBuildOutput(projectDir, spec.outputDir, isTanStack);
+      onLog?.(`\nBuild completed successfully in ${(durationMs / 1000).toFixed(1)}s\n`);
+      return { success: true, outputDir: resolved, log, durationMs };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      onLog?.(`\nERROR: ${error}\n`);
+      return { success: false, outputDir, log, durationMs, error, errorCode: "build_failed_compile" };
+    }
+  };
 
   // For TanStack Start projects, force Nitro's `node-server` preset. Modern
   // @lovable.dev/vite-tanstack-config defaults Nitro to `cloudflare-module`
   // which emits a Workers-style .output/server/index.mjs that only exports
-  // { fetch } — running it under Node binds no port. The doable-cloud staging
+  // { fetch } — running it under Node binds no port. The orbin-cloud staging
   // adapter has explicit guards (dist/server/server.js takes priority, and
   // the Nuxt branch is TanStack-guarded), but this closes the ambiguity at
   // the source: any Nitro output emitted alongside the WinterCG dist/server/
@@ -419,13 +432,13 @@ export async function runBuild(
 
   // Compose the effective spawn command: UID-drop on Linux when we have a UID.
   // Mirrors vite-jail.ts exactly. When the API runs UNPRIVILEGED (e.g. the
-  // baremetal `doable` user, not root) it cannot `setpriv --reuid` directly —
+  // baremetal `orbin` user, not root) it cannot `setpriv --reuid` directly —
   // that fails with "setpriv: setresuid failed: Operation not permitted" and
   // the build dies with exit 127. In that case route the drop through the
-  // NOPASSWD sudo wrapper /opt/doable/bin/sandbox-spawn (the same path the
+  // NOPASSWD sudo wrapper /opt/orbin/bin/sandbox-spawn (the same path the
   // dev-server/preview and data-worker use). Raw `setpriv` is correct only
   // when the API is already root.
-  const SANDBOX_SPAWN_PATH = "/opt/doable/bin/sandbox-spawn";
+  const SANDBOX_SPAWN_PATH = "/opt/orbin/bin/sandbox-spawn";
   const useUidDrop =
     process.platform === "linux" && typeof buildUid === "number";
   const useWrapper = useUidDrop && isSandboxWrapperAvailable();
@@ -474,7 +487,7 @@ export async function runBuild(
 
   // Spawn under dovault by default; fall back to raw spawn when dovault
   // throws (unsupported platform / Permission Model unavailable). Operators
-  // can also force the raw path with DOABLE_HARDENING=off so build,
+  // can also force the raw path with ORBIN_HARDENING=off so build,
   // dev-server, and runtime layers relax in lockstep.
   // setpriv-on-Linux flows through both paths so cgroup limits + UID drop
   // compose: dovault gives memory/CPU caps, setpriv gives privilege drop.
@@ -488,10 +501,10 @@ export async function runBuild(
       env: safeEnv,
     });
 
-  // ── Feature flag: DOABLE_SANDBOX_BUILD=1 routes the build through the
+  // ── Feature flag: ORBIN_SANDBOX_BUILD=1 routes the build through the
   // profile/backend orchestrator (sandbox/orchestrator.ts) under the "build"
   // profile. Old code path is unchanged when the flag is off.
-  if (process.env.DOABLE_SANDBOX_BUILD === "1") {
+  if (process.env.ORBIN_SANDBOX_BUILD === "1") {
     const spawnCtx = {
       projectId: opts?.projectId ?? "<unknown>",
       workspaceId: workspaceId || null,
@@ -504,17 +517,7 @@ export async function runBuild(
       const log = (jr.stdout ?? "") + (jr.stderr ?? "");
       if (log) onLog?.(log);
       const durationMs = Date.now() - start;
-      if (jr.exitCode === 0) {
-        onLog?.(`\nBuild completed successfully in ${(durationMs / 1000).toFixed(1)}s\n`);
-        let resolvedOutputDir = outputDir;
-        const outDir = path.join(projectDir, "out");
-        if (existsSync(outDir)) {
-          resolvedOutputDir = outDir;
-        } else if (!existsSync(outputDir)) {
-          onLog?.(`WARN: Expected output at ${outputDir} not found\n`);
-        }
-        return { success: true, outputDir: resolvedOutputDir, log, durationMs };
-      }
+      if (jr.exitCode === 0) return finishBuild(log, durationMs);
       const error = jr.timedOut
         ? `Build timed out after ${BUILD_TIMEOUT_MS / 1000}s`
         : `Build exited with code ${jr.exitCode}`;
@@ -544,7 +547,7 @@ export async function runBuild(
   let proc: ChildProcess;
   if (!shouldJail()) {
     console.log(
-      `[builder] DOABLE_HARDENING=${getHardeningLevel()} — skipping vault.spawn jail`,
+      `[builder] ORBIN_HARDENING=${getHardeningLevel()} — skipping vault.spawn jail`,
     );
     proc = rawSpawn();
   } else {
@@ -642,19 +645,7 @@ export async function runBuild(
       const durationMs = Date.now() - start;
 
       if (code === 0) {
-        onLog?.(`\nBuild completed successfully in ${(durationMs / 1000).toFixed(1)}s\n`);
-        // Next.js `output: "export"` writes deployable HTML to `out/` while
-        // `.next` always exists as intermediate build artifacts. Prefer `out/`
-        // when it exists since it contains the actual static site.
-        let resolvedOutputDir = outputDir;
-        const outDir = path.join(projectDir, "out");
-        if (existsSync(outDir)) {
-          resolvedOutputDir = outDir;
-        } else if (!existsSync(outputDir)) {
-          // Neither exists — shouldn't happen but guard against it
-          onLog?.(`WARN: Expected output at ${outputDir} not found\n`);
-        }
-        resolve({ success: true, outputDir: resolvedOutputDir, log, durationMs });
+        resolve(finishBuild(log, durationMs));
       } else {
         const error = `Build exited with code ${code}`;
         onLog?.(`\nERROR: ${error}\n`);

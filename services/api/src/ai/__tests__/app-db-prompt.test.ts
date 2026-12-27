@@ -40,18 +40,18 @@ describe("APP_DB_PROMPT_BLOCK content", () => {
 });
 
 describe("buildAppDbContext env gating", () => {
-  it("returns the prompt block when DOABLE_APP_DB_ENABLED is unset (enabled by default)", () => {
+  it("returns the prompt block when ORBIN_APP_DB_ENABLED is unset (enabled by default)", () => {
     const result = buildAppDbContext({ env: {} });
     assert.strictEqual(result, APP_DB_PROMPT_BLOCK);
   });
 
-  it("returns empty string when DOABLE_APP_DB_ENABLED is '0'", () => {
-    const result = buildAppDbContext({ env: { DOABLE_APP_DB_ENABLED: "0" } });
+  it("returns empty string when ORBIN_APP_DB_ENABLED is '0'", () => {
+    const result = buildAppDbContext({ env: { ORBIN_APP_DB_ENABLED: "0" } });
     assert.strictEqual(result, "");
   });
 
-  it("returns the prompt block when DOABLE_APP_DB_ENABLED is '1'", () => {
-    const result = buildAppDbContext({ env: { DOABLE_APP_DB_ENABLED: "1" } });
+  it("returns the prompt block when ORBIN_APP_DB_ENABLED is '1'", () => {
+    const result = buildAppDbContext({ env: { ORBIN_APP_DB_ENABLED: "1" } });
     assert.strictEqual(result, APP_DB_PROMPT_BLOCK);
   });
 });

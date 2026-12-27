@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Acceptable Use Policy | Doable",
-  description: "Rules for using the Doable platform responsibly.",
+  title: "Acceptable Use Policy | Orbin",
+  description: "Rules for using the Orbin platform responsibly.",
 };
 
 export default function AcceptableUsePage() {
@@ -15,15 +15,15 @@ export default function AcceptableUsePage() {
 
       <p>
         This Acceptable Use Policy (&ldquo;AUP&rdquo;) describes activities that
-        are not permitted on Doable, operated by{" "}
-        <strong>Doable Works LLC</strong>. It supplements our{" "}
+        are not permitted on Orbin, operated by{" "}
+        <strong>Orbin Works LLC</strong>. It supplements our{" "}
         <a href="/terms">Terms of Service</a>. Violations may result in
         suspension or termination of your account without refund and, where
         appropriate, referral to law enforcement.
       </p>
 
       <h2>Prohibited content and behavior</h2>
-      <p>You may not use Doable to create, deploy, host, or distribute:</p>
+      <p>You may not use Orbin to create, deploy, host, or distribute:</p>
       <ul>
         <li>
           <strong>Illegal content</strong> &mdash; anything that violates
@@ -97,7 +97,7 @@ export default function AcceptableUsePage() {
         </li>
         <li>
           Distributing private API keys, internal tokens, or credentials
-          belonging to Doable Works LLC or other users
+          belonging to Orbin Works LLC or other users
         </li>
         <li>
           Interfering with the integrity, performance, or availability of the
@@ -129,9 +129,9 @@ export default function AcceptableUsePage() {
       <h2>Reporting violations</h2>
       <p>
         If you become aware of a violation of this AUP, please report it to{" "}
-        <a href="mailto:abuse@doable.me">abuse@doable.me</a>. For copyright
+        <a href="mailto:abuse@orbin.example">abuse@orbin.example</a>. For copyright
         complaints, see our <a href="/dmca">DMCA Policy</a>. For security
-        vulnerabilities, see <a href="mailto:security@doable.me">security@doable.me</a>.
+        vulnerabilities, see <a href="mailto:security@orbin.example">security@orbin.example</a>.
       </p>
 
       <h2>Enforcement</h2>

@@ -1,8 +1,8 @@
 /**
- * Per-app end-user authentication for generated apps (`/__doable/auth/*`).
+ * Per-app end-user authentication for generated apps (`/__orbin/auth/*`).
  *
  * Generated apps frequently need their OWN end-user accounts (a salon's
- * customers, a SaaS's users) — distinct from the Doable platform account that
+ * customers, a SaaS's users) — distinct from the Orbin platform account that
  * built the app. Before this, the AI had to roll its own password table in the
  * per-app DB, which forced two bad outcomes:
  *   1. The credentials table had to be `public_read` so login could verify a
@@ -16,7 +16,7 @@
  * code. Hashing/verification (argon2id) happen server-side here, so the app
  * never sees a hash. On success we mint a project-bound session JWT and set it
  * as a cookie on the preview/runtime origin (survives reload) AND return it so
- * the SDK can also send it as `x-doable-app-session`. The data plane
+ * the SDK can also send it as `x-orbin-app-session`. The data plane
  * (app-data.ts `appUserId`) trusts ONLY this signed, project-bound token to set
  * `app.user_id`, so per-user RLS finally scopes to the app's authenticated
  * end-user — the credentials table stays private.
@@ -40,7 +40,7 @@ export const appAuthRoutes = new Hono({ strict: false });
 
 const SECRET = new TextEncoder().encode(JWT_SECRET_RAW);
 const SESSION_TTL_DAYS = 30;
-const COOKIE_NAME = "doable_app_session";
+const COOKIE_NAME = "orbin_app_session";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ARGON_OPTS = { type: argon2.argon2id } as const;
 
@@ -132,7 +132,7 @@ function readCookie(c: Context, name: string): string | undefined {
 
 /** Read the app-session token from the header (SDK path) or cookie (reload path). */
 export function readAppSessionToken(c: Context): string | undefined {
-  const h = c.req.header("x-doable-app-session");
+  const h = c.req.header("x-orbin-app-session");
   if (h) return h.trim();
   return readCookie(c, COOKIE_NAME);
 }
@@ -143,8 +143,8 @@ async function projectIdFromAuth(c: Context): Promise<string | Response> {
   return auth.projectId;
 }
 
-// ─── POST /__doable/auth/signup ──────────────────────────────────────────────
-appAuthRoutes.post("/__doable/auth/signup", async (c) => {
+// ─── POST /__orbin/auth/signup ──────────────────────────────────────────────
+appAuthRoutes.post("/__orbin/auth/signup", async (c) => {
   const pid = await projectIdFromAuth(c);
   if (pid instanceof Response) return pid;
   let body: Record<string, unknown>;
@@ -178,8 +178,8 @@ appAuthRoutes.post("/__doable/auth/signup", async (c) => {
   return c.json({ ok: true, token, user: { id, email, name, isAdmin } });
 });
 
-// ─── POST /__doable/auth/login ───────────────────────────────────────────────
-appAuthRoutes.post("/__doable/auth/login", async (c) => {
+// ─── POST /__orbin/auth/login ───────────────────────────────────────────────
+appAuthRoutes.post("/__orbin/auth/login", async (c) => {
   const pid = await projectIdFromAuth(c);
   if (pid instanceof Response) return pid;
   let body: Record<string, unknown>;
@@ -203,8 +203,8 @@ appAuthRoutes.post("/__doable/auth/login", async (c) => {
   return c.json({ ok: true, token, user: { id: row.id, email, name: row.name, isAdmin: row.is_admin === true } });
 });
 
-// ─── GET /__doable/auth/me ───────────────────────────────────────────────────
-appAuthRoutes.get("/__doable/auth/me", async (c) => {
+// ─── GET /__orbin/auth/me ───────────────────────────────────────────────────
+appAuthRoutes.get("/__orbin/auth/me", async (c) => {
   const pid = await projectIdFromAuth(c);
   if (pid instanceof Response) return pid;
   const token = readAppSessionToken(c);
@@ -214,8 +214,8 @@ appAuthRoutes.get("/__doable/auth/me", async (c) => {
   return c.json({ ok: true, user: { id: claims.sub, email: claims.email, name: claims.name ?? null, isAdmin: claims.adm === true } });
 });
 
-// ─── POST /__doable/auth/logout ──────────────────────────────────────────────
-appAuthRoutes.post("/__doable/auth/logout", async (c) => {
+// ─── POST /__orbin/auth/logout ──────────────────────────────────────────────
+appAuthRoutes.post("/__orbin/auth/logout", async (c) => {
   clearSessionCookie(c);
   return c.json({ ok: true });
 });

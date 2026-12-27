@@ -20,7 +20,7 @@ import {
   WORKSPACE_ROLES,
   ROLE_LABELS as SHARED_ROLE_LABELS,
   ROLE_META,
-} from "@doable/shared";
+} from "@orbin/shared";
 import type { WorkspaceMemberData, WorkspaceInviteData } from "../hooks/use-workspace-members";
 
 // ─── Role Helpers ───────────────────────────────────────────

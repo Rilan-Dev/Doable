@@ -1,5 +1,5 @@
 import { sql } from "../../../db/index.js";
-import { workspaceQueries } from "@doable/db";
+import { workspaceQueries } from "@orbin/db";
 import { credentialVault, oauthApps } from "../../../integrations/credential-vault.js";
 import { getIntegration } from "../../../integrations/registry/index.js";
 

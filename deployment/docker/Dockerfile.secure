@@ -1,10 +1,10 @@
 # ==============================================================================
-# Doable — Secure Dockerfile (full feature parity with bare-metal install)
+# Orbin — Secure Dockerfile (full feature parity with bare-metal install)
 # ==============================================================================
 # This is the "secure" path: a full Ubuntu 24.04 image running systemd as PID 1
 # inside the container. It re-uses setup-server.sh in CONTAINER_MODE=1 so every
 # per-project hardening primitive (PrivateUsers, ProtectKernel*, dovault
-# sandbox, per-project UIDs via `useradd doable-{slug}`, Squid build-time proxy,
+# sandbox, per-project UIDs via `useradd orbin-{slug}`, Squid build-time proxy,
 # fail2ban, etc.) is identical to a bare-metal install.
 #
 # This file is INTENTIONALLY SEPARATE from docker/Dockerfile (the lightweight
@@ -13,30 +13,30 @@
 #   - docker/Dockerfile.secure → production-grade, systemd PID 1, full hardening
 #
 # Build:
-#   docker build -f docker/Dockerfile.secure -t doable/secure .
+#   docker build -f docker/Dockerfile.secure -t orbin/secure .
 #
 # Run (compose teammate owns the canonical compose file; this is the manual form):
-#   docker run -d --name doable \
+#   docker run -d --name orbin \
 #     --privileged \
 #     --tmpfs /run --tmpfs /tmp \
 #     -v /sys/fs/cgroup:/sys/fs/cgroup:ro \
-#     -v doable_data:/var/lib/doable \
+#     -v orbin_data:/var/lib/orbin \
 #     -p 127.0.0.1:3000:3000 \
 #     -p 127.0.0.1:4000:4000 \
 #     -p 127.0.0.1:4001:4001 \
-#     doable/secure
+#     orbin/secure
 #
 # Notes:
 #   - --privileged is required so systemd-in-container can manage cgroups,
 #     mount namespaces (bubblewrap/dovault sandbox), and set per-unit
 #     PrivateUsers/ProtectKernel*/etc.
-#   - Persistent state lives in /var/lib/doable (DB cluster, generated .env,
+#   - Persistent state lives in /var/lib/orbin (DB cluster, generated .env,
 #     projects, sites, secrets). Mount a named volume there.
 #   - /run and /tmp MUST be tmpfs for systemd to function correctly inside a
 #     container. The compose teammate handles these mounts in the canonical
 #     compose file; we only document them here.
 #   - No secrets are baked into the image. setup-server.sh generates them on
-#     first boot and persists them under /var/lib/doable.
+#     first boot and persists them under /var/lib/orbin.
 # ==============================================================================
 
 FROM ubuntu:24.04
@@ -142,7 +142,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # nftables: per-UID egress firewall for the dev sandbox pool. setpriv
 # (in util-linux, already pulled in by the base image but listed
 # explicitly above for clarity) drops the spawned dev/build process to
-# UID 10001+. setup-server.sh installs a drop-in /etc/nftables.d/doable-dev.nft
+# UID 10001+. setup-server.sh installs a drop-in /etc/nftables.d/orbin-dev.nft
 # blocking egress for skuid 10001-65000 except loopback. --privileged
 # (required for systemd-in-container anyway) gives the container
 # CAP_NET_ADMIN so it can manipulate netfilter.
@@ -171,38 +171,38 @@ RUN systemctl mask \
     || true
 
 # Ship the repo into the image so first-boot setup-server.sh has source to
-# install. /var/lib/doable will hold persistent state separately.
-COPY . /opt/doable
+# install. /var/lib/orbin will hold persistent state separately.
+COPY . /opt/orbin
 
 # Persistent state lives here — declared as VOLUME so a fresh `docker run`
 # without an explicit mount still gets an anonymous volume (data survives
 # container restart but not removal). Production must use a named volume.
-VOLUME ["/var/lib/doable"]
+VOLUME ["/var/lib/orbin"]
 
 # Entrypoint: just exec's /sbin/init. Setup runs later via systemd one-shot.
-COPY deployment/docker/entrypoint-secure.sh /usr/local/bin/doable-entrypoint
-RUN chmod +x /usr/local/bin/doable-entrypoint
+COPY deployment/docker/entrypoint-secure.sh /usr/local/bin/orbin-entrypoint
+RUN chmod +x /usr/local/bin/orbin-entrypoint
 
 # First-boot setup script — runs as systemd one-shot AFTER postgres is up.
 RUN printf '%s\n' \
         '#!/usr/bin/env bash' \
         'set -euo pipefail' \
-        'STATE_DIR=/var/lib/doable' \
+        'STATE_DIR=/var/lib/orbin' \
         'MARKER="${STATE_DIR}/.initialized"' \
         'LOG_DIR="${STATE_DIR}/logs"' \
         'mkdir -p "${LOG_DIR}"' \
         'if [[ -f "${MARKER}" ]]; then' \
-        '    echo "[doable-init] already initialized — skipping"' \
+        '    echo "[orbin-init] already initialized — skipping"' \
         '    exit 0' \
         'fi' \
-        'echo "[doable-init] first boot — running setup-server.sh in CONTAINER_MODE=1"' \
-        'cd /opt/doable' \
-        'export CONTAINER_MODE=1 INSTALL_DIR=/opt/doable DOABLE_STATE_DIR="${STATE_DIR}"' \
+        'echo "[orbin-init] first boot — running setup-server.sh in CONTAINER_MODE=1"' \
+        'cd /opt/orbin' \
+        'export CONTAINER_MODE=1 INSTALL_DIR=/opt/orbin ORBIN_STATE_DIR="${STATE_DIR}"' \
         'bash setup-server.sh 2>&1 | tee "${LOG_DIR}/setup-server.log"' \
         ': > "${MARKER}"' \
-        'echo "[doable-init] first-boot setup complete"' \
-        > /usr/local/bin/doable-first-boot \
-    && chmod +x /usr/local/bin/doable-first-boot
+        'echo "[orbin-init] first-boot setup complete"' \
+        > /usr/local/bin/orbin-first-boot \
+    && chmod +x /usr/local/bin/orbin-first-boot
 
 # PG data persistence: copy the apt-installed initial cluster onto the
 # named volume on first boot, then point postgresql.conf data_directory
@@ -211,26 +211,26 @@ RUN printf '%s\n' \
 RUN printf '%s\n' \
         '#!/usr/bin/env bash' \
         'set -euo pipefail' \
-        'PERSIST=/var/lib/doable/postgresql' \
+        'PERSIST=/var/lib/orbin/postgresql' \
         'INITIAL=/var/lib/postgresql' \
         'PG_CONF=/etc/postgresql/16/main/postgresql.conf' \
         'if [ ! -d "$PERSIST/16/main" ]; then' \
-        '    echo "[doable-pg-bind] first run — copying initial PG cluster to volume"' \
+        '    echo "[orbin-pg-bind] first run — copying initial PG cluster to volume"' \
         '    mkdir -p "$PERSIST"' \
         '    cp -a "$INITIAL/." "$PERSIST/"' \
         '    chown -R postgres:postgres "$PERSIST"' \
         'fi' \
         'if ! grep -qE "^data_directory.*$PERSIST" "$PG_CONF" 2>/dev/null; then' \
-        '    echo "[doable-pg-bind] pointing data_directory at $PERSIST/16/main"' \
+        '    echo "[orbin-pg-bind] pointing data_directory at $PERSIST/16/main"' \
         '    sed -i "s|^data_directory.*|data_directory = '"'"'$PERSIST/16/main'"'"'|" "$PG_CONF"' \
         'fi' \
-        'echo "[doable-pg-bind] OK — data_directory: $(grep ^data_directory $PG_CONF)"' \
-        > /usr/local/bin/doable-pg-bind \
-    && chmod +x /usr/local/bin/doable-pg-bind
+        'echo "[orbin-pg-bind] OK — data_directory: $(grep ^data_directory $PG_CONF)"' \
+        > /usr/local/bin/orbin-pg-bind \
+    && chmod +x /usr/local/bin/orbin-pg-bind
 
 RUN printf '%s\n' \
         '[Unit]' \
-        'Description=Doable Postgres data persistence binding' \
+        'Description=Orbin Postgres data persistence binding' \
         'DefaultDependencies=no' \
         'Before=postgresql.service' \
         'After=local-fs.target' \
@@ -238,41 +238,41 @@ RUN printf '%s\n' \
         '[Service]' \
         'Type=oneshot' \
         'RemainAfterExit=yes' \
-        'ExecStart=/usr/local/bin/doable-pg-bind' \
+        'ExecStart=/usr/local/bin/orbin-pg-bind' \
         '' \
         '[Install]' \
         'WantedBy=multi-user.target' \
-        > /etc/systemd/system/doable-pg-bind.service \
-    && ln -sf /etc/systemd/system/doable-pg-bind.service \
-        /etc/systemd/system/multi-user.target.wants/doable-pg-bind.service
+        > /etc/systemd/system/orbin-pg-bind.service \
+    && ln -sf /etc/systemd/system/orbin-pg-bind.service \
+        /etc/systemd/system/multi-user.target.wants/orbin-pg-bind.service
 
 # systemd unit that runs the first-boot script after postgres is up.
-# NOTE: NO Before=caddy.service / Before=doable.service — setup-server.sh
-# itself invokes `systemctl restart caddy` and `systemctl start doable`
+# NOTE: NO Before=caddy.service / Before=orbin.service — setup-server.sh
+# itself invokes `systemctl restart caddy` and `systemctl start orbin`
 # from inside this unit, which would deadlock against a Before= ordering.
 RUN printf '%s\n' \
         '[Unit]' \
-        'Description=Doable first-boot setup (CONTAINER_MODE=1)' \
+        'Description=Orbin first-boot setup (CONTAINER_MODE=1)' \
         'After=postgresql.service network-online.target' \
         'Wants=postgresql.service network-online.target' \
         '' \
         '[Service]' \
         'Type=oneshot' \
         'RemainAfterExit=yes' \
-        'ExecStart=/usr/local/bin/doable-first-boot' \
+        'ExecStart=/usr/local/bin/orbin-first-boot' \
         'StandardOutput=journal+console' \
         'StandardError=journal+console' \
         '' \
         '[Install]' \
         'WantedBy=multi-user.target' \
-        > /etc/systemd/system/doable-init.service \
-    && ln -sf /etc/systemd/system/doable-init.service \
-        /etc/systemd/system/multi-user.target.wants/doable-init.service
+        > /etc/systemd/system/orbin-init.service \
+    && ln -sf /etc/systemd/system/orbin-init.service \
+        /etc/systemd/system/multi-user.target.wants/orbin-init.service
 
 # Ports: web (3000), api (4000), ws (4001). All bind 127.0.0.1 inside the
-# container per Doable's network policy; the docker -p flag maps them to the
+# container per Orbin's network policy; the docker -p flag maps them to the
 # host's loopback only.
 EXPOSE 3000 4000 4001
 
-ENTRYPOINT ["/usr/local/bin/doable-entrypoint"]
+ENTRYPOINT ["/usr/local/bin/orbin-entrypoint"]
 CMD ["/sbin/init"]

@@ -2,7 +2,7 @@
  * Envelope encryption helper.
  *
  * Each workspace owns a Data Encryption Key (DEK). DEKs are AES-256-GCM-wrapped
- * by a Key Encryption Key (KEK) loaded from process.env.DOABLE_KEK (base64,
+ * by a Key Encryption Key (KEK) loaded from process.env.ORBIN_KEK (base64,
  * 32 raw bytes after decode). Plaintext DEKs are cached in-process for 5 min
  * of idle time; the cache can be invalidated explicitly on rotation.
  *
@@ -38,14 +38,14 @@ const DEK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 min idle eviction
 let cachedKek: Buffer | null = null;
 
 /**
- * Load the Key Encryption Key from process.env.DOABLE_KEK.
+ * Load the Key Encryption Key from process.env.ORBIN_KEK.
  * Expects a base64-encoded 32-byte key. Caches after first successful load.
  * Throws if absent/invalid in non-test environments.
  */
 export function loadKek(): Buffer {
   if (cachedKek) return cachedKek;
 
-  const raw = process.env.DOABLE_KEK;
+  const raw = process.env.ORBIN_KEK;
   const isTest = process.env.NODE_ENV === "test";
 
   if (!raw) {
@@ -55,7 +55,7 @@ export function loadKek(): Buffer {
       return cachedKek;
     }
     throw new Error(
-      "[envelope-crypto] DOABLE_KEK is not set. Provide a base64-encoded 32-byte key in the API process env.",
+      "[envelope-crypto] ORBIN_KEK is not set. Provide a base64-encoded 32-byte key in the API process env.",
     );
   }
 
@@ -63,12 +63,12 @@ export function loadKek(): Buffer {
   try {
     decoded = Buffer.from(raw, "base64");
   } catch {
-    throw new Error("[envelope-crypto] DOABLE_KEK is not valid base64.");
+    throw new Error("[envelope-crypto] ORBIN_KEK is not valid base64.");
   }
 
   if (decoded.length !== DEK_BYTES) {
     throw new Error(
-      `[envelope-crypto] DOABLE_KEK must decode to exactly ${DEK_BYTES} bytes (got ${decoded.length}).`,
+      `[envelope-crypto] ORBIN_KEK must decode to exactly ${DEK_BYTES} bytes (got ${decoded.length}).`,
     );
   }
 
@@ -397,7 +397,7 @@ export function decryptWithKek(blob: string): Buffer {
 
 /**
  * Reset the in-memory KEK cache. Test-only helper so a test can swap
- * process.env.DOABLE_KEK between cases.
+ * process.env.ORBIN_KEK between cases.
  */
 export function __resetKekCacheForTests(): void {
   cachedKek = null;

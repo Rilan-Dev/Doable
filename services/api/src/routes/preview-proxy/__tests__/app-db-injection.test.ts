@@ -10,17 +10,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONNECTOR_BRIDGE_SNIPPET } from "../injected-scripts.js";
 
-test("bridge sets window.__DOABLE_DATA_TOKEN when the project token arrives", () => {
-  assert.match(CONNECTOR_BRIDGE_SNIPPET, /window\.__DOABLE_DATA_TOKEN\s*=\s*t/);
+test("bridge sets window.__ORBIN_DATA_TOKEN when the project token arrives", () => {
+  assert.match(CONNECTOR_BRIDGE_SNIPPET, /window\.__ORBIN_DATA_TOKEN\s*=\s*t/);
 });
 
-test("bridge exposes window.__doable.db with query + schema", () => {
-  assert.match(CONNECTOR_BRIDGE_SNIPPET, /window\.__doable\.db\s*=\s*\{/);
+test("bridge exposes window.__orbin.db with query + schema", () => {
+  assert.match(CONNECTOR_BRIDGE_SNIPPET, /window\.__orbin\.db\s*=\s*\{/);
   assert.match(CONNECTOR_BRIDGE_SNIPPET, /query:\s*function/);
   assert.match(CONNECTOR_BRIDGE_SNIPPET, /schema:\s*function/);
 });
 
-test("data client posts to /__doable/data/* with the data-api header", () => {
-  assert.match(CONNECTOR_BRIDGE_SNIPPET, /\/__doable\/data\/" \+ verb/);
-  assert.match(CONNECTOR_BRIDGE_SNIPPET, /"x-doable-data-api": "1"/);
+test("data client posts to /__orbin/data/* with the data-api header", () => {
+  assert.match(CONNECTOR_BRIDGE_SNIPPET, /\/__orbin\/data\/" \+ verb/);
+  assert.match(CONNECTOR_BRIDGE_SNIPPET, /"x-orbin-data-api": "1"/);
 });

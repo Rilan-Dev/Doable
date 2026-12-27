@@ -3,7 +3,7 @@
  */
 
 import { sql } from "../db/index.js";
-import { githubQueries } from "@doable/db/queries/github.js";
+import { githubQueries } from "@orbin/db/queries/github.js";
 
 export const db = githubQueries(sql);
 

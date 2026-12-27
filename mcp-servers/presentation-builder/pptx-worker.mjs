@@ -5,7 +5,7 @@
  *
  *   • Started by `child_process.fork()` from `index.mjs:runPptxScript`.
  *   • Parent strips its env to NOTHING before forking (no JWT_SECRET,
- *     ENCRYPTION_KEY, DOABLE_KEK, API keys, OAuth secrets — none of it
+ *     ENCRYPTION_KEY, ORBIN_KEK, API keys, OAuth secrets — none of it
  *     reaches this process even via process.env).
  *   • Script body arrives via IPC, never via CLI args (avoids ps-level
  *     leakage and avoids the parent's argv buffer caps).

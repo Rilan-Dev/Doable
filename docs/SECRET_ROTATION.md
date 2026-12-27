@@ -1,6 +1,6 @@
 # Secret Rotation — Operator Playbook
 
-Doable has three independently rotatable secrets.  This document explains
+Orbin has three independently rotatable secrets.  This document explains
 when to rotate, what breaks, and the exact steps for each case.
 
 ---
@@ -22,7 +22,7 @@ when to rotate, what breaks, and the exact steps for each case.
 
 | Secret | Effect of rotation | Services requiring restart | Data migration |
 |--------|--------------------|---------------------------|----------------|
-| `JWT_SECRET` | All active user sessions invalidated immediately — every logged-in user gets a 401 on their next request and must re-login | API only (`doable.service`) | None |
+| `JWT_SECRET` | All active user sessions invalidated immediately — every logged-in user gets a 401 on their next request and must re-login | API only (`orbin.service`) | None |
 | `INTERNAL_SECRET` | In-flight API↔WS internal calls fail with 403 during the restart gap | API **and** WS (same systemd unit, restart once) | None |
 | `ENCRYPTION_KEY` | **Nothing reads correctly until migration SQL runs** — every `pgp_sym_decrypt` call fails | API (after SQL migration) | **Yes** — re-encrypt all encrypted columns with the new key |
 
@@ -35,7 +35,7 @@ scripts/rotate-secrets.sh {jwt|internal|encryption|all} [--apply]
 ```
 
 Dry-run by default (safe to call at any time).  Pass `--apply` to mutate
-`.env` and write timestamped backups to `/var/backups/doable/`.
+`.env` and write timestamped backups to `/var/backups/orbin/`.
 
 ---
 
@@ -52,22 +52,22 @@ log in again."  No data is at risk.
 ./scripts/rotate-secrets.sh jwt --apply
 
 # 3. Restart API
-systemctl restart doable.service
+systemctl restart orbin.service
 
 # 4. Verify
-curl -sf https://api.doable.me/health | jq .
+curl -sf https://api.orbin.example/health | jq .
 # Expect: { "status": "ok" }
 
 # 5. Confirm old tokens are rejected
-curl -H "Authorization: Bearer <OLD_TOKEN>" https://api.doable.me/me
+curl -H "Authorization: Bearer <OLD_TOKEN>" https://api.orbin.example/me
 # Expect: 401 Unauthorized
 ```
 
 **Rollback:** if the new JWT_SECRET is lost, restore `.env` from backup:
 
 ```bash
-cp /var/backups/doable/env-<timestamp> /root/doable/.env
-systemctl restart doable.service
+cp /var/backups/orbin/env-<timestamp> /root/orbin/.env
+systemctl restart orbin.service
 ```
 
 ---
@@ -84,11 +84,11 @@ restart.  In-flight AI streaming requests may drop.  No user data at risk.
 # 2. Apply
 ./scripts/rotate-secrets.sh internal --apply
 
-# 3. Restart (both API and WS share doable.service)
-systemctl restart doable.service
+# 3. Restart (both API and WS share orbin.service)
+systemctl restart orbin.service
 
 # 4. Verify WS connectivity
-tmux list-windows -t doable
+tmux list-windows -t orbin
 # api, web, ws should all show a running process
 
 # 5. Smoke-test an AI chat turn in the browser — WS→API bridge should work
@@ -113,27 +113,27 @@ NEW_KEY=$(openssl rand -base64 48 | tr -d '\n' | head -c 64)
 printf '%s\n' "${NEW_KEY}"   # save this somewhere safe NOW
 
 # 1. Capture current key
-OLD_KEY=$(grep '^ENCRYPTION_KEY=' /root/doable/.env | cut -d= -f2-)
+OLD_KEY=$(grep '^ENCRYPTION_KEY=' /root/orbin/.env | cut -d= -f2-)
 
 # 2. Dry-run (emits SQL to /tmp for preview)
 OLD_KEY="${OLD_KEY}" NEW_KEY="${NEW_KEY}" \
   ./scripts/rotate-secrets.sh encryption
 
-# 3. Apply — updates .env AND writes final SQL to /var/backups/doable/
+# 3. Apply — updates .env AND writes final SQL to /var/backups/orbin/
 OLD_KEY="${OLD_KEY}" NEW_KEY="${NEW_KEY}" \
   ./scripts/rotate-secrets.sh encryption --apply
 
 # 4. Inspect the SQL migration
 #    Path printed by the script, typically:
-#    /var/backups/doable/encryption-rotation-<YYYYMMDDHHMMSS>.sql
-less /var/backups/doable/encryption-rotation-*.sql
+#    /var/backups/orbin/encryption-rotation-<YYYYMMDDHHMMSS>.sql
+less /var/backups/orbin/encryption-rotation-*.sql
 
 # 5. Run the SQL migration (re-encrypts data with NEW_KEY)
-psql -d doable -v ON_ERROR_STOP=1 \
-     -f /var/backups/doable/encryption-rotation-<timestamp>.sql
+psql -d orbin -v ON_ERROR_STOP=1 \
+     -f /var/backups/orbin/encryption-rotation-<timestamp>.sql
 
 # 6. Only after psql exits 0, restart the API
-systemctl restart doable.service
+systemctl restart orbin.service
 
 # 7. Verify (see Verification section below)
 ```
@@ -142,7 +142,7 @@ systemctl restart doable.service
 
 ```bash
 # a. Restore old .env (reverts ENCRYPTION_KEY to old value)
-cp /var/backups/doable/env-<timestamp> /root/doable/.env
+cp /var/backups/orbin/env-<timestamp> /root/orbin/.env
 
 # b. If the SQL migration ran partially, re-run it with OLD/NEW swapped
 #    OR restore from a DB backup taken before the rotation.
@@ -150,7 +150,7 @@ cp /var/backups/doable/env-<timestamp> /root/doable/.env
 #    ADD COLUMN IF NOT EXISTS + explicit DROP/RENAME — idempotent.
 
 # c. Restart
-systemctl restart doable.service
+systemctl restart orbin.service
 ```
 
 ---
@@ -162,19 +162,19 @@ systemctl restart doable.service
 NEW_JWT=$(openssl rand -base64 48 | tr -d '\n' | head -c 64)
 NEW_INT=$(openssl rand -base64 48 | tr -d '\n' | head -c 64)
 NEW_ENC=$(openssl rand -base64 48 | tr -d '\n' | head -c 64)
-OLD_ENC=$(grep '^ENCRYPTION_KEY=' /root/doable/.env | cut -d= -f2-)
+OLD_ENC=$(grep '^ENCRYPTION_KEY=' /root/orbin/.env | cut -d= -f2-)
 
 # Rotate internal + JWT together (no data migration needed)
 ./scripts/rotate-secrets.sh internal --apply
 ./scripts/rotate-secrets.sh jwt --apply
-systemctl restart doable.service   # picks up new internal + jwt
+systemctl restart orbin.service   # picks up new internal + jwt
 
 # Rotate encryption key separately (requires SQL migration)
 OLD_KEY="${OLD_ENC}" NEW_KEY="${NEW_ENC}" \
   ./scripts/rotate-secrets.sh encryption --apply
-psql -d doable -v ON_ERROR_STOP=1 \
-     -f /var/backups/doable/encryption-rotation-<timestamp>.sql
-systemctl restart doable.service
+psql -d orbin -v ON_ERROR_STOP=1 \
+     -f /var/backups/orbin/encryption-rotation-<timestamp>.sql
+systemctl restart orbin.service
 ```
 
 ---
@@ -184,7 +184,7 @@ systemctl restart doable.service
 ### Health check
 
 ```bash
-curl -sf https://api.doable.me/health | jq .
+curl -sf https://api.orbin.example/health | jq .
 # Expected: { "status": "ok" }
 ```
 
@@ -192,7 +192,7 @@ curl -sf https://api.doable.me/health | jq .
 
 ```bash
 # Replace with a token captured before rotation
-curl -H "Authorization: Bearer <OLD_TOKEN>" https://api.doable.me/me
+curl -H "Authorization: Bearer <OLD_TOKEN>" https://api.orbin.example/me
 # Expected: 401
 ```
 
@@ -215,7 +215,7 @@ SELECT
   COUNT(*) AS provider_total
 FROM ai_providers;
 
--- ai_messages (if DOABLE_ENCRYPT_AI_MESSAGES=1)
+-- ai_messages (if ORBIN_ENCRYPT_AI_MESSAGES=1)
 SELECT
   COUNT(*) FILTER (WHERE encrypted_content IS NOT NULL) AS encrypted_msgs,
   COUNT(*) FILTER (WHERE content IS NOT NULL)           AS plaintext_msgs
@@ -229,8 +229,8 @@ Cross-reference these prefixes against application logs to confirm no
 requests are still being signed with the old secret.
 
 ```bash
-# API logs (tmux doable:api)
-tmux capture-pane -t doable:api -p | grep -i "jwt\|secret\|401\|403" | tail -20
+# API logs (tmux orbin:api)
+tmux capture-pane -t orbin:api -p | grep -i "jwt\|secret\|401\|403" | tail -20
 ```
 
 ---
@@ -279,18 +279,18 @@ If you add new consumers, update this list.
 
 ## Backup Location
 
-All `.env` backups land in `/var/backups/doable/` (mode 0700, root-only):
+All `.env` backups land in `/var/backups/orbin/` (mode 0700, root-only):
 
 ```
-/var/backups/doable/env-20260512153000   ← timestamped .env snapshots
-/var/backups/doable/encryption-rotation-20260512153000.sql  ← SQL migrations
+/var/backups/orbin/env-20260512153000   ← timestamped .env snapshots
+/var/backups/orbin/encryption-rotation-20260512153000.sql  ← SQL migrations
 ```
 
 Keep at least the last 3 backups.  Delete older ones manually when confident:
 
 ```bash
-ls -lt /var/backups/doable/ | head -20
-rm /var/backups/doable/env-<old-timestamp>
+ls -lt /var/backups/orbin/ | head -20
+rm /var/backups/orbin/env-<old-timestamp>
 ```
 
 ---

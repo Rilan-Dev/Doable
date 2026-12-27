@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
-import { PROVIDER_BY_ID } from "@doable/shared";
+import { PROVIDER_BY_ID } from "@orbin/shared";
 
 // ─── Constants ──────────────────────────────────────────────
 

@@ -36,16 +36,16 @@ export function PreviewPanel() {
       if (!e.data || typeof e.data !== "object") return;
       // Only accept messages from our preview iframe
       if (iframeRef.current && e.source !== iframeRef.current.contentWindow) return;
-      if (e.data.type === "doable-hmr-connected") {
+      if (e.data.type === "orbin-hmr-connected") {
         hmrConnectedRef.current = true;
-      } else if (e.data.type === "doable-hmr-update") {
+      } else if (e.data.type === "orbin-hmr-update") {
         lastHmrUpdateRef.current = Date.now();
         hmrConnectedRef.current = true;
-      } else if (e.data.type === "doable-theme-ready") {
+      } else if (e.data.type === "orbin-theme-ready") {
         // Bridge announced ready — pin its theme to light (see useEffect below for why).
         try {
           iframeRef.current?.contentWindow?.postMessage(
-            { type: "doable-theme", theme: "light" },
+            { type: "orbin-theme", theme: "light" },
             "*",
           );
         } catch { /* ignore */ }
@@ -55,8 +55,8 @@ export function PreviewPanel() {
     return () => window.removeEventListener("message", handleMessage);
   }, [iframeRef]);
 
-  // ─── Sync Doable theme into preview iframe ─────────────────
-  // Always push `light` — the editor's dark theme is Doable chrome, not the
+  // ─── Sync Orbin theme into preview iframe ─────────────────
+  // Always push `light` — the editor's dark theme is Orbin chrome, not the
   // user's app. AI-scaffolded `.dark` rules typically only flip `--foreground`
   // while leaving `--background` light, so forcing dark on the iframe yields
   // invisible (white-on-white) text. The user's preview shows their app's
@@ -65,7 +65,7 @@ export function PreviewPanel() {
     function pushLight() {
       try {
         iframeRef.current?.contentWindow?.postMessage(
-          { type: "doable-theme", theme: "light" },
+          { type: "orbin-theme", theme: "light" },
           "*",
         );
       } catch { /* ignore */ }
@@ -301,7 +301,7 @@ export function PreviewPanel() {
             // in-memory polyfill can't redefine the non-configurable getter).
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-fullscreen"
             // Grant the cross-origin preview app the microphone (ElevenLabs STT /
-            // doable.voice.listen) and autoplay (TTS playback). Paired with the
+            // orbin.voice.listen) and autoplay (TTS playback). Paired with the
             // parent Permissions-Policy delegation in next.config.ts.
             allow="microphone; autoplay; clipboard-write"
             title="Project preview"

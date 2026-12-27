@@ -3,7 +3,7 @@
  *
  * Lightweight wrapper around the `workspace_sandbox_settings` and
  * `workspace_sandbox_rules` tables (Migration 073). Lives in the API
- * service rather than `@doable/db` because it's tightly coupled to the
+ * service rather than `@orbin/db` because it's tightly coupled to the
  * sandbox enforcement layer next door (rule-matcher.ts).
  */
 

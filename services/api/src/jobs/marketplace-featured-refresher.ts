@@ -1,5 +1,5 @@
 import { sql } from "../db/index.js";
-import { marketplaceFeaturedQueries } from "@doable/db/queries/marketplace-featured";
+import { marketplaceFeaturedQueries } from "@orbin/db/queries/marketplace-featured";
 
 /**
  * Periodic refresher for the marketplace + discover featured materialised
@@ -27,7 +27,7 @@ export function startMarketplaceFeaturedRefresher(opts: { intervalMs: number }):
   const tick = async () => {
     const { getTracer } = await import("../tracing/instrumentation.js");
     const { SpanStatusCode } = await import("@opentelemetry/api");
-    const tracer = getTracer("doable-api/jobs");
+    const tracer = getTracer("orbin-api/jobs");
     await tracer.startActiveSpan("bg.marketplace_featured_refresh", async (span) => {
       const t0 = Date.now();
       try {

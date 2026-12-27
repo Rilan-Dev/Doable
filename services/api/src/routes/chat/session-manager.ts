@@ -9,7 +9,7 @@ import type { TraceCollector } from "../../ai/trace-collector.js";
 import { createPermissionHandler } from "../../ai/docore-bridge.js";
 import { createHash } from "node:crypto";
 import { projectSessions, projectSessionModes, projectSessionProviders } from "./session-state.js";
-import { modeToolQueries } from "@doable/db";
+import { modeToolQueries } from "@orbin/db";
 
 /**
  * Stable 12-char fingerprint of (base_url, model, api_key) suitable for
@@ -44,7 +44,7 @@ export function computeProviderFingerprint(
  * points at a Copilot SDK session that was created with the OLD
  * provider's credentials. Every subsequent send tries to resume that
  * stale session and fails with "No model available. Check policy
- * enablement…" until doable.service is restarted manually. Fingerprinting
+ * enablement…" until orbin.service is restarted manually. Fingerprinting
  * the binding and evicting on change lets the next send create a fresh
  * session against whatever provider is now configured.
  */

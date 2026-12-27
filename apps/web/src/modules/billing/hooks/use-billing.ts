@@ -68,7 +68,7 @@ export interface Subscription {
 
 function getAuthHeaders(): HeadersInit {
   const token =
-    typeof window !== "undefined" ? localStorage.getItem("doable_access_token") : null;
+    typeof window !== "undefined" ? localStorage.getItem("orbin_access_token") : null;
   return {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -174,7 +174,7 @@ export function useCurrentPlan(workspaceId: string | undefined) {
     }
     // Get workspace to determine current plan
     const token =
-      typeof window !== "undefined" ? localStorage.getItem("doable_access_token") : null;
+      typeof window !== "undefined" ? localStorage.getItem("orbin_access_token") : null;
     fetch(`${API_URL}/workspaces/${workspaceId}`, {
       headers: {
         "Content-Type": "application/json",

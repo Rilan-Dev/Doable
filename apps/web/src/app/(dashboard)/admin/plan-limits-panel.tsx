@@ -47,7 +47,7 @@ const PLAN_ORDER = ["free", "pro", "business", "enterprise"];
 const PLAN_DISPLAY: Record<string, { label: string; emoji: string; color: string }> = {
   free: { label: "Free", emoji: "🆓", color: "text-zinc-400" },
   pro: { label: "Pro", emoji: "⭐", color: "text-brand-400" },
-  business: { label: "Business", emoji: "🏢", color: "text-purple-400" },
+  business: { label: "Business", emoji: "🏢", color: "text-brand-400" },
   enterprise: { label: "Enterprise", emoji: "🏛️", color: "text-amber-400" },
 };
 

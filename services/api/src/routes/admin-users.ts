@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { sql } from "../db/index.js";
-import { featureFlagQueries, creditQueries } from "@doable/db";
+import { featureFlagQueries, creditQueries } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
-import { WORKSPACE_PLANS, WORKSPACE_ROLES, PLAN_LIMITS } from "@doable/shared";
+import { WORKSPACE_PLANS, WORKSPACE_ROLES, PLAN_LIMITS } from "@orbin/shared";
 
 const featureFlags = featureFlagQueries(sql);
 const credits = creditQueries(sql);
@@ -264,7 +264,7 @@ adminUserRoutes.get("/users/:userId/project-limit", async (c) => {
   `;
   if (!ws) return c.json({ error: "User has no workspace" }, 404);
 
-  const planLimits = PLAN_LIMITS[ws.plan as import("@doable/shared").WorkspacePlan] ?? PLAN_LIMITS.free;
+  const planLimits = PLAN_LIMITS[ws.plan as import("@orbin/shared").WorkspacePlan] ?? PLAN_LIMITS.free;
   return c.json({
     workspaceId: ws.id,
     plan: ws.plan,

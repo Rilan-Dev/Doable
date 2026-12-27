@@ -19,12 +19,12 @@
     "incremental": true,
     "baseUrl": ".",
     "paths": {
-      "@doable/shared": ["./packages/shared/src"],
-      "@doable/shared/*": ["./packages/shared/src/*"],
-      "@doable/db": ["./packages/db/src"],
-      "@doable/db/*": ["./packages/db/src/*"],
-      "@doable/marketplace-bundle": ["./packages/marketplace-bundle/src"],
-      "@doable/marketplace-bundle/*": ["./packages/marketplace-bundle/src/*"]
+      "@orbin/shared": ["./packages/shared/src"],
+      "@orbin/shared/*": ["./packages/shared/src/*"],
+      "@orbin/db": ["./packages/db/src"],
+      "@orbin/db/*": ["./packages/db/src/*"],
+      "@orbin/marketplace-bundle": ["./packages/marketplace-bundle/src"],
+      "@orbin/marketplace-bundle/*": ["./packages/marketplace-bundle/src/*"]
     }
   },
   "exclude": ["node_modules", "dist", ".next", ".turbo"]

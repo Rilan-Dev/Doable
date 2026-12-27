@@ -35,12 +35,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@doable/marketplace-bundle':
-        specifier: workspace:*
-        version: link:../../packages/marketplace-bundle
-      '@doable/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@monaco-editor/react':
         specifier: ^4.7.0
         version: 4.7.0(monaco-editor@0.55.1)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -74,6 +68,12 @@ importers:
       '@opentelemetry/semantic-conventions':
         specifier: ^1.28.0
         version: 1.40.0
+      '@orbin/marketplace-bundle':
+        specifier: workspace:*
+        version: link:../../packages/marketplace-bundle
+      '@orbin/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@radix-ui/react-slot':
         specifier: ^1.1.1
         version: 1.2.4(@types/react@19.2.14)(react@19.2.6)
@@ -283,7 +283,7 @@ importers:
 
   packages/db:
     dependencies:
-      '@doable/shared':
+      '@orbin/shared':
         specifier: workspace:*
         version: link:../shared
       postgres:
@@ -293,45 +293,6 @@ importers:
       '@types/node':
         specifier: ^22.10.0
         version: 22.19.15
-      typescript:
-        specifier: ^5.7.3
-        version: 5.9.3
-
-  packages/doable-ai:
-    devDependencies:
-      '@types/node':
-        specifier: ^22.10.0
-        version: 22.19.15
-      tsx:
-        specifier: ^4.19.2
-        version: 4.21.0
-      typescript:
-        specifier: ^5.7.3
-        version: 5.9.3
-
-  packages/doable-data:
-    devDependencies:
-      '@types/node':
-        specifier: ^22.10.0
-        version: 22.19.15
-      tsx:
-        specifier: ^4.19.2
-        version: 4.21.0
-      typescript:
-        specifier: ^5.7.3
-        version: 5.9.3
-
-  packages/doable-sdk:
-    devDependencies:
-      '@types/node':
-        specifier: ^22.10.0
-        version: 22.19.15
-      '@types/react':
-        specifier: ^19.2.0
-        version: 19.2.14
-      react:
-        specifier: ^19.2.0
-        version: 19.2.6
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
@@ -374,6 +335,45 @@ importers:
         specifier: ^3.24.1
         version: 3.25.76
     devDependencies:
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/orbin-ai:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.19.15
+      tsx:
+        specifier: ^4.19.2
+        version: 4.21.0
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/orbin-data:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.19.15
+      tsx:
+        specifier: ^4.19.2
+        version: 4.21.0
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/orbin-sdk:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.19.15
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.2.14
+      react:
+        specifier: ^19.2.0
+        version: 19.2.6
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
@@ -1976,18 +1976,6 @@ importers:
       '@activepieces/shared':
         specifier: ^0.50.0
         version: 0.50.0(bufferutil@4.1.0)
-      '@doable/ai':
-        specifier: workspace:*
-        version: link:../../packages/doable-ai
-      '@doable/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@doable/marketplace-bundle':
-        specifier: workspace:*
-        version: link:../../packages/marketplace-bundle
-      '@doable/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@e965/xlsx':
         specifier: ^0.20.3
         version: 0.20.3
@@ -2033,6 +2021,18 @@ importers:
       '@opentelemetry/semantic-conventions':
         specifier: ^1.28.0
         version: 1.40.0
+      '@orbin/ai':
+        specifier: workspace:*
+        version: link:../../packages/orbin-ai
+      '@orbin/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@orbin/marketplace-bundle':
+        specifier: workspace:*
+        version: link:../../packages/marketplace-bundle
+      '@orbin/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       argon2:
         specifier: ^0.41.1
         version: 0.41.1
@@ -2097,9 +2097,6 @@ importers:
 
   services/ws:
     dependencies:
-      '@doable/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@hono/node-server':
         specifier: ^1.13.7
         version: 1.19.11(hono@4.12.8)
@@ -2121,6 +2118,9 @@ importers:
       '@opentelemetry/semantic-conventions':
         specifier: ^1.28.0
         version: 1.40.0
+      '@orbin/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       hono:
         specifier: ^4.6.14
         version: 4.12.8

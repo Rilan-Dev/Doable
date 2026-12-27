@@ -3,8 +3,8 @@ import { z } from "zod";
 import { sql } from "../db/index.js";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
-import { PLAN_LIMITS, type PlanLimits } from "@doable/shared";
-import type { WorkspacePlan } from "@doable/shared";
+import { PLAN_LIMITS, type PlanLimits } from "@orbin/shared";
+import type { WorkspacePlan } from "@orbin/shared";
 
 export const adminPlanLimitsRoutes = new Hono<AuthEnv>({ strict: false });
 

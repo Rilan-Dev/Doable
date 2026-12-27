@@ -1,5 +1,5 @@
 /**
- * Tool composition — merges built-in Doable tools, native integration
+ * Tool composition — merges built-in Orbin tools, native integration
  * tools, and MCP connector tools into a single tool set for a session.
  *
  * Supports progressive tool loading: when there are many MCP tools (>20),
@@ -10,12 +10,12 @@
  */
 
 import { defineTool, type Tool } from "@github/copilot-sdk";
-import { createDoableTools } from "./copilot-tools.js";
+import { createOrbinTools } from "./copilot-tools.js";
 import { getConnectorManager } from "../../mcp/connector-manager.js";
 import { createMcpTools } from "../../mcp/tool-bridge.js";
 import type { McpConnectorConfig, ResolvedMcpTool } from "../../mcp/types.js";
 import type { DecryptedConnection } from "../../integrations/types.js";
-import { connectorQueries, marketplaceQueries } from "@doable/db";
+import { connectorQueries, marketplaceQueries } from "@orbin/db";
 
 /**
  * Create all tools (built-in + native integrations + MCP) for a session.
@@ -42,7 +42,7 @@ export async function createAllTools(
     } catch {}
   }
 
-  const builtinTools = createDoableTools(projectId, userId, workspaceId, { hasSupabase });
+  const builtinTools = createOrbinTools(projectId, userId, workspaceId, { hasSupabase });
   if (!workspaceId) return builtinTools;
 
   let connectorFilter: string[] | undefined;
@@ -95,14 +95,14 @@ async function loadMcpTools(
     const connectors = connectorQueries(sql);
     const manager = getConnectorManager();
 
-    // Lazy-provision the built-in doable.data connector. Projects can be
+    // Lazy-provision the built-in orbin.data connector. Projects can be
     // materialized through several paths (POST /projects, the chat
     // create-if-missing seam, dashboard scaffold), and not all of them run
     // the creation-time hook. Provisioning here — the single point every AI
     // turn loads tools through — guarantees the connector exists whenever the
     // feature is on, no matter how the project was created. Idempotent and
     // gated by a cheap indexed lookup so it only writes once per project.
-    if (process.env.DOABLE_APP_DB_ENABLED !== "0" && userId) {
+    if (process.env.ORBIN_APP_DB_ENABLED !== "0" && userId) {
       try {
         const [existing] = await sql<Array<{ one: number }>>`
           SELECT 1 AS one FROM mcp_connectors

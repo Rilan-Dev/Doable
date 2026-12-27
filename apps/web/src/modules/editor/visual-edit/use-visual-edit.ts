@@ -188,7 +188,7 @@ export function useVisualEdit({ iframeRef, projectId, onSendMessage, onSaveCompl
   const applyLiveStyle = useCallback(
     (property: string, value: string) => {
       sendToIframe({ type: "visual-edit:apply-style", property, value });
-      window.dispatchEvent(new CustomEvent("doable:ve-style", { detail: { property, value } }));
+      window.dispatchEvent(new CustomEvent("orbin:ve-style", { detail: { property, value } }));
       setPendingChanges((prev) => {
         const existing = prev.findIndex((c) => c.property === property);
         if (existing >= 0) {
@@ -205,7 +205,7 @@ export function useVisualEdit({ iframeRef, projectId, onSendMessage, onSaveCompl
   const applyLiveText = useCallback(
     (text: string) => {
       sendToIframe({ type: "visual-edit:apply-text", text });
-      window.dispatchEvent(new CustomEvent("doable:ve-text", { detail: { text } }));
+      window.dispatchEvent(new CustomEvent("orbin:ve-text", { detail: { text } }));
       setPendingText(text);
     },
     [sendToIframe],

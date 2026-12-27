@@ -8,8 +8,8 @@ import {
 } from "../app-ai-prompt.js";
 
 describe("APP_AI_PROMPT_BLOCK content", () => {
-  it('mentions "@doable/ai"', () => {
-    assert.ok(APP_AI_PROMPT_BLOCK.includes("@doable/ai"), 'Missing "@doable/ai"');
+  it('mentions "@orbin/ai"', () => {
+    assert.ok(APP_AI_PROMPT_BLOCK.includes("@orbin/ai"), 'Missing "@orbin/ai"');
   });
 
   it('mentions "ai.chat" and "ai.embed"', () => {
@@ -51,25 +51,25 @@ describe("APP_AI_RAG_PROMPT_BLOCK content", () => {
 });
 
 describe("buildAppAiContext env gating", () => {
-  it("returns the block when DOABLE_APP_AI_ENABLED is unset (enabled by default; DB also unset = on, so RAG appended)", () => {
+  it("returns the block when ORBIN_APP_AI_ENABLED is unset (enabled by default; DB also unset = on, so RAG appended)", () => {
     const r = buildAppAiContext({ env: {} });
     assert.ok(r.startsWith(APP_AI_PROMPT_BLOCK), "AI block should come first");
     assert.ok(r.includes(APP_AI_RAG_PROMPT_BLOCK), "RAG block should be appended");
   });
 
-  it("returns empty string when DOABLE_APP_AI_ENABLED is '0'", () => {
-    const r = buildAppAiContext({ env: { DOABLE_APP_AI_ENABLED: "0" } });
+  it("returns empty string when ORBIN_APP_AI_ENABLED is '0'", () => {
+    const r = buildAppAiContext({ env: { ORBIN_APP_AI_ENABLED: "0" } });
     assert.strictEqual(r, "");
   });
 
   it("returns only the AI block when AI is on but DB is off", () => {
-    const r = buildAppAiContext({ env: { DOABLE_APP_AI_ENABLED: "1", DOABLE_APP_DB_ENABLED: "0" } });
+    const r = buildAppAiContext({ env: { ORBIN_APP_AI_ENABLED: "1", ORBIN_APP_DB_ENABLED: "0" } });
     assert.strictEqual(r, APP_AI_PROMPT_BLOCK);
   });
 
   it("appends the RAG block when both AI and DB flags are on", () => {
     const r = buildAppAiContext({
-      env: { DOABLE_APP_AI_ENABLED: "1", DOABLE_APP_DB_ENABLED: "1" },
+      env: { ORBIN_APP_AI_ENABLED: "1", ORBIN_APP_DB_ENABLED: "1" },
     });
     assert.ok(r.startsWith(APP_AI_PROMPT_BLOCK), "AI block should come first");
     assert.ok(r.includes(APP_AI_RAG_PROMPT_BLOCK), "RAG block should be appended");

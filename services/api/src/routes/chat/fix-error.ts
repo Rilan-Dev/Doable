@@ -20,7 +20,7 @@ import { createPermissionHandler } from "../../ai/docore-bridge.js";
 import { materializeSkillsForSession } from "../../ai/skills-materializer.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 import { projectSessions } from "./session-state.js";
-import { creditQueries } from "@doable/db/queries/credits";
+import { creditQueries } from "@orbin/db/queries/credits";
 import { sql as dbSql } from "../../db/index.js";
 
 const fixErrorSchema = z.object({

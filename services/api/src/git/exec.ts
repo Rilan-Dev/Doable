@@ -27,7 +27,7 @@ function getCaBundlePath(): string | null {
     return caBundlePath;
   }
   try {
-    const p = join(tmpdir(), "doable-git-ca-bundle.pem");
+    const p = join(tmpdir(), "orbin-git-ca-bundle.pem");
     if (!existsSync(p)) {
       writeFileSync(p, rootCertificates.join("\n") + "\n", { mode: 0o644 });
     }
@@ -68,7 +68,7 @@ export async function execGit(
     // Trust the project dir regardless of its on-disk owner. Generated/imported
     // project trees get chowned to a per-project sandbox UID (dev-uid-allocator,
     // so the bwrap-jailed Vite can read/write them — see projects/dev-server-start.ts),
-    // but the API runs git as the `doable` user. Without this, every git op in
+    // but the API runs git as the `orbin` user. Without this, every git op in
     // such a repo dies with `fatal: detected dubious ownership in repository`
     // and GitHub connect/push fails. Scoping safe.directory to THIS projectPath
     // (per-call) is the exact exception git itself suggests — narrower than a

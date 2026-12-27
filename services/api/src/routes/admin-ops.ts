@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { sql } from "../db/index.js";
-import { selectMessageContent } from "@doable/db";
+import { selectMessageContent } from "@orbin/db";
 import { authMiddleware, type AuthEnv } from "../middleware/auth.js";
 import { platformAdminMiddleware } from "../middleware/platform-admin.js";
 import { getCopilotManager } from "../ai/providers/copilot-manager.js";
@@ -248,9 +248,9 @@ adminOpsRoutes.get("/runtime/instances", async (c) => {
     rows.map(async (r) => {
       const metrics = await getInstanceMetrics(r.project_slug);
       // Sandbox user (Wave 27): per-project Linux uid created by
-      // setupProjectUser() in deploy/adapters/doable-cloud.ts. Slug
+      // setupProjectUser() in deploy/adapters/orbin-cloud.ts. Slug
       // is truncated to 32 chars to match the useradd Linux limit.
-      const sandboxUser = `doable-${r.project_slug}`.slice(0, 32);
+      const sandboxUser = `orbin-${r.project_slug}`.slice(0, 32);
       return {
         projectId: r.project_id,
         projectName: r.project_name,
@@ -498,7 +498,7 @@ adminOpsRoutes.get("/projects", async (c) => {
         messagesCount: r.messages_count,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
-        sandboxUser: `doable-${r.project_slug}`.slice(0, 32),
+        sandboxUser: `orbin-${r.project_slug}`.slice(0, 32),
       })),
       total,
       limit,
@@ -558,7 +558,7 @@ adminOpsRoutes.get("/projects/:id", async (c) => {
       runtimeState: r.runtime_state, runtimeKind: r.runtime_kind, listenAddr: r.listen_addr,
       sessionsCount: r.sessions_count, messagesCount: r.messages_count,
       createdAt: r.created_at, updatedAt: r.updated_at,
-      sandboxUser: `doable-${r.project_slug}`.slice(0, 32),
+      sandboxUser: `orbin-${r.project_slug}`.slice(0, 32),
     },
   });
 });
@@ -809,7 +809,7 @@ adminOpsRoutes.get("/runtime/:id/egress", async (c) => {
 
   // Squid access log (build-time proxy — Wave 29). Format:
   //   timestamp.ms elapsed client action/code bytes method URL ...
-  // We want lines that mention this project's slug as the X-Doable-Project
+  // We want lines that mention this project's slug as the X-Orbin-Project
   // header (set by builder.ts) — newer Squid configs log it; if not, we
   // just return all recent lines so the operator can grep manually.
   const SQUID_LOG = "/var/log/squid/access.log";
@@ -837,7 +837,7 @@ adminOpsRoutes.get("/runtime/:id/egress", async (c) => {
           bytes: parseInt(parts[4] ?? "0", 10),
         });
       }
-      // Project-specific filtering would need the X-Doable-Project header
+      // Project-specific filtering would need the X-Orbin-Project header
       // logged by Squid. For now we return everything — UI can filter.
       squidNote = `last ${squidEntries.length} entries from Squid access log (build-time proxy, all projects)`;
     } catch (e) {

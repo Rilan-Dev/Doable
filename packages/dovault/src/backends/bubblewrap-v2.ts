@@ -21,15 +21,15 @@ import { tmpdir } from "node:os";
 
 // Per-project sandbox-uid pool (see dev-uid-allocator). Anything in this
 // range needs the setuid helper because the calling API process runs as the
-// unprivileged `doable` user and bwrap can't elevate to a foreign uid by
+// unprivileged `orbin` user and bwrap can't elevate to a foreign uid by
 // itself — sandbox-spawn does the setpriv flip with root and exec's bwrap.
 const SANDBOX_UID_POOL_MIN = 10001;
-const SANDBOX_SPAWN_PATH = "/opt/doable/bin/sandbox-spawn";
+const SANDBOX_SPAWN_PATH = "/opt/orbin/bin/sandbox-spawn";
 
 /**
  * Detect whether the `sudo + sandbox-spawn` uid-flip path is actually usable
  * on this host. BOTH must hold:
- *   1. `/opt/doable/bin/sandbox-spawn` exists (installed by setup-server.sh /
+ *   1. `/opt/orbin/bin/sandbox-spawn` exists (installed by setup-server.sh /
  *      the secure docker image), AND
  *   2. a `sudo` binary is resolvable on PATH.
  *
@@ -40,7 +40,7 @@ const SANDBOX_SPAWN_PATH = "/opt/doable/bin/sandbox-spawn";
  * profile with uid 65534 ("nobody", since dev-uid-allocator returns null when
  * no wrapper is present), which is >= SANDBOX_UID_POOL_MIN, so the old
  * unconditional `euid != 0 && uid >= POOL_MIN` test prepended
- * `sudo -n /opt/doable/bin/sandbox-spawn …` and Node threw
+ * `sudo -n /opt/orbin/bin/sandbox-spawn …` and Node threw
  * `spawn sudo ENOENT` → every `npm run build` inside the jail failed →
  * the AI could never verify/auto-fix generated apps. Gate the sudo path the
  * same way services/api/src/runtime/dev-uid-allocator.ts (detectSudoWrapper)
@@ -168,7 +168,7 @@ export class BubblewrapBackend implements SandboxBackend {
     // Stable temp dir for synthetic files — preflight step creates them.
     const synthDir = join(
       tmpdir(),
-      `doable-bwrap-synth-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      `orbin-bwrap-synth-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     );
 
     // Build synthetic /proc overlays as --ro-bind flags AFTER --proc /proc
@@ -255,7 +255,7 @@ export class BubblewrapBackend implements SandboxBackend {
       "--gid",
       String(profile.user.gid),
       "--hostname",
-      "doable-jail",
+      "orbin-jail",
       ...profile.syscalls.capsKeep.flatMap((c) => ["--cap-add", c]),
       "--",
       command,
@@ -266,7 +266,7 @@ export class BubblewrapBackend implements SandboxBackend {
     // per-project sandbox uid (>= SANDBOX_UID_POOL_MIN), bwrap alone can't
     // make the uid flip — only a privileged setuid helper can. Mirror the
     // pattern from services/api/src/projects/vite-jail.ts: prepend
-    // `sudo -n /opt/doable/bin/sandbox-spawn <uid> <projectId>` so the helper
+    // `sudo -n /opt/orbin/bin/sandbox-spawn <uid> <projectId>` so the helper
     // does setpriv + exec's our bwrap argv. Project id is the basename of
     // rootDir (sandbox-spawn validates it against ${PROJECTS_PREFIX}/<uuid>).
     const profileUid = profile.user?.uid;

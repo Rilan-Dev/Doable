@@ -32,7 +32,7 @@ export function buildSandboxHtml(nonce: string, parentOrigin: string): string {
     '<html><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     "<style>html,body{margin:0;min-height:100%}body{background:#fff}.dark body{background:#09090b}</style>",
-    `<script>window.__DOABLE_RUNTIME_NONCE__=${scriptLiteral(nonce)};window.__DOABLE_PARENT_ORIGIN__=${scriptLiteral(parentOrigin)};</script>`,
+    `<script>window.__ORBIN_RUNTIME_NONCE__=${scriptLiteral(nonce)};window.__ORBIN_PARENT_ORIGIN__=${scriptLiteral(parentOrigin)};</script>`,
     `<script src="${attr(CDN.babel.src)}" integrity="${attr(CDN.babel.integrity)}" crossorigin="anonymous"></script>`,
     `<script src="${attr(CDN.tailwind.src)}" integrity="${attr(CDN.tailwind.integrity)}" crossorigin="anonymous"></script>`,
     `<script src="${attr(bundle)}"></script>`,

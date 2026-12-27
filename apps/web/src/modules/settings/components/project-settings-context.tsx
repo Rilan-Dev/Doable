@@ -83,7 +83,7 @@ export function ContextFilesTab({
 
   if (loading) {
     return (
-      <SectionCard title="Knowledge (.doable/)">
+      <SectionCard title="Knowledge (.orbin/)">
         <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center gap-3 rounded-lg border p-3">
@@ -102,7 +102,7 @@ export function ContextFilesTab({
   return (
     <div className="space-y-4">
       <SectionCard
-        title="Knowledge (.doable/)"
+        title="Knowledge (.orbin/)"
         description="Knowledge files guide the AI's behavior when editing your project. Each file serves a different purpose."
       >
         {/* Token budget */}

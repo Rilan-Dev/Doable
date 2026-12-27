@@ -1,6 +1,6 @@
-# Setting Up OAuth Providers for Doable Integrations
+# Setting Up OAuth Providers for Orbin Integrations
 
-Doable supports 542 integrations. Most work out of the box with user-provided API keys. This guide covers the ~30 that need OAuth apps configured by the platform admin.
+Orbin supports 542 integrations. Most work out of the box with user-provided API keys. This guide covers the ~30 that need OAuth apps configured by the platform admin.
 
 ---
 
@@ -31,7 +31,7 @@ The redirect URI for ALL OAuth integrations is:
 ```
 
 For local development: `http://localhost:4000/integrations/oauth/callback`
-For production: `https://api.doable.me/integrations/oauth/callback`
+For production: `https://api.orbin.example/integrations/oauth/callback`
 
 Override with `INTEGRATIONS_OAUTH_REDIRECT_URI` env var if using a different public URL.
 
@@ -49,7 +49,7 @@ One Google OAuth app handles: **Gmail, Google Sheets, Google Docs, Google Calend
 2. Create a new project (or select an existing one)
 3. Navigate to **APIs & Services > OAuth consent screen**
    - Choose **External** user type
-   - Fill in app name: `Doable`
+   - Fill in app name: `Orbin`
    - Add your support email and developer email
    - Click **Save and Continue**
 4. On the **Scopes** page, click **Add or Remove Scopes** and add ALL of these:
@@ -73,10 +73,10 @@ One Google OAuth app handles: **Gmail, Google Sheets, Google Docs, Google Calend
 7. Navigate to **APIs & Services > Credentials**
 8. Click **Create Credentials > OAuth client ID**
    - Application type: **Web application**
-   - Name: `Doable Integrations`
+   - Name: `Orbin Integrations`
    - Under **Authorized redirect URIs**, add:
      - `http://localhost:4000/integrations/oauth/callback` (local dev)
-     - `https://api.doable.me/integrations/oauth/callback` (production)
+     - `https://api.orbin.example/integrations/oauth/callback` (production)
 9. Copy the **Client ID** and **Client Secret**
 
 ### Enable Required APIs
@@ -122,12 +122,12 @@ One Azure AD app handles: **Microsoft Teams, Microsoft Outlook, Microsoft OneDri
 
 1. Go to [Azure Portal - App registrations](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade)
 2. Click **New registration**
-   - Name: `Doable Integrations`
+   - Name: `Orbin Integrations`
    - Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**
    - Redirect URI: **Web** platform, add `http://127.0.0.1:4000/integrations/oauth/callback`
 3. After creation, note the **Application (client) ID**
 4. Go to **Certificates & secrets > New client secret**
-   - Description: `Doable`
+   - Description: `Orbin`
    - Expiry: choose duration (recommended: 24 months)
    - Copy the **Value** (this is the client secret -- it only shows once)
 5. Go to **API permissions > Add a permission > Microsoft Graph**
@@ -140,7 +140,7 @@ One Azure AD app handles: **Microsoft Teams, Microsoft Outlook, Microsoft OneDri
 6. Click **Grant admin consent** if you are a tenant admin (otherwise each user consents individually)
 7. Add the production redirect URI:
    - Go to **Authentication > Add a platform > Web**
-   - Add `https://api.doable.me/integrations/oauth/callback`
+   - Add `https://api.orbin.example/integrations/oauth/callback`
 
 ### Environment Variables
 
@@ -159,7 +159,7 @@ OAUTH_MICROSOFT_OUTLOOK_CLIENT_SECRET=your-secret
 
 ## 3. GitHub (Already Configured for Git Sync)
 
-If Doable already has a GitHub OAuth app for git sync, you just need to ensure the redirect URI includes the integrations callback.
+If Orbin already has a GitHub OAuth app for git sync, you just need to ensure the redirect URI includes the integrations callback.
 
 ### Step-by-Step
 
@@ -185,7 +185,7 @@ Each of these requires its own OAuth app created in the provider's developer por
 
 - **Portal:** [https://api.slack.com/apps](https://api.slack.com/apps)
 - Click **Create New App > From scratch**
-- App Name: `Doable`, select your workspace
+- App Name: `Orbin`, select your workspace
 - Go to **OAuth & Permissions**
   - Add redirect URL: `http://127.0.0.1:4000/integrations/oauth/callback`
   - Under **Scopes > Bot Token Scopes**, add: `chat:write`, `channels:read`, `channels:manage`, `users:read`, `reactions:write`

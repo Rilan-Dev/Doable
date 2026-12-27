@@ -25,7 +25,7 @@ export class McpClient {
     const response = await this.request("initialize", {
       protocolVersion: "2025-03-26",
       capabilities: {},
-      clientInfo: { name: "doable", version: "1.0.0" },
+      clientInfo: { name: "orbin", version: "1.0.0" },
     });
 
     this.capabilities = (response.result as { capabilities: McpServerCapabilities })?.capabilities ?? {};

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
-import type { Workspace } from "@doable/shared";
+import type { Workspace } from "@orbin/shared";
 
 // ─── Section Card ───────────────────────────────────────────
 

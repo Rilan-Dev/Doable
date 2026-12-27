@@ -32,7 +32,7 @@ import type { MarketplaceListing } from "./use-marketplace";
  * no extra round-trip — and surface anything that needs informed consent
  * (network/filesystem/shell/credentials).
  *
- * Mirrors `computePermissions()` from `@doable/marketplace-bundle` but
+ * Mirrors `computePermissions()` from `@orbin/marketplace-bundle` but
  * operates on the lightweight listing summary so we don't need to fetch
  * the whole bundle for the dialog.
  */
@@ -228,7 +228,7 @@ export function InstallPermissionDialog({
           </Button>
           {/* An empty bundle installs an empty environment that changes nothing —
               the user perceives that as "nothing happened". Block it here.
-              See doableinfo/marketplace_bug.md. */}
+              See orbininfo/marketplace_bug.md. */}
           <Button onClick={handleConfirm} disabled={state === "installing" || state === "done" || rows.length === 0}>
             {state === "installing" ? (
               <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Installing...</>

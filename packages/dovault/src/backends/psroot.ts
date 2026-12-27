@@ -15,7 +15,7 @@ let cachedPsrootPath: string | null | undefined = undefined;
 
 /**
  * Resolve psroot.exe in priority order:
- *   1. DOABLE_PSROOT_PATH env var (absolute path)
+ *   1. ORBIN_PSROOT_PATH env var (absolute path)
  *   2. vendor/psroot/psroot.exe relative to repo root
  *   3. system PATH (via `where psroot.exe`)
  *
@@ -25,7 +25,7 @@ let cachedPsrootPath: string | null | undefined = undefined;
 function resolvePsrootPath(): string | null {
   if (cachedPsrootPath !== undefined) return cachedPsrootPath;
 
-  const envOverride = process.env.DOABLE_PSROOT_PATH;
+  const envOverride = process.env.ORBIN_PSROOT_PATH;
   if (envOverride && existsSync(envOverride)) {
     cachedPsrootPath = envOverride;
     return envOverride;
@@ -67,7 +67,7 @@ function resolvePsrootPath(): string | null {
  * `WindowsBackend` as the preferred Windows backend; the older one remains
  * as a fallback when `psroot.exe` is not on PATH.
  *
- * Bundling: Doable should ship `psroot.exe` in a vendored location and
+ * Bundling: Orbin should ship `psroot.exe` in a vendored location and
  * prepend that path to PATH. See PRD 11 §8.
  */
 export class PsrootBackend implements ResourceBackend {

@@ -9,7 +9,7 @@ import {
   DropdownMenu, DropdownMenuTrigger,
   DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import type { Folder } from "@doable/shared";
+import type { Folder } from "@orbin/shared";
 import type { ViewMode, StatusFilter, SortKey } from "./dashboard-constants";
 import { STATUS_STYLES } from "./dashboard-constants";
 

@@ -15,7 +15,7 @@ try { ({ macProfile } = await import("./mac-profile.js")); } catch {}
 export const allComposers: Composer[] = [procMask, etcSynth, seccompBpf, landlock, nftEgress, cgroupCap, macProfile].filter(Boolean) as Composer[];
 
 export function pickComposers(profile: SandboxProfile, declared: DeclaredLayers): Composer[] {
-  const disabled = (process.env.DOABLE_COMPOSERS_DISABLED ?? "").split(",").map(s => s.trim()).filter(Boolean);
+  const disabled = (process.env.ORBIN_COMPOSERS_DISABLED ?? "").split(",").map(s => s.trim()).filter(Boolean);
   return allComposers.filter(c => !disabled.includes(c.id) && c.applies(profile, declared));
 }
 

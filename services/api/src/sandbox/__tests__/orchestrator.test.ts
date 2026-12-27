@@ -6,8 +6,8 @@
  *
  *   - AI can no longer read host /proc/cpuinfo (synthetic returned)
  *   - AI can no longer enumerate host users (synthetic /etc/passwd)
- *   - AI can no longer enumerate other tenants (/opt/doable masked)
- *   - Backend is switchable at runtime (DOABLE_SANDBOX_BACKEND swap)
+ *   - AI can no longer enumerate other tenants (/opt/orbin masked)
+ *   - Backend is switchable at runtime (ORBIN_SANDBOX_BACKEND swap)
  *   - Backend missing -> fail-loud
  *
  * Uses node:test (this repo's test runner per envelope-crypto.test.ts).
@@ -103,9 +103,9 @@ test(
 
 // ───────────────────────── backend resolver (env override + fail-loud) ─────────────────────────
 
-test("DOABLE_SANDBOX_BACKEND=bogusname -> resolveBackend throws BackendUnavailableError", async () => {
-  const prev = process.env.DOABLE_SANDBOX_BACKEND;
-  process.env.DOABLE_SANDBOX_BACKEND = "bogusname";
+test("ORBIN_SANDBOX_BACKEND=bogusname -> resolveBackend throws BackendUnavailableError", async () => {
+  const prev = process.env.ORBIN_SANDBOX_BACKEND;
+  process.env.ORBIN_SANDBOX_BACKEND = "bogusname";
   try {
     __resetSandboxRegistryForTests();
     const registry = getSandboxRegistry();
@@ -121,9 +121,9 @@ test("DOABLE_SANDBOX_BACKEND=bogusname -> resolveBackend throws BackendUnavailab
     );
   } finally {
     if (prev === undefined) {
-      delete process.env.DOABLE_SANDBOX_BACKEND;
+      delete process.env.ORBIN_SANDBOX_BACKEND;
     } else {
-      process.env.DOABLE_SANDBOX_BACKEND = prev;
+      process.env.ORBIN_SANDBOX_BACKEND = prev;
     }
   }
 });
@@ -186,7 +186,7 @@ test(
 );
 
 test(
-  "AI ls /opt/doable is masked (PRD ch00 recon-3)",
+  "AI ls /opt/orbin is masked (PRD ch00 recon-3)",
   { skip: REAL_VM_ONLY },
   async () => {
     assert.ok(true);

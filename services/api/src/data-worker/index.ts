@@ -109,7 +109,7 @@ function classifyError(err: unknown): { code: WorkerErrorCode; message: string; 
  * Bootstrap the non-superuser data-plane role. PGlite's only built-in login is
  * the `postgres` SUPERUSER, and superusers BYPASS row-level security entirely —
  * FORCE included. So the data plane (op "query") must run as a non-superuser
- * role for RLS policies to bite. We create `doable_app` (NOLOGIN, no BYPASSRLS),
+ * role for RLS policies to bite. We create `orbin_app` (NOLOGIN, no BYPASSRLS),
  * grant it DML, and set ALTER DEFAULT PRIVILEGES so every table the AI later
  * creates (as postgres) auto-grants DML to it. Idempotent — safe every open.
  * DDL (op "exec") deliberately stays as postgres so the schema author is not
@@ -117,15 +117,15 @@ function classifyError(err: unknown): { code: WorkerErrorCode; message: string; 
  */
 const APP_ROLE_BOOTSTRAP = `
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'doable_app') THEN
-    CREATE ROLE doable_app NOLOGIN;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'orbin_app') THEN
+    CREATE ROLE orbin_app NOLOGIN;
   END IF;
 END $$;
-GRANT USAGE ON SCHEMA public TO doable_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO doable_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO doable_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO doable_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO doable_app;
+GRANT USAGE ON SCHEMA public TO orbin_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO orbin_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO orbin_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO orbin_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO orbin_app;
 `;
 
 async function main(): Promise<void> {
@@ -180,7 +180,7 @@ async function main(): Promise<void> {
   // resolves on this frame.
   send({ event: "ready", id: "__ready__", pid: process.pid, db_version: "pglite-0.4.5" });
 
-  // Stdout breadcrumb (tee'd into .doable/db.log by the API).
+  // Stdout breadcrumb (tee'd into .orbin/db.log by the API).
   process.stdout.write(JSON.stringify({ event: "ready", pid: process.pid, project_id: args.projectId }) + "\n");
 
   try {
@@ -301,7 +301,7 @@ async function runQuery(
 
   // Admin/elevated read (app-auth admin dashboards): the API has already verified
   // the caller is an admin (signed app-session token with adm:true / the project
-  // owner) and set req.elevated. We then SKIP the doable_app role drop so the read
+  // owner) and set req.elevated. We then SKIP the orbin_app role drop so the read
   // runs as the RLS-bypassing owner and an admin can see ACROSS all end-users.
   // It is strictly READ-ONLY: refuse a non-SELECT even though the API also gates
   // this (defense in depth — elevation must never write).
@@ -331,7 +331,7 @@ async function runQuery(
     // EXCEPTION: a verified admin/elevated read stays as the owner (no drop) so it
     // can read every user's rows for a dashboard. Read-only, enforced above.
     if (!elevated) {
-      await tx.exec("SET LOCAL ROLE doable_app");
+      await tx.exec("SET LOCAL ROLE orbin_app");
     }
     return tx.query(finalSql, params);
   });
@@ -387,7 +387,7 @@ async function runExec(
     } else {
       // Multi-statement DDL/migration body — exec() handles the whole script.
       // We surface the LAST statement's rows so exec can back read-only infra
-      // queries (schema introspection, the _doable_migrations ledger) which run
+      // queries (schema introspection, the _orbin_migrations ledger) which run
       // as the superuser and therefore see the full catalog.
       const results = await tx.exec(sql);
       const last = results[results.length - 1];

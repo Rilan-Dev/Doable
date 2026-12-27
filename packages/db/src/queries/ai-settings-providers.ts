@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { PROVIDER_BY_ID } from "@doable/shared";
+import { PROVIDER_BY_ID } from "@orbin/shared";
 import type {
   GitHubCopilotAccountRow,
   AiProviderRow,

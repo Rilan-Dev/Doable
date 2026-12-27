@@ -1,4 +1,4 @@
-// Shared tracing types used across the doable tracing system.
+// Shared tracing types used across the orbin tracing system.
 
 export type TracingLevel = "off" | "errors-only" | "sampled" | "full" | "debug";
 
@@ -26,10 +26,10 @@ export interface TracingOverride {
   revokedAt: Date | null;
 }
 
-/** Names doable uses for service.name resource attribute. */
+/** Names orbin uses for service.name resource attribute. */
 export const SERVICE_NAMES = {
-  api: "doable-api",
-  ws: "doable-ws",
-  web: "doable-web",
-  webBrowser: "doable-web-browser",
+  api: "orbin-api",
+  ws: "orbin-ws",
+  web: "orbin-web",
+  webBrowser: "orbin-web-browser",
 } as const;

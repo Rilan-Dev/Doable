@@ -66,7 +66,7 @@ export async function pullFromGitHub(
       connectionId: conn.id,
       sha,
       message: `Pull from GitHub`,
-      author: "Doable",
+      author: "Orbin",
       branch: conn.default_branch,
       direction: "pull",
     });
@@ -212,7 +212,7 @@ export async function importFromGitHub(
       connectionId: conn.id,
       sha,
       message: "Imported from GitHub",
-      author: "Doable",
+      author: "Orbin",
       branch,
       direction: "pull",
     });

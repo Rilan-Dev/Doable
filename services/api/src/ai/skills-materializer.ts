@@ -2,13 +2,13 @@
  * Skills Materializer — DB → Filesystem for SDK skillDirectories
  *
  * The Copilot SDK's native skills feature requires on-disk skill folders
- * (each skill = directory with SKILL.md + optional companion files). Doable
+ * (each skill = directory with SKILL.md + optional companion files). Orbin
  * stores skills in `context_skills` (+ `context_skill_files`). This module
  * writes the relevant skills to a per-(workspace, project, user) cache dir
  * and returns the resulting paths to be passed as `skillDirectories` to the
  * SDK session.
  *
- * Layout under $DOABLE_SKILLS_DIR (default: $DOABLE_PROJECTS_DIR/.skills-cache
+ * Layout under $ORBIN_SKILLS_DIR (default: $ORBIN_PROJECTS_DIR/.skills-cache
  * or process.cwd()/.skills-cache):
  *
  *   <workspaceId>/
@@ -32,13 +32,13 @@
 import { mkdir, writeFile, rm, readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
-import { skillsQueries, type SkillWithFiles } from "@doable/db";
+import { skillsQueries, type SkillWithFiles } from "@orbin/db";
 import { sql } from "../db/index.js";
 import { getSystemSkillDirs } from "./system-skills.js";
 
-const PROJECTS_ROOT = process.env.DOABLE_PROJECTS_DIR ?? join(process.cwd(), "projects");
+const PROJECTS_ROOT = process.env.ORBIN_PROJECTS_DIR ?? join(process.cwd(), "projects");
 const SKILLS_ROOT =
-  process.env.DOABLE_SKILLS_DIR ?? join(PROJECTS_ROOT, ".skills-cache");
+  process.env.ORBIN_SKILLS_DIR ?? join(PROJECTS_ROOT, ".skills-cache");
 
 const skillsDb = skillsQueries(sql);
 

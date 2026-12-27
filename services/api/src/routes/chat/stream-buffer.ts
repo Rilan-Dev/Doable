@@ -10,7 +10,7 @@
  * heartbeat + main stream). Snapshots are fine because the producer holds
  * the canonical in-memory array and re-publishes on every write.
  */
-import { getKVStore } from "@doable/shared/kv-store.js";
+import { getKVStore } from "@orbin/shared/kv-store.js";
 
 export interface BufferedEvent {
   seq: number;

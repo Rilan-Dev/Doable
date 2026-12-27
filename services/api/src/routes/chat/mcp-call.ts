@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { sql } from "../../db/index.js";
-import { projectQueries, workspaceQueries, connectorQueries } from "@doable/db";
+import { projectQueries, workspaceQueries, connectorQueries } from "@orbin/db";
 import { getConnectorManager, McpAuthRequiredError } from "../../mcp/connector-manager.js";
 import { persistInfographicAsset } from "../../mcp/infographic-persist.js";
 import type { AuthEnv } from "../../middleware/auth.js";

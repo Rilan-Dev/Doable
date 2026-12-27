@@ -1,40 +1,40 @@
 /**
- * Per-app Doable AI prompt addendum.
+ * Per-app Orbin AI prompt addendum.
  * Source: PRD ChatBotInfra ch02 §8 + ch03 §3.
  *
  * Exported as named constants so tests can assert against the exact text
  * without booting the full context-builder stack.
  *
  * The block is injected into the generated-app build prompt only when
- * `DOABLE_APP_AI_ENABLED=1` (mirrors the per-app DB pattern in
+ * `ORBIN_APP_AI_ENABLED=1` (mirrors the per-app DB pattern in
  * `app-db-prompt.ts:buildAppDbContext`).
  */
 
-export const APP_AI_PROMPT_BLOCK: string = `## Doable AI (runtime chat + embeddings)
+export const APP_AI_PROMPT_BLOCK: string = `## Orbin AI (runtime chat + embeddings)
 
-**Doable AI.** This project can call Doable's configured AI model from
-the browser via the pre-linked \`@doable/ai\` package
-(\`import { ai } from "@doable/ai"\`). The provider API key never leaves the
+**Orbin AI.** This project can call Orbin's configured AI model from
+the browser via the pre-linked \`@orbin/ai\` package
+(\`import { ai } from "@orbin/ai"\`). The provider API key never leaves the
 server — the SDK only ever holds a fenced, project-scoped token. **🚫 NEVER
 \`import\` an external provider SDK (\`openai\`, \`@anthropic-ai/sdk\`, …) in
 app code, NEVER hard-code an API key into the bundle, and NEVER hand-roll a
 \`fetch()\` to a third-party model URL.** The one and only AI path is
-\`import { ai } from "@doable/ai"\`. A momentary "Failed to resolve import
-@doable/ai" during startup is a transient that clears once the dev server
+\`import { ai } from "@orbin/ai"\`. A momentary "Failed to resolve import
+@orbin/ai" during startup is a transient that clears once the dev server
 finishes linking — keep the direct import and move on.
 
 **🚫 NEVER mock, simulate, stub, or hardcode AI responses.** Do NOT use
 \`setTimeout\` to fake latency, do NOT define arrays of canned replies (e.g.
 \`AI_RESPONSES\`), and do NOT echo the user's message back as if it were a
 model reply. A chatbot/AI feature MUST call the real \`ai.chat()\` /
-\`ai.chatSync()\` from \`@doable/ai\`. If you cannot make the AI call work,
+\`ai.chatSync()\` from \`@orbin/ai\`. If you cannot make the AI call work,
 leave the real \`ai.chat()\` call in place and fix it — never replace it with
 a fake.
 
 ### Streaming chat (default)
 
 \`\`\`ts
-import { ai, type ChatMessage } from "@doable/ai";
+import { ai, type ChatMessage } from "@orbin/ai";
 
 const messages: ChatMessage[] = [
   { role: "system", content: "You are a helpful assistant." },
@@ -87,7 +87,7 @@ disclosure so the user can peek if they want but isn't distracted by
 default:
 
 \`\`\`tsx
-import { ai, stripThinking, type ChatMessage } from "@doable/ai";
+import { ai, stripThinking, type ChatMessage } from "@orbin/ai";
 
 function MessageBubble({ raw }: { raw: string }) {
   const { visible, thinking } = stripThinking(raw);
@@ -113,7 +113,7 @@ For streaming UIs use \`createThinkingStripper()\` which buffers any
 in-flight opening tag across SSE chunks:
 
 \`\`\`ts
-import { createThinkingStripper, ai } from "@doable/ai";
+import { createThinkingStripper, ai } from "@orbin/ai";
 
 const stripper = createThinkingStripper();
 let visible = "";
@@ -130,8 +130,8 @@ for (const t of tail.thinking) thinking.push(t);
 render(visible, thinking);
 \`\`\`
 
-The Doable project owner can flip thinking visibility (\`auto\` /
-\`always-show\` / \`hide\`) from the **Doable AI** tab of Project
+The Orbin project owner can flip thinking visibility (\`auto\` /
+\`always-show\` / \`hide\`) from the **Orbin AI** tab of Project
 Settings; \`hide\` is enforced server-side so you don't have to
 special-case it in the app, but \`auto\` is the default and you SHOULD
 ship the disclosure component above so users still see them on demand.`;
@@ -170,8 +170,8 @@ CREATE INDEX docs_emb_ivfflat ON docs
 **End-to-end flow in app code** (ONE credential covers both SDKs):
 
 \`\`\`ts
-import { db } from "@doable/data";
-import { ai } from "@doable/ai";
+import { db } from "@orbin/data";
+import { ai } from "@orbin/ai";
 
 async function ingestChunk(source: string, text: string) {
   const { embedding } = await ai.embed(text);
@@ -219,8 +219,8 @@ Extra rules:
    this in the UI; pgvector handles the cross-over silently.`;
 
 /**
- * Returns the per-app Doable AI prompt block unless
- * `DOABLE_APP_AI_ENABLED==="0"` (ON by default; set the env var to "0" to opt
+ * Returns the per-app Orbin AI prompt block unless
+ * `ORBIN_APP_AI_ENABLED==="0"` (ON by default; set the env var to "0" to opt
  * out), otherwise an empty string so the block is invisible when the feature is
  * disabled. The RAG block is appended only when
  * BOTH the AI flag and the per-app DB flag are on (the recipe requires both
@@ -228,8 +228,8 @@ Extra rules:
  */
 export function buildAppAiContext(opts?: { env?: Record<string, string | undefined> }): string {
   const env = opts?.env ?? process.env;
-  if (env["DOABLE_APP_AI_ENABLED"] === "0") return "";
-  if (env["DOABLE_APP_DB_ENABLED"] !== "0") {
+  if (env["ORBIN_APP_AI_ENABLED"] === "0") return "";
+  if (env["ORBIN_APP_DB_ENABLED"] !== "0") {
     return APP_AI_PROMPT_BLOCK + "\n\n" + APP_AI_RAG_PROMPT_BLOCK;
   }
   return APP_AI_PROMPT_BLOCK;

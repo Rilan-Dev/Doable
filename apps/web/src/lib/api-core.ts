@@ -3,14 +3,14 @@ import type {
   AuthTokens,
   RefreshTokenRequest,
   ApiErrorResponse,
-} from "@doable/shared";
+} from "@orbin/shared";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 // ─── Token Storage ─────────────────────────────────────────
 
-const TOKEN_KEY = "doable_access_token";
-const REFRESH_KEY = "doable_refresh_token";
+const TOKEN_KEY = "orbin_access_token";
+const REFRESH_KEY = "orbin_refresh_token";
 
 // BUG-ADMIN-009: server-side rendering can't read localStorage, so the
 // previous client-only auth left protected pages like /admin serving HTML to
@@ -22,13 +22,13 @@ const REFRESH_KEY = "doable_refresh_token";
 // keeps it scoped to the app and avoids CSRF on cross-site GET.
 //
 // Cross-subdomain scope (per-app-DB preview auth): the standalone preview is
-// served by the API on a SIBLING subdomain (e.g. web=dev.doable.me,
-// api=dev-api.doable.me). The preview's /__doable/token mint validates this
+// served by the API on a SIBLING subdomain (e.g. web=dev.orbin.example,
+// api=dev-api.orbin.example). The preview's /__orbin/token mint validates this
 // cookie to confirm the requester is a logged-in owner/member before issuing a
 // DB-capable token — but a host-only cookie set on the web host is NOT sent to
 // the api subdomain. So when the API lives on a sibling host that shares a
 // registrable parent domain with the web host, we scope the cookie to that
-// parent (Domain=.doable.me) so it reaches both. Single-host installs
+// parent (Domain=.orbin.example) so it reaches both. Single-host installs
 // (localhost / docker / bare metal where web+api share a host) keep the
 // host-only cookie — same host, already delivered, no parent to compute.
 function cookieParentDomain(): string | null {
@@ -41,7 +41,7 @@ function cookieParentDomain(): string | null {
   const isIpOrLocal = (h: string) => /^[0-9.]+$/.test(h) || h === "localhost" || !h.includes(".");
   if (isIpOrLocal(apiHost) || isIpOrLocal(webHost)) return null;
   // Longest shared suffix of >=2 labels that BOTH hosts end on (the common
-  // registrable parent, e.g. dev.doable.me + dev-api.doable.me → doable.me).
+  // registrable parent, e.g. dev.orbin.example + dev-api.orbin.example → orbin.example).
   const wl = webHost.split("."), al = apiHost.split(".");
   const shared: string[] = [];
   for (let i = 1; i <= Math.min(wl.length, al.length); i++) {
@@ -184,7 +184,7 @@ export async function refreshAccessToken(): Promise<AuthTokens | null> {
     // navigator.locks is unavailable (the in-flight peer check still applies).
     const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
     if (locks?.request) {
-      return locks.request("doable-token-refresh", doRefresh);
+      return locks.request("orbin-token-refresh", doRefresh);
     }
     return doRefresh();
   })();

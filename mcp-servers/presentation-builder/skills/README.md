@@ -45,7 +45,7 @@ AI-driven is more bespoke but slower and can fail in interesting ways.
 
 ## Forking your own MCP App
 
-This MCP App is fully decoupled from Doable's host. The host just renders
+This MCP App is fully decoupled from Orbin's host. The host just renders
 any UIResource that comes back as `{type:'resource', resource:{uri:'ui://…',
 mimeType:'text/html', text}}`. To build your own:
 

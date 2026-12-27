@@ -1,4 +1,4 @@
-import type { AiSessionMode, ContextMergeStrategy } from "@doable/shared";
+import type { AiSessionMode, ContextMergeStrategy } from "@orbin/shared";
 import type { ContextFile } from "./manager.js";
 import { CONTEXT_FILE_MAP, DEFAULT_CONTEXT_FILES } from "./defaults.js";
 
@@ -62,7 +62,7 @@ const MODE_CONFIGS: Record<AiSessionMode, ModeConfig> = {
       "heartbeat.md",
     ],
     preamble:
-      "You are working inside a project. Follow the project's identity, knowledge, and instructions precisely. Apply the design soul. Reference memory for prior context. Respect user preferences. If .doable/plan.md exists, read it with read_file and follow the plan step by step.",
+      "You are working inside a project. Follow the project's identity, knowledge, and instructions precisely. Apply the design soul. Reference memory for prior context. Respect user preferences. If .orbin/plan.md exists, read it with read_file and follow the plan step by step.",
   },
   plan: {
     include: [
@@ -74,7 +74,7 @@ const MODE_CONFIGS: Record<AiSessionMode, ModeConfig> = {
       "schema.md",
     ],
     preamble:
-      "You are helping plan the next steps for this project. Use the project identity and knowledge base to make informed suggestions. If .doable/plan.md exists, read it with read_file for context on existing plans.",
+      "You are helping plan the next steps for this project. Use the project identity and knowledge base to make informed suggestions. If .orbin/plan.md exists, read it with read_file for context on existing plans.",
   },
   chat: {
     include: [

@@ -14,10 +14,10 @@ export default function LegalLayout({
           <Link href="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-300">
               <span className="text-sm font-bold text-white self-end mb-1">D</span>
-              <span className="h-2 w-2 rounded-full bg-violet-700 self-end mb-2 ml-0.5 shrink-0" />
+              <span className="h-2 w-2 rounded-full bg-brand-700 self-end mb-2 ml-0.5 shrink-0" />
             </div>
             <span className="text-lg font-semibold tracking-tight text-white">
-              Doable
+              Orbin
             </span>
           </Link>
           <Link
@@ -81,8 +81,8 @@ export default function LegalLayout({
       <footer className="border-t border-gray-800/50">
         <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
           <p className="text-xs text-gray-600">
-            &copy; {new Date().getFullYear()} Doable Works LLC. All rights reserved.
-            Doable is a registered service of Doable Works LLC.
+            &copy; {new Date().getFullYear()} Orbin Works LLC. All rights reserved.
+            Orbin is a registered service of Orbin Works LLC.
           </p>
         </div>
       </footer>

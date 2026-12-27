@@ -1,8 +1,8 @@
 import { createMiddleware } from "hono/factory";
 import type { AuthEnv } from "./auth.js";
 import { sql } from "../db/index.js";
-import { workspaceQueries } from "@doable/db";
-import { WORKSPACE_ROLES, type WorkspaceRole } from "@doable/shared";
+import { workspaceQueries } from "@orbin/db";
+import { WORKSPACE_ROLES, type WorkspaceRole } from "@orbin/shared";
 
 const workspaces = workspaceQueries(sql);
 

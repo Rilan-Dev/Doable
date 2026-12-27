@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "DMCA & Copyright Policy | Doable",
-  description: "How to report copyright infringement on Doable.",
+  title: "DMCA & Copyright Policy | Orbin",
+  description: "How to report copyright infringement on Orbin.",
 };
 
 export default function DMCAPage() {
@@ -14,7 +14,7 @@ export default function DMCAPage() {
       </p>
 
       <p>
-        <strong>Doable Works LLC</strong> respects the intellectual property
+        <strong>Orbin Works LLC</strong> respects the intellectual property
         rights of others and expects users of the Service to do the same. We
         respond to clear notices of alleged copyright infringement that comply
         with the U.S. Digital Millennium Copyright Act (&ldquo;DMCA&rdquo;).
@@ -56,9 +56,9 @@ export default function DMCAPage() {
       <p>
         Send DMCA notices to:
         <br />
-        <strong>Doable Works LLC &mdash; DMCA Agent</strong>
+        <strong>Orbin Works LLC &mdash; DMCA Agent</strong>
         <br />
-        Email: <a href="mailto:dmca@doable.me">dmca@doable.me</a>
+        Email: <a href="mailto:dmca@orbin.example">dmca@orbin.example</a>
       </p>
 
       <h2>Counter-notice</h2>

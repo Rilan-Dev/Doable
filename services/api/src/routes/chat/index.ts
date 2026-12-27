@@ -5,7 +5,7 @@
 import { Hono } from "hono";
 import { authMiddleware, type AuthEnv } from "../../middleware/auth.js";
 import { requireCredits } from "../../middleware/credits.js";
-import { shareTrackingQueries } from "@doable/db";
+import { shareTrackingQueries } from "@orbin/db";
 import { sql } from "../../db/index.js";
 import { registerSendHandler } from "./send-handler.js";
 import { registerFixErrorRoute } from "./fix-error.js";

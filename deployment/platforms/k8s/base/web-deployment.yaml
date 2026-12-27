@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: web
-  namespace: doable
+  namespace: orbin
 spec:
   replicas: 1
   selector:
@@ -15,14 +15,14 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/doable-me/doable-web:latest
+          image: ghcr.io/orbin-me/orbin-web:latest
           ports:
             - containerPort: 3000
           envFrom:
             - configMapRef:
-                name: doable-config
+                name: orbin-config
             - secretRef:
-                name: doable-secrets
+                name: orbin-secrets
           resources:
             requests:
               cpu: 100m

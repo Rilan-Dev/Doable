@@ -2,13 +2,13 @@
 // SDK can register its global providers and the kill-switch (TRACING_LEVEL=off)
 // can short-circuit with zero overhead.
 import { initTracing } from "./tracing/instrumentation.js";
-initTracing({ serviceName: "doable-api" });
+initTracing({ serviceName: "orbin-api" });
 
 // Warn if .env is group/world-readable in production (non-fatal).
-import { checkEnvFilePerms } from "@doable/shared/security/env-perms-check.js";
+import { checkEnvFilePerms } from "@orbin/shared/security/env-perms-check.js";
 checkEnvFilePerms();
 
-// Fail-closed at boot if DOABLE_KEK is missing/malformed. Without this guard
+// Fail-closed at boot if ORBIN_KEK is missing/malformed. Without this guard
 // the API would start fine and only 500 on the first MFA enroll / KEK-decrypt
 // path — exactly the R10 evidence from 2026-05-14. Eagerly calling loadKek()
 // surfaces "not set", "not valid base64", and "wrong length" at startup
@@ -21,7 +21,7 @@ if (process.env.NODE_ENV !== "test") {
   } catch (e) {
     console.error(`[api] FATAL: ${(e as Error).message}`);
     console.error(
-      "[api] Generate one with: openssl rand -base64 32 → DOABLE_KEK=... in services/api/.env",
+      "[api] Generate one with: openssl rand -base64 32 → ORBIN_KEK=... in services/api/.env",
     );
     process.exit(1);
   }
@@ -33,10 +33,10 @@ if (process.env.NODE_ENV !== "test") {
 import { initFrameworks } from "./frameworks/init.js";
 import { startIdleEvictionSweeper } from "./projects/dev-server.js";
 import { startDataPoolSweeper } from "./data-worker/pool.js";
-import { DOABLE_APP_DB_ENABLED } from "./data-worker/config.js";
+import { ORBIN_APP_DB_ENABLED } from "./data-worker/config.js";
 initFrameworks();
 // Per-app DB worker pool idle reaper (PRD per-app-db 07). No-op unless enabled.
-if (DOABLE_APP_DB_ENABLED) startDataPoolSweeper();
+if (ORBIN_APP_DB_ENABLED) startDataPoolSweeper();
 // Idle dev servers eat ~666 MB each (next-server + launcher). Start a
 // 5-minute sweeper that kills sessions with no preview-proxy traffic in
 // the last DEV_SERVER_IDLE_MS (default 15 min). Safe to call once at boot;
@@ -132,7 +132,7 @@ const app = new Hono({ strict: false });
 
 async function ensureProjectFilesTableExists(): Promise<void> {
   // Probe first so we don't issue CREATE under the runtime role
-  // (doable_app — see deployment/docker/02-roles.sh) which would 42501.
+  // (orbin_app — see deployment/docker/02-roles.sh) which would 42501.
   // The table itself is owned by the migrate role via migration 075.
   const probe = await sql<{ exists: boolean }[]>`
     SELECT EXISTS (
@@ -163,7 +163,7 @@ async function ensureProjectFilesTableExists(): Promise<void> {
 // Pre-create middleware instances (avoid re-instantiating on every request)
 const secureHeadersMw = secureHeaders();
 // Rate limit is env-configurable so operators can tune for their workload
-// without redeploying source. **Defaults to OFF (max=0)** because Doable
+// without redeploying source. **Defaults to OFF (max=0)** because Orbin
 // production runs behind Cloudflare Tunnel which already provides DDoS /
 // bot protection upstream — the in-process limiter mostly punishes bursty
 // legit users (OAuth flows, dashboard polls) without adding much defence.
@@ -233,7 +233,7 @@ app.use("*", async (c, next) => {
 // for origins that did NOT receive an ACAO header.
 function resolveAllowedCorsOrigin(c: { req: { path: string; header(name: string): string | undefined } }, origin: string): string | null {
   if (c.req.path.startsWith("/preview/")) return "";
-  if (c.req.path.startsWith("/__doable/connector-proxy")) {
+  if (c.req.path.startsWith("/__orbin/connector-proxy")) {
     return origin || "*";
   }
 
@@ -287,18 +287,18 @@ app.use(
     // circuits before any route-level OPTIONS handler runs, so this global
     // allow-list — NOT the per-router options() handlers — is what the browser
     // sees for cross-origin preflights. The per-app-DB data plane requires
-    // `x-doable-data-api` on EVERY call (and the settings-UI Database tab adds
-    // `x-doable-surface`); the AI proxy + data plane forward `x-doable-app-user`.
-    // Omitting them here made cross-origin (dev.doable.me → dev-api.doable.me)
+    // `x-orbin-data-api` on EVERY call (and the settings-UI Database tab adds
+    // `x-orbin-surface`); the AI proxy + data plane forward `x-orbin-app-user`.
+    // Omitting them here made cross-origin (dev.orbin.example → dev-api.orbin.example)
     // data calls fail the preflight → browser "Failed to fetch" on the Database
     // tab. Same-origin preview-iframe calls were unaffected (no preflight).
     allowHeaders: [
       "Content-Type",
       "Authorization",
-      "x-doable-project-id",
-      "x-doable-data-api",
-      "x-doable-app-user",
-      "x-doable-surface",
+      "x-orbin-project-id",
+      "x-orbin-data-api",
+      "x-orbin-app-user",
+      "x-orbin-surface",
       // The GitHub integration sends the user's freshly-minted OAuth token in
       // an `X-GitHub-Token` header right after the OAuth callback (the web hook
       // reads it out of the return URL into state, then attaches it to every
@@ -394,7 +394,7 @@ app.get("/visual-edit-bridge.js", (c) => {
 // Logs the resolved sandbox matrix and fail-closes in prod/staging
 // when no isolating backend is available. In dev/off the throw is
 // caught so local devs without bubblewrap/psroot can still boot.
-const _hardening = (process.env.DOABLE_HARDENING_LEVEL ?? "dev").trim().toLowerCase();
+const _hardening = (process.env.ORBIN_HARDENING_LEVEL ?? "dev").trim().toLowerCase();
 if (_hardening === "prod" || _hardening === "staging") {
   await sandboxBootProbe();
 } else {
@@ -413,7 +413,7 @@ if (_hardening === "prod" || _hardening === "staging") {
 // Preview iframes for Lovable-imported TanStack Start apps run under
 // /preview/:projectId/ but use `useChat({ transport: DefaultChatTransport({
 // api: "/api/chat" }) })` — the client resolves that ROOT-relative path
-// against the iframe origin (zantaz-api.doable.me), NOT the vite base, so
+// against the iframe origin (zantaz-api.orbin.example), NOT the vite base, so
 // the browser hits POST /api/chat on the API host directly, bypassing the
 // preview-proxy's own /preview/:projectId/api/chat intercept. Register a
 // top-level handler here BEFORE mountRoutes (so the per-route auth
@@ -427,7 +427,7 @@ app.post("/api/chat", async (c) => {
   const match = referer.match(/\/preview\/([0-9a-f-]{36})/i);
   if (!match || !match[1]) {
     return c.text(
-      "No preview projectId in Referer — /api/chat is only bridged when called from a Doable preview iframe",
+      "No preview projectId in Referer — /api/chat is only bridged when called from a Orbin preview iframe",
       400,
     );
   }
@@ -482,7 +482,7 @@ app.onError((err, c) => {
 const port = parseInt(process.env.API_PORT ?? "4000", 10);
 const host = process.env.API_HOST ?? "127.0.0.1";
 
-console.log(`Doable API starting on ${host}:${port}`);
+console.log(`Orbin API starting on ${host}:${port}`);
 console.log(`[Integrations] OAuth callback URI: ${getOAuthRedirectUri()} — add this to your OAuth providers' allowed redirect URIs`);
 
 await ensureProjectFilesTableExists().catch((err) => {
@@ -497,7 +497,7 @@ await initDocore().catch((err) => {
 });
 
 // Refresh framework cache from platform_config (admin-configurable).
-// Falls back to DOABLE_ENABLED_FRAMEWORKS env var if table doesn't exist yet.
+// Falls back to ORBIN_ENABLED_FRAMEWORKS env var if table doesn't exist yet.
 import { refreshFrameworkCache } from "./routes/admin-frameworks.js";
 await refreshFrameworkCache();
 

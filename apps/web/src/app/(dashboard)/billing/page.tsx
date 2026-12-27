@@ -22,7 +22,7 @@ function useActiveWorkspaceId(): { workspaceId: string | undefined; loading: boo
   useEffect(() => {
     const resolve = async () => {
       // 1. Try localStorage first
-      const stored = localStorage.getItem("doable_active_workspace_id");
+      const stored = localStorage.getItem("orbin_active_workspace_id");
       if (stored) {
         setWorkspaceId(stored);
         setLoading(false);
@@ -34,7 +34,7 @@ function useActiveWorkspaceId(): { workspaceId: string | undefined; loading: boo
         const wsRes = await apiFetch<{ data: ApiWorkspace[] }>("/workspaces");
         if (wsRes.data && wsRes.data.length > 0) {
           const wsId = wsRes.data[0]!.id;
-          localStorage.setItem("doable_active_workspace_id", wsId);
+          localStorage.setItem("orbin_active_workspace_id", wsId);
           setWorkspaceId(wsId);
           setLoading(false);
           return;
@@ -47,7 +47,7 @@ function useActiveWorkspaceId(): { workspaceId: string | undefined; loading: boo
           body: JSON.stringify({ name: "My Workspace", slug }),
         });
         if (createRes.data?.id) {
-          localStorage.setItem("doable_active_workspace_id", createRes.data.id);
+          localStorage.setItem("orbin_active_workspace_id", createRes.data.id);
           setWorkspaceId(createRes.data.id);
         }
       } catch (err) {

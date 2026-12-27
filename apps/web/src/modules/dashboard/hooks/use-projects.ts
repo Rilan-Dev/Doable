@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { Project, ProjectStatus, PaginatedResponse } from "@doable/shared";
+import type { Project, ProjectStatus, PaginatedResponse } from "@orbin/shared";
 import { apiFetch } from "@/lib/api";
 
 type ProjectWithStar = Project & { starred: boolean };

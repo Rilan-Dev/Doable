@@ -5,7 +5,7 @@ import { type WsClientMessage, type WsServerMessage, type PresenceUser, userColo
 import { getTracer } from "./tracing/instrumentation.js";
 import { sql } from "./db.js";
 
-const tracer = getTracer("doable-ws");
+const tracer = getTracer("orbin-ws");
 
 /**
  * BUG-CORPUS-WS-001: verify the joining user is allowed into the project's

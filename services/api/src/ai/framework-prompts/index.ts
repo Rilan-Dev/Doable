@@ -18,7 +18,7 @@ import { nextjsAppPrompt } from "./nextjs-app.js";
 import { viteJsPrompt, staticHtmlPrompt, tanstackStartPrompt } from "./additional.js";
 // Prompt files for the 6 disabled frameworks (sveltekit, nuxt, astro,
 // hono, fastapi, django) were removed alongside their adapters and
-// templates. Backups: ~/Documents/doable-disabled-frameworks-backup-<date>/
+// templates. Backups: ~/Documents/orbin-disabled-frameworks-backup-<date>/
 
 export const FRAMEWORK_PROMPTS: Record<string, FrameworkPrompt> = {
   "vite-react": viteReactPrompt,

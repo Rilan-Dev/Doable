@@ -31,7 +31,7 @@ async function getSetupStatus(token: string): Promise<{
 export default async function SetupPage() {
   const cookieStore = await cookies();
   // Token may be in cookie (SSR) — if not present, WizardShell handles auth client-side
-  const token = cookieStore.get("doable_access_token")?.value ?? "";
+  const token = cookieStore.get("orbin_access_token")?.value ?? "";
 
   if (token) {
     const status = await getSetupStatus(token);

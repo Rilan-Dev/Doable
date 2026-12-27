@@ -50,7 +50,7 @@ export default function RuntimeInstancesPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setWorkspaceId(localStorage.getItem("doable_active_workspace_id"));
+    setWorkspaceId(localStorage.getItem("orbin_active_workspace_id"));
   }, []);
 
   useEffect(() => {

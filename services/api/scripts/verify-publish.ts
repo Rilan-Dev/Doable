@@ -1,8 +1,8 @@
 /**
- * Synthetic verification of doable-cloud's deploy pipeline.
+ * Synthetic verification of orbin-cloud's deploy pipeline.
  *
  * For each of the 4 process-kind frameworks, materialize a fake project
- * tree matching the layout doable-cloud's existsSync detection branches
+ * tree matching the layout orbin-cloud's existsSync detection branches
  * look for, run the deploy adapter, and assert the staged dist-server/
  * contains the expected entry file (per the Wave 13 priority list:
  * server.js, index.mjs, index.js, entry.mjs).
@@ -18,7 +18,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-// IMPORTANT: doable-cloud.ts reads PROJECTS_ROOT and SITES_DIR at module
+// IMPORTANT: orbin-cloud.ts reads PROJECTS_ROOT and SITES_DIR at module
 // import time, so we set them BEFORE the dynamic import below. The script
 // is deliberately a single async main() to keep the env-set + import order
 // intact.
@@ -40,7 +40,7 @@ async function setupFixture(projectsRoot: string, fx: Fixture): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const root = path.join(tmpdir(), `doable-verify-${Date.now()}`);
+  const root = path.join(tmpdir(), `orbin-verify-${Date.now()}`);
   const projectsRoot = path.join(root, "projects");
   const sitesDir = path.join(root, "sites");
   process.env.PROJECTS_ROOT = projectsRoot;
@@ -49,11 +49,11 @@ async function main(): Promise<void> {
   await mkdir(projectsRoot, { recursive: true });
   await mkdir(sitesDir, { recursive: true });
 
-  // Dynamic import AFTER env vars are set so doable-cloud's module-level
+  // Dynamic import AFTER env vars are set so orbin-cloud's module-level
   // `PROJECTS_ROOT = process.env.PROJECTS_ROOT ?? "/data/projects"` picks
   // up our temp paths.
-  const { DoableCloudAdapter } = await import("../src/deploy/adapters/doable-cloud.js");
-  const doableCloudAdapter = new DoableCloudAdapter();
+  const { OrbinCloudAdapter } = await import("../src/deploy/adapters/orbin-cloud.js");
+  const orbinCloudAdapter = new OrbinCloudAdapter();
 
   const fixtures: Fixture[] = [
     {
@@ -110,7 +110,7 @@ async function main(): Promise<void> {
       // The deploy adapter's static-spa copy step needs the buildOutputDir
       // to exist as a real directory. All our fixtures already create the
       // build dir via the file paths above, so this is satisfied.
-      await doableCloudAdapter.deploy({
+      await orbinCloudAdapter.deploy({
         projectId: fx.projectId,
         projectSlug: fx.projectId,
         workspaceSlug: "verify",

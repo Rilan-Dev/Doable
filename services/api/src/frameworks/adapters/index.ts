@@ -16,7 +16,7 @@ import { tanstackStartAdapter } from "./tanstack-start.js";
  * Currently shipping: vite-react, nextjs-app. The 6 other adapters
  * (nuxt, sveltekit, astro, django, fastapi, hono) were deleted along with
  * their templates and AI prompt files; see
- * `~/Documents/doable-disabled-frameworks-backup-<date>/` for the
+ * `~/Documents/orbin-disabled-frameworks-backup-<date>/` for the
  * removed sources if you ever need to bring them back.
  */
 function packFromAdapter(adapter: { id: string; family: FrameworkPack["family"]; displayName: string; capabilities: FrameworkPack["capabilities"]; defaults: FrameworkPack["defaults"] }): FrameworkPack {
