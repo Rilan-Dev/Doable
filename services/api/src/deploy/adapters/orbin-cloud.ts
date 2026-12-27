@@ -1,4 +1,5 @@
 import { mkdir, cp, rm, readdir, stat, access, writeFile } from "node:fs/promises";
+import { stageNextRuntime } from "../stage-next-runtime.js";
 import { constants as fsConstants } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -191,6 +192,8 @@ export class OrbinCloudAdapter implements DeployAdapter {
       // Ensure site directory exists
       await mkdir(siteDir, { recursive: true });
 
+      const nextBuild = path.basename(buildOutputDir) === ".next" &&
+        existsSync(path.join(buildOutputDir, "BUILD_ID"));
       // Remove old deployment for this environment
       if (existsSync(targetDir)) {
         await rm(targetDir, { recursive: true, force: true });
@@ -198,7 +201,18 @@ export class OrbinCloudAdapter implements DeployAdapter {
 
       // Create target and copy build output
       await mkdir(targetDir, { recursive: true });
-      await cp(buildOutputDir, targetDir, { recursive: true });
+      if (nextBuild) {
+        // A Next build is a server bundle. Publishing its internal files as
+        // public static files exposes server code and cannot serve SSR.
+        const staticDir = path.join(buildOutputDir, "static");
+        if (existsSync(staticDir)) {
+          await cp(staticDir, path.join(targetDir, "_next", "static"), { recursive: true });
+        }
+        const publicDir = path.join(path.dirname(buildOutputDir), "public");
+        if (existsSync(publicDir)) await cp(publicDir, targetDir, { recursive: true });
+      } else {
+        await cp(buildOutputDir, targetDir, { recursive: true });
+      }
 
       // Verify copy succeeded
       const copiedFiles = await readdir(targetDir);
@@ -214,6 +228,11 @@ export class OrbinCloudAdapter implements DeployAdapter {
       // at {projectDir}/dist-server/ so the node-standalone runtime
       // adapter can point WorkingDirectory + ExecStart at it.
       const standaloneDir = path.join(buildOutputDir, "standalone");
+      if (nextBuild && !existsSync(path.join(standaloneDir, "server.js"))) {
+        const distServer = path.join(PROJECTS_ROOT, projectId, "dist-server");
+        await stageNextRuntime(path.dirname(buildOutputDir), buildOutputDir, distServer);
+        setupProjectUser(distServer, input.projectSlug);
+      }
       if (existsSync(path.join(standaloneDir, "server.js"))) {
         const distServer = path.join(PROJECTS_ROOT, projectId, "dist-server");
         await rm(distServer, { recursive: true, force: true });
