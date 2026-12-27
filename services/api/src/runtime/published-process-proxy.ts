@@ -1,10 +1,33 @@
 import type { MiddlewareHandler } from "hono";
 import { sql } from "../db/index.js";
+import { getProjectPath } from "../ai/project-files.js";
+import { startProcessApp, tcpProbe } from "./process-supervisor.js";
 
 const HOP_HEADERS = [
   "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
   "te", "trailer", "transfer-encoding", "upgrade",
 ];
+
+const startingPublishedApps = new Map<string, Promise<void>>();
+
+async function ensurePublishedProcess(projectId: string, port: number): Promise<void> {
+  if (await tcpProbe("127.0.0.1", port, 800)) return;
+  const existing = startingPublishedApps.get(projectId);
+  if (existing) return existing;
+  const start = (async () => {
+    const pid = await startProcessApp({
+      projectDir: getProjectPath(projectId), host: "127.0.0.1", port,
+    });
+    await sql`
+      UPDATE project_runtime
+      SET state = 'running', systemd_unit = ${"orbin-proc:" + projectId + ":" + pid},
+          last_started_at = now(), updated_at = now()
+      WHERE project_id = ${projectId}
+    `;
+  })();
+  startingPublishedApps.set(projectId, start);
+  try { await start; } finally { startingPublishedApps.delete(projectId); }
+}
 
 export function publishedHost(value: string | undefined, domain: string | undefined): string | null {
   if (!value || !domain) return null;
@@ -27,16 +50,22 @@ export const publishedProcessProxy: MiddlewareHandler = async (c, next) => {
   if (c.req.header("x-doable-published-proxy") !== "1") return next();
   const host = publishedHost(c.req.header("host"), process.env.ORBIN_DOMAIN);
   if (!host) return c.text("Published site not found", 404);
-  const rows = await sql<{ listen_addr: string | null }[]>`
-    SELECT r.listen_addr
+  const rows = await sql<{ project_id: string; listen_addr: string | null }[]>`
+    SELECT r.project_id, r.listen_addr
     FROM deployments d
     JOIN project_runtime r ON r.project_id = d.project_id
     WHERE lower(rtrim(d.url, '/')) = ${"https://" + host}
-      AND d.status = 'live' AND r.runtime_kind = 'process' AND r.state = 'running'
+      AND d.status = 'live' AND r.runtime_kind = 'process'
     ORDER BY d.created_at DESC LIMIT 1
   `;
   const port = publishedPort(rows[0]?.listen_addr ?? null);
   if (!port) return c.text("Published site unavailable", 503);
+  try {
+    await ensurePublishedProcess(rows[0]!.project_id, port);
+  } catch (err) {
+    console.warn("[published-process] Unable to start site:", err instanceof Error ? err.message : err);
+    return c.text("Published site unavailable", 503);
+  }
   const source = new URL(c.req.url);
   const headers = new Headers(c.req.raw.headers);
   for (const name of (headers.get("connection") ?? "").split(",")) {

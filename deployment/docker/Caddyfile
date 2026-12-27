@@ -196,9 +196,20 @@ http://{$ORBIN_SITE:localhost} {
 # specific ORBIN_SITE block above wins for the app's own hostname because
 # Caddy prefers the more specific site match.
 http://*.{$ORBIN_PUBLISH_DOMAIN:invalid.localhost} {
-        root * /srv/sites/{labels.2}/live
-        try_files {path} /index.html
-        file_server
+        @publishedProcess file {
+                root /srv/sites/{labels.2}/live
+                try_files /.orbin-process /.doable-process
+        }
+        handle @publishedProcess {
+                reverse_proxy api:4000 {
+                        header_up X-Doable-Published-Proxy 1
+                }
+        }
+        handle {
+                root * /srv/sites/{labels.2}/live
+                try_files {path} /index.html
+                file_server
+        }
         header X-Content-Type-Options nosniff
 }
 
