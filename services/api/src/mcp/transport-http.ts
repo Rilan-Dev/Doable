@@ -3,15 +3,14 @@
  */
 
 import type { JsonRpcRequest, JsonRpcResponse, JsonRpcNotification } from "./types.js";
+import { fetchPublicMcp } from "./public-http.js";
 
 /** Default timeout for HTTP-based MCP requests (ms) */
 export const MCP_HTTP_TIMEOUT_MS = 60_000;
 
 /** Wrap fetch with an AbortController timeout */
 export function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+  return fetchPublicMcp(url, init, timeoutMs);
 }
 
 /** Abstract transport interface for MCP communication */

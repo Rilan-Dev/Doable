@@ -24,6 +24,13 @@ const REPO_ROOT = path.resolve(__dirname, "..", "..", "..", "..");
 const MCP_SERVERS_DIR = process.env.ORBIN_MCP_SERVERS_DIR
   ?? path.join(REPO_ROOT, "mcp-servers");
 
+/** Only the installed NotebookLM process may use its local image endpoint. */
+export function isBuiltinNotebookLmConnector(config: { serverCommand?: string; serverArgs?: string[] }): boolean {
+  const args = config.serverArgs;
+  return config.serverCommand === "node" && args?.length === 2 && args[1] === "--stdio" &&
+    path.resolve(args[0]!) === path.resolve(MCP_SERVERS_DIR, "notebooklm", "server", "dist", "server.js");
+}
+
 // Cache: once the tracking table is confirmed to exist, skip future checks.
 let _provisionedTableExists: boolean | null = null;
 async function provisionedTableExists(): Promise<boolean> {

@@ -16,6 +16,7 @@
 import * as crypto from "node:crypto";
 import { getKVStore } from "@orbin/shared/kv-store.js";
 import { ENCRYPTION_KEY } from "../lib/secrets.js";
+import { fetchPublicMcp } from "./public-http.js";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:4000";
 const STATE_KEY = process.env.CREDENTIALS_ENCRYPTION_KEY ?? ENCRYPTION_KEY;
@@ -135,7 +136,7 @@ async function registerClient(
 
   console.log(`[MCP:OAuth] Registering client at ${registrationEndpoint}`);
 
-  const response = await fetch(registrationEndpoint, {
+  const response = await fetchPublicMcp(registrationEndpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -147,7 +148,7 @@ async function registerClient(
       response_types: ["code"],
       token_endpoint_auth_method: "none", // Public client (PKCE only)
     }),
-  });
+  }, 60_000);
 
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
@@ -250,11 +251,11 @@ export async function exchangeCodeForToken(
     body.set("client_id", clientId);
   }
 
-  const response = await fetch(tokenEndpoint, {
+  const response = await fetchPublicMcp(tokenEndpoint, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: body.toString(),
-  });
+  }, 60_000);
 
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
@@ -290,11 +291,11 @@ export async function refreshMcpAccessToken(
     body.set("client_id", clientId);
   }
 
-  const response = await fetch(tokenEndpoint, {
+  const response = await fetchPublicMcp(tokenEndpoint, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: body.toString(),
-  });
+  }, 60_000);
 
   if (!response.ok) {
     const errText = await response.text().catch(() => "");

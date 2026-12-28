@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getProjectPath } from "../ai/project-files.js";
 import type { McpContent } from "./types.js";
+import { fetchPublicMcp } from "./public-http.js";
 
 // Raw MCP tool names whose completed results carry an infographic image.
 const INFOGRAPHIC_TOOLS = new Set(["generate_infographic", "check_infographic_status"]);
@@ -9,6 +10,40 @@ const INFOGRAPHIC_TOOLS = new Set(["generate_infographic", "check_infographic_st
 // job_ids are `job_<ts>_<rand>` — strictly [A-Za-z0-9_]. Reject anything else so
 // a crafted job_id can never escape the project's public/ dir via path traversal.
 const SAFE_JOB_ID = /^[A-Za-z0-9_]+$/;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+/** The built-in server may return its local image URL. Only its configured
+ * origin and the exact job path are eligible for this exception. */
+export function trustedLocalImageUrl(imageUrl: string, jobId: string, configuredOrigin?: string): URL | null {
+  if (!SAFE_JOB_ID.test(jobId)) return null;
+  try {
+    const target = new URL(imageUrl);
+    const origin = new URL(configuredOrigin ?? "http://localhost:3001");
+    if (origin.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname) ||
+      target.origin !== origin.origin || target.username || target.password || target.search || target.hash ||
+      target.pathname !== `/infographic-image/${jobId}`) return null;
+    // Resolve localhost to the literal loopback address without DNS.
+    if (target.hostname === "localhost") target.hostname = "127.0.0.1";
+    return target;
+  } catch { return null; }
+}
+
+async function readImage(response: Response): Promise<Buffer | null> {
+  if (!response.ok || !response.body || !response.headers.get("content-type")?.startsWith("image/")) return null;
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      size += chunk.value.byteLength;
+      if (size > MAX_IMAGE_BYTES) return null;
+      chunks.push(Buffer.from(chunk.value));
+    }
+    return Buffer.concat(chunks);
+  } finally { await reader.cancel().catch(() => {}); }
+}
 
 function log(msg: string): void {
   console.log(`[infographic-persist] ${msg}`);
@@ -40,6 +75,7 @@ export async function persistInfographicAsset(
   projectId: string,
   toolName: string,
   content: McpContent[],
+  builtinNotebookLm = false,
 ): Promise<McpContent[]> {
   try {
     if (!INFOGRAPHIC_TOOLS.has(toolName) || !Array.isArray(content)) return content;
@@ -75,15 +111,17 @@ export async function persistInfographicAsset(
     );
 
     let bytes: Buffer | null = null;
-    if (imagePart?.data) {
+    if (imagePart?.data && imagePart.data.length <= Math.ceil(MAX_IMAGE_BYTES * 4 / 3)) {
       bytes = Buffer.from(imagePart.data, "base64");
     } else {
       try {
-        const res = await fetch(imageUrl);
-        if (res.ok) bytes = Buffer.from(await res.arrayBuffer());
-        else log(`fetch ${imageUrl} -> HTTP ${res.status}`);
+        const local = builtinNotebookLm ? trustedLocalImageUrl(imageUrl, jobId, process.env.NOTEBOOKLM_PUBLIC_URL) : null;
+        const res = local
+          ? await fetch(local, { redirect: "error", signal: AbortSignal.timeout(15_000) })
+          : await fetchPublicMcp(imageUrl, { method: "GET" }, 15_000);
+        bytes = await readImage(res);
       } catch (e) {
-        log(`fetch ${imageUrl} failed: ${(e as Error).message}`);
+        log("Image retrieval was blocked or failed.");
       }
     }
     if (!bytes || bytes.length === 0) return content;

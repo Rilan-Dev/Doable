@@ -13,6 +13,7 @@ import { sql } from "../../db/index.js";
 import { projectQueries, workspaceQueries, connectorQueries } from "@orbin/db";
 import { getConnectorManager, McpAuthRequiredError } from "../../mcp/connector-manager.js";
 import { persistInfographicAsset } from "../../mcp/infographic-persist.js";
+import { isBuiltinNotebookLmConnector } from "../../mcp/builtin-connectors.js";
 import type { AuthEnv } from "../../middleware/auth.js";
 
 const mcpCallSchema = z.object({
@@ -94,7 +95,7 @@ export function registerMcpCallRoute(app: Hono<AuthEnv>) {
         // (rather than the agent embedding it at build time) ends up with a
         // URL that dies after the notebooklm job's 10-minute TTL and can
         // never work post-deploy. Best-effort / no-op for every other tool.
-        const content = await persistInfographicAsset(projectId, toolName, result.content);
+        const content = await persistInfographicAsset(projectId, toolName, result.content, isBuiltinNotebookLmConnector(config));
         return c.json({ success: true, content });
       } catch (err) {
         if (err instanceof McpAuthRequiredError) {

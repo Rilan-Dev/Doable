@@ -9,6 +9,7 @@ import { fetchCtx, createTracedFetch, type HttpTraceEntry } from "../integration
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { getTracer } from "../tracing/instrumentation.js";
 import { requestUserInput, type UserInputChoice } from "../routes/chat/user-input-registry.js";
+import { isBuiltinNotebookLmConnector } from "./builtin-connectors.js";
 
 /**
  * Machine-readable "ask the user and WAIT" marker a tool may return in
@@ -326,7 +327,7 @@ export function createMcpTools(
           // returns the original content on any failure. Only the agent-facing
           // text is affected — traces above keep the raw server result.
           const agentContent = projectId
-            ? await persistInfographicAsset(projectId, tool.name, result.content)
+            ? await persistInfographicAsset(projectId, tool.name, result.content, isBuiltinNotebookLmConnector(config))
             : result.content;
           const textResult = formatMcpContent(agentContent);
           // MCP-Apps standard: scan content for `{type:'resource', resource:{uri:'ui://…'}}`
