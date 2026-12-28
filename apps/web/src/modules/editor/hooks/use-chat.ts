@@ -124,6 +124,7 @@ export function useChat(
               // Read mode from store at call time to avoid stale closures
               // (e.g. approvePlan switches mode to "agent" before calling sendMessage).
               mode: useEditorStore.getState().mode,
+              reasoningEffort: useEditorStore.getState().reasoningEffort,
               attachments: attachments?.map((a) => ({
                 type: a.mimeType,
                 data: a.data,

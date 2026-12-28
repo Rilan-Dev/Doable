@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 import type { Plan, PlanStep, ClarificationQuestion, PlanPhase } from "@orbin/shared/types/ai";
 import type { AgentProgressState, AgentTimelineEvent } from "./use-agent-progress";
 import type { AgentTimelinePart, AgentApproval } from "@orbin/shared/types/agent-timeline";
+import { DEFAULT_REASONING_EFFORT, isReasoningEffort, type ReasoningEffort } from "@orbin/shared/types/reasoning";
 
 // ─── MCP-Apps UI Resource ─────────────────────────────────────
 // A standards-compliant MCP App UI resource (mcpui.dev /
@@ -166,6 +167,7 @@ interface EditorState {
   // Chat
   messages: ChatMessage[];
   mode: EditorMode;
+  reasoningEffort: ReasoningEffort;
   isStreaming: boolean;
 
   // Agent progress (global — drives header badge and activity feed)
@@ -215,6 +217,7 @@ interface EditorState {
   updateMessageFields: (id: string, fields: Partial<ChatMessage>) => void;
   setStreaming: (streaming: boolean) => void;
   setMode: (mode: EditorMode) => void;
+  setReasoningEffort: (effort: ReasoningEffort) => void;
   clearMessages: () => void;
 
   // Actions - Agent Progress
@@ -260,6 +263,7 @@ export const useEditorStore = create<EditorState>()(
       viewMode: "split",
       messages: [],
       mode: "agent",
+      reasoningEffort: DEFAULT_REASONING_EFFORT,
       isStreaming: false,
       activeAgentProgress: null,
       agentTimeline: [],
@@ -332,6 +336,7 @@ export const useEditorStore = create<EditorState>()(
         })),
       setStreaming: (streaming) => set({ isStreaming: streaming }),
       setMode: (mode) => set({ mode }),
+      setReasoningEffort: (reasoningEffort) => set({ reasoningEffort }),
       clearMessages: () => set({ messages: [] }),
 
       // Agent progress actions
@@ -432,10 +437,16 @@ export const useEditorStore = create<EditorState>()(
         sidebarCollapsed: state.sidebarCollapsed,
         viewMode: state.viewMode,
         mode: state.mode,
+        reasoningEffort: state.reasoningEffort,
         activePlan: state.activePlan,
         planPhase: state.planPhase,
         pendingQuestions: state.pendingQuestions,
       }),
+      merge: (persisted, current) => {
+        const saved = (persisted && typeof persisted === "object" ? persisted : {}) as Partial<EditorState>;
+        return { ...current, ...saved, reasoningEffort: isReasoningEffort(saved.reasoningEffort)
+          ? saved.reasoningEffort : DEFAULT_REASONING_EFFORT };
+      },
     }
   )
 );

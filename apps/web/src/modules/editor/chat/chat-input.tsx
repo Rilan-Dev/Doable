@@ -5,7 +5,8 @@ import { Send, Paperclip, Square, Plus, ArrowUp, ChevronDown, Sparkles, FileIcon
 import { ModeToggle } from "./mode-toggle";
 import { useAttachments, ACCEPTED_EXTENSIONS, type Attachment } from "@/hooks/use-attachments";
 import { AttachmentPreviewStrip } from "./attachment-preview";
-import type { FileNode } from "../hooks/use-editor-store";
+import { useEditorStore, type FileNode } from "../hooks/use-editor-store";
+import { isReasoningEffort, REASONING_EFFORTS } from "@orbin/shared/types/reasoning";
 
 const PLACEHOLDER_SUGGESTIONS = [
   "Build a SaaS landing page with pricing...",
@@ -85,6 +86,8 @@ export function ChatInput({
   const [isDragging, setIsDragging] = useState(false);
   const [showFilePicker, setShowFilePicker] = useState(false);
   const [selectedProjectFiles, setSelectedProjectFiles] = useState<string[]>([]);
+  const reasoningEffort = useEditorStore((state) => state.reasoningEffort);
+  const setReasoningEffort = useEditorStore((state) => state.setReasoningEffort);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const filePickerRef = useRef<HTMLDivElement>(null);
   const placeholder = useRotatingPlaceholder();
@@ -282,6 +285,20 @@ export function ChatInput({
              )}
              
              <ModeToggle />
+             <select
+               aria-label="Reasoning effort"
+               title="Reasoning effort"
+               value={reasoningEffort}
+               disabled={isStreaming || disabled}
+               onChange={(event) => {
+                 if (isReasoningEffort(event.target.value)) setReasoningEffort(event.target.value);
+               }}
+               className="h-8 rounded-full border border-border bg-muted px-2 text-[11px] text-foreground disabled:opacity-50"
+             >
+               {REASONING_EFFORTS.map((effort) => (
+                 <option key={effort} value={effort}>{effort === "xhigh" ? "Extra high" : effort[0]!.toUpperCase() + effort.slice(1)}</option>
+               ))}
+             </select>
           </div>
 
           {/* Right side: Send / Stop */}

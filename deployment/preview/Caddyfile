@@ -1,0 +1,42 @@
+{
+  admin off
+  persist_config off
+  auto_https off
+}
+:8080 {
+  # Seed the owner locally before exposing the gateway. Public registration
+  # remains disabled so an untrusted visitor cannot claim the first account.
+  @register path /api/auth/register /auth/register
+  handle @register {
+    respond "Registration disabled for this preview" 403
+  }
+  handle_path /api/* {
+    reverse_proxy api:4000 {
+      flush_interval -1
+    }
+  }
+  @ws path /ws /ws/* /socket /socket/*
+  handle @ws {
+    reverse_proxy ws:4001
+  }
+  handle /preview/* {
+    reverse_proxy api:4000 {
+      flush_interval -1
+    }
+  }
+  handle /__orbin/* {
+    reverse_proxy api:4000
+  }
+  @private path_regexp private (?i)^/sites/(.*/)?\.orbin-
+  handle @private {
+    respond 404
+  }
+  handle /sites/* {
+    root * /srv/sites
+    uri strip_prefix /sites
+    file_server
+  }
+  handle {
+    respond 404
+  }
+}

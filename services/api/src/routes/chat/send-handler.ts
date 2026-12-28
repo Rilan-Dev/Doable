@@ -55,6 +55,7 @@ import { canRetryLostSession } from "./session-retry.js";
 import { withAgentToolJournal } from "./agent-tool-journal.js";
 import { sendBoundedNativeTurn } from "../../ai/runtime/native-orbin-runtime.js";
 import { AgentRuntimeLimitError, AgentRuntimeTimeoutError } from "../../ai/runtime/agent-runtime.js";
+import { DEFAULT_REASONING_EFFORT, REASONING_EFFORTS } from "@orbin/shared/types/reasoning";
 
 /**
  * BUG-TRACE-002 instrumentation helper. Wraps a post-stream phase so the
@@ -182,6 +183,7 @@ const sendMessageSchema = z.object({
   displayContent: z.string().max(4_000).optional(),
   mode: z.enum(["agent", "plan", "visual-edit", "chat"]).default("agent"),
   model: z.string().optional(),
+  reasoningEffort: z.enum(REASONING_EFFORTS).default(DEFAULT_REASONING_EFFORT),
   provider: z.object({
     type: z.enum(["openai", "azure", "anthropic"]).optional(),
     baseUrl: z.string(),
@@ -210,7 +212,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
     zValidator("json", sendMessageSchema),
     async (c) => {
       const projectId = c.req.param("id");
-      const { content, displayContent, mode, model, provider, providerId, copilotAccountId, attachments, projectFiles, createIfMissing, resumeApprovalId } = c.req.valid("json");
+      const { content, displayContent, mode, model, reasoningEffort, provider, providerId, copilotAccountId, attachments, projectFiles, createIfMissing, resumeApprovalId } = c.req.valid("json");
       const userId = c.get("userId")!;
       if (resumeApprovalId && mode !== "agent") return c.json({ error: "Approval continuation requires agent mode." }, 400);
 
@@ -747,7 +749,14 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
               (sid, reqId, action) => currentEngine.respondToExitPlanMode(sid, reqId, action).catch((e: unknown) => console.warn("[Chat] respondToExitPlanMode failed:", e instanceof Error ? e.message : e)),
               () => sessionId,
             );
+            let configuredReasoningSessionId: string | undefined;
             const sendNative = async (sid: string, prompt: string, attachments?: typeof fileAttachments) => {
+              // A cached SDK session can outlive a chat request. Apply the
+              // selected effort on every turn, including after session recovery.
+              if (configuredReasoningSessionId !== sid && resolvedModel === "gpt-6-luna" && resolvedProvider?.wireApi === "responses") {
+                await currentEngine.setSessionModel(sid, resolvedModel, reasoningEffort);
+                configuredReasoningSessionId = sid;
+              }
               await sendBoundedNativeTurn(currentEngine, sid, prompt, attachments, processEvent);
               for (const chunk of channelRouter.flush()) {
                 if (!chunk.content) continue;

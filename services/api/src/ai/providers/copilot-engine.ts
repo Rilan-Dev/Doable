@@ -19,6 +19,7 @@ import type {
 } from "../engine-types.js";
 import { AgentRuntimeTimeoutError } from "../runtime/agent-runtime.js";
 import { isJournaledOrReadOnlyTool } from "../../routes/chat/agent-approval-policy.js";
+import type { ReasoningEffort } from "@orbin/shared/types/reasoning";
 
 export { type CopilotEngineConfig, type CopilotSessionConfig } from "../engine-types.js";
 
@@ -657,10 +658,16 @@ export class CopilotEngine {
     return engine.getMessages() as Promise<SessionEvent[]>;
   }
 
-  async setSessionModel(sessionId: string, model: string): Promise<void> {
+  async setSessionModel(sessionId: string, model: string, reasoningEffort?: ReasoningEffort): Promise<void> {
     const engine = this.engines.get(sessionId);
     if (!engine) throw new Error(`Session ${sessionId} not found`);
-    await engine.setModel(model);
+    if (reasoningEffort) {
+      const session = engine.copilotSession;
+      if (!session) throw new Error(`Session ${sessionId} is disconnected`);
+      await session.setModel(model, { reasoningEffort });
+    } else {
+      await engine.setModel(model);
+    }
   }
 
   private ensurePool(): void {

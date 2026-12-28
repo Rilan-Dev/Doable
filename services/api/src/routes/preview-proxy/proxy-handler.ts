@@ -46,6 +46,18 @@ export const previewRoutes = new Hono({ strict: false });
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// A separately hosted editor may embed previews from this API. Accept only
+// explicit HTTP origins, never arbitrary CSP expressions from configuration.
+function configuredEditorOrigins(): string[] {
+  const values = [process.env.NEXT_PUBLIC_APP_URL, ...(process.env.CORS_ORIGINS ?? "").split(",")];
+  return [...new Set(values.flatMap((value) => {
+    try {
+      const url = new URL(value?.trim() ?? "");
+      return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password && !url.hostname.includes("*") ? [url.origin] : [];
+    } catch { return []; }
+  }))];
+}
+
 /**
  * Hop-by-hop headers that MUST be stripped before forwarding the request via
  * `fetch()` (RFC 7230 §6.1). nginx's `/preview/` location adds `Connection:
@@ -722,7 +734,7 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
         // blocked. List the apex explicitly + the wildcard for subdomains.
         // The apex domain is read from ORBIN_DOMAIN so this stays correct
         // for any environment (orbin.example, staging.orbin.example, etc).
-        `frame-ancestors 'self' https://${process.env.ORBIN_DOMAIN ?? "orbin.example"} https://*.${process.env.ORBIN_DOMAIN ?? "orbin.example"} http://localhost:* http://127.0.0.1:*`,
+        `frame-ancestors 'self' https://${process.env.ORBIN_DOMAIN ?? "orbin.example"} https://*.${process.env.ORBIN_DOMAIN ?? "orbin.example"} ${configuredEditorOrigins().join(" ")} http://localhost:* http://127.0.0.1:*`,
         "object-src 'none'",
       ].join("; "),
     );

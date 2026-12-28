@@ -102,6 +102,16 @@ const nextConfig: NextConfig = {
     const installApex = installHost ? apexOf(installHost) : "";
     const apexAllow = installApex ? `https://*.${installApex}` : "";
     const apexAllowWs = installApex ? `wss://*.${installApex}` : "";
+    const configuredOrigin = (value: string | undefined, protocols: string[]) => {
+      try {
+        const url = new URL(value ?? "");
+        return protocols.includes(url.protocol) ? url.origin : "";
+      } catch { return ""; }
+    };
+    // Split-host installations can serve the editor and its API from
+    // different registrable domains, including protected preview deployments.
+    const apiOrigin = configuredOrigin(process.env.NEXT_PUBLIC_API_URL, ["https:", "http:"]);
+    const wsOrigin = configuredOrigin(process.env.NEXT_PUBLIC_WS_URL, ["wss:", "ws:"]);
     // The live app preview runs in a CROSS-ORIGIN iframe served from the API
     // origin (NEXT_PUBLIC_API_URL, e.g. https://staging-api.orbin.example). For the
     // generated app to use the microphone (ElevenLabs STT / orbin.voice.listen)
@@ -148,8 +158,8 @@ const nextConfig: NextConfig = {
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
       "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
       `img-src 'self' data: blob: https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://cdn.activepieces.com http://localhost:* http://127.0.0.1:* ${apexAllow}`,
-      `connect-src 'self' ${apexAllow} ${apexAllowWs} ws://localhost:* wss://localhost:* ws://127.0.0.1:* wss://127.0.0.1:* http://localhost:* http://127.0.0.1:* https://cloudflareinsights.com`,
-      `frame-src 'self' http://localhost:* http://127.0.0.1:* ${apexAllow}`,
+      `connect-src 'self' ${apiOrigin} ${wsOrigin} ${apexAllow} ${apexAllowWs} ws://localhost:* wss://localhost:* ws://127.0.0.1:* wss://127.0.0.1:* http://localhost:* http://127.0.0.1:* https://cloudflareinsights.com`,
+      `frame-src 'self' ${apiOrigin} http://localhost:* http://127.0.0.1:* ${apexAllow}`,
       "frame-ancestors 'self'",
       "worker-src 'self' blob:",
       "object-src 'none'",
@@ -179,8 +189,8 @@ const nextConfig: NextConfig = {
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
       "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
       `img-src 'self' data: blob: https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://cdn.activepieces.com http://localhost:* http://127.0.0.1:* ${apexAllow}`,
-      `connect-src 'self' ${apexAllow} ${apexAllowWs} ws://localhost:* wss://localhost:* ws://127.0.0.1:* wss://127.0.0.1:* http://localhost:* http://127.0.0.1:* https://cloudflareinsights.com`,
-      `frame-src 'self' http://localhost:* http://127.0.0.1:* ${apexAllow}`,
+      `connect-src 'self' ${apiOrigin} ${wsOrigin} ${apexAllow} ${apexAllowWs} ws://localhost:* wss://localhost:* ws://127.0.0.1:* wss://127.0.0.1:* http://localhost:* http://127.0.0.1:* https://cloudflareinsights.com`,
+      `frame-src 'self' ${apiOrigin} http://localhost:* http://127.0.0.1:* ${apexAllow}`,
       "frame-ancestors 'self'",
       "worker-src 'self' blob:",
       "object-src 'none'",

@@ -25,6 +25,7 @@ const files = [
     "ai/runtime/__tests__/native-orbin-runtime.test.ts",
     "ai/runtime/__tests__/remote-runtime.test.ts",
     "ai/__tests__/trace-redaction.test.ts",
+    "ai/__tests__/reasoning-effort.test.ts",
     "ai/runtime/__tests__/agent-timeline.browser.test.mjs",
     "ai/runtime/__tests__/editor-sidebar.browser.test.mjs",
     "mcp/__tests__/ssrf-guard.test.ts",

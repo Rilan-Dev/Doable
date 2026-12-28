@@ -10,6 +10,7 @@ import { getCopilotManager } from "../../ai/providers/copilot-manager.js";
 import { getActiveTrace } from "../../ai/trace-collector.js";
 import { selectMessageContent } from "@orbin/db";
 import { PLATFORM_CHAT_MODEL } from "../../ai/engine-resolver.js";
+import { REASONING_EFFORTS } from "@orbin/shared/types/reasoning";
 import { authMiddleware, type AuthEnv } from "../../middleware/auth.js";
 import { projectSessions, activeRequests, chatSessionKey } from "./session-state.js";
 import { readStreamBuffer } from "./stream-buffer.js";
@@ -385,7 +386,7 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
 
   // The platform exposes only the configured chat model.
   app.get("/ai/models", (c) => c.json({
-    data: [{ id: PLATFORM_CHAT_MODEL, name: "GPT-6 Luna", supportedReasoningEfforts: ["low", "medium", "high", "xhigh"] }],
+    data: [{ id: PLATFORM_CHAT_MODEL, name: "GPT-6 Luna", supportedReasoningEfforts: REASONING_EFFORTS }],
   }));
 
   // ─── GET /chat/modes ──

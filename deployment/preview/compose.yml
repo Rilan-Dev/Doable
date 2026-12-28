@@ -1,0 +1,140 @@
+# Isolated preview stack. Supply the secrets and release image prefix in .env.
+# No production volumes, credentials, or Docker networks are shared.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: doable
+      POSTGRES_DB: doable
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      ORBIN_APP_PASSWORD: ${ORBIN_APP_PASSWORD:?required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ${ORBIN_RELEASE_DIR:?required}/deployment/docker/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro,z
+      - ${ORBIN_RELEASE_DIR:?required}/deployment/docker/02-roles.sh:/docker-entrypoint-initdb.d/02-roles.sh:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U doable -d doable"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+
+  migrate:
+    image: ${ORBIN_IMAGE_PREFIX:?required}-migrate
+    environment:
+      DATABASE_URL: postgres://doable:${POSTGRES_PASSWORD:?required}@postgres:5432/doable
+    depends_on:
+      postgres: { condition: service_healthy }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  api:
+    image: ${ORBIN_IMAGE_PREFIX:?required}-api
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: postgres://doable_app:${ORBIN_APP_PASSWORD:?required}@postgres:5432/doable
+      DATABASE_POOL_SIZE: 10
+      JWT_SECRET: ${JWT_SECRET:?required}
+      JWT_ISSUER: orbin-preview
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?required}
+      ORBIN_KEK: ${ORBIN_KEK:?required}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?required}
+      API_PORT: 4000
+      API_HOST: 0.0.0.0
+      API_URL: http://api:4000
+      WS_INTERNAL_URL: http://ws:4001
+      CORS_ORIGINS: ${PREVIEW_EDITOR_ORIGIN:?required}
+      NEXT_PUBLIC_API_URL: https://orbin-preview-api.ostechnologies.in/api
+      NEXT_PUBLIC_WS_URL: wss://orbin-preview-api.ostechnologies.in/ws
+      NEXT_PUBLIC_APP_URL: ${PREVIEW_EDITOR_ORIGIN:?required}
+      NODE_ENV: production
+      PROJECTS_ROOT: ./projects
+      SITES_DIR: /data/sites
+      ORBIN_RELEASE_ARCHIVE_DIR: /app/services/api/projects/.orbin-release-archives
+      PUBLISH_BASE_URL: https://orbin-preview-api.ostechnologies.in
+      PUBLISH_MODE: path
+      ORBIN_DOMAIN: orbin-preview-api.ostechnologies.in
+      ORBIN_ENABLED_FRAMEWORKS: vite-react,nextjs-app,vite-js,tanstack-start,static-html
+      ORBIN_HARDENING: "off"
+      ORBIN_HARDENING_LEVEL: "off"
+      ORBIN_SANDBOX_INSTALL: "0"
+    volumes:
+      - api_projects:/app/services/api/projects
+      - api_thumbnails:/app/services/api/thumbnails
+      - copilot_sessions:/home/node/.copilot/session-state
+      - sites:/data/sites
+      - ./relay-token:/run/preview/relay-token:ro,z
+      - ./owner-password:/run/preview/owner-password:ro,z
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=${ORBIN_SECCOMP_FILE:?required}
+      - systempaths=unconfined
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 15s
+      retries: 20
+      start_period: 120s
+
+  ws:
+    image: ${ORBIN_IMAGE_PREFIX:?required}-ws
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: postgres://doable_app:${ORBIN_APP_PASSWORD:?required}@postgres:5432/doable
+      JWT_SECRET: ${JWT_SECRET:?required}
+      JWT_ISSUER: orbin-preview
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?required}
+      ORBIN_KEK: ${ORBIN_KEK:?required}
+      API_URL: http://api:4000
+      WS_HOST: 0.0.0.0
+      WS_PORT: 4001
+      WS_ALLOWED_ORIGINS: ${PREVIEW_EDITOR_ORIGIN:?required}
+      CORS_ORIGINS: ${PREVIEW_EDITOR_ORIGIN:?required}
+      ORBIN_PROJECTS_DIR: /app/services/ws/projects
+      NODE_ENV: production
+    volumes:
+      - ws_projects:/app/services/ws/projects
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  relay:
+    image: node:22-slim
+    restart: unless-stopped
+    user: "1000:1000"
+    command: ["node", "/app/relay.mjs"]
+    read_only: true
+    volumes:
+      - ./relay.mjs:/app/relay.mjs:ro,z
+      - ./upstream.json:/run/secrets/upstream.json:ro,z
+      - ./relay-token:/run/secrets/relay-token:ro,z
+      - ./relay-data:/data:rw,z
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:44931:8080"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - sites:/srv/sites:ro
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  postgres_data:
+  api_projects:
+  api_thumbnails:
+  copilot_sessions:
+  ws_projects:
+  sites:
