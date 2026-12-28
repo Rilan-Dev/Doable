@@ -187,7 +187,9 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
     });
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => [...document.querySelectorAll("button")].some(el => el.textContent === "Resume following"), { timeout: 5000 });
-    await page.evaluate(() => [...document.querySelectorAll("button")].find(el => el.textContent === "Resume following").click());
+    // Following can resume automatically while Chromium scrolls the focused
+    // disclosure into view. The button may disappear between these calls.
+    await page.evaluate(() => [...document.querySelectorAll("button")].find(el => el.textContent === "Resume following")?.click());
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(checkRows, { timeout: 30_000 });
     await page.setViewport({ width: 390, height: 844 });
@@ -197,8 +199,10 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
       return input && input.getBoundingClientRect().width > 300 && input.getBoundingClientRect().height > 0;
     }, { timeout: 10_000 });
     if (evidence) await page.screenshot({ path: resolve(evidence, "agent-sidebar-mobile.png") });
+    await page.waitForFunction(() => [...document.querySelectorAll('[aria-label="Editor panels"] button')]
+      .some(el => el.textContent.trim() === "preview"), { timeout: 10000 });
     await page.evaluate(() => [...document.querySelectorAll('[aria-label="Editor panels"] button')]
-      .find(el => el.textContent.trim() === "preview").click());
+      .find(el => el.textContent.trim() === "preview")?.click());
     await page.waitForFunction(() => {
       const preview = document.querySelector('iframe[title="App Preview"]');
       const input = document.querySelector('textarea[placeholder="Ask Orbin..."]');
@@ -206,7 +210,7 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
     }, { timeout: 10_000 });
     if (evidence) await page.screenshot({ path: resolve(evidence, "agent-preview-mobile.png") });
     await page.evaluate(() => [...document.querySelectorAll('[aria-label="Editor panels"] button')]
-      .find(el => el.textContent.trim() === "chat").click());
+      .find(el => el.textContent.trim() === "chat")?.click());
     await page.waitForFunction(checkRows, { timeout: 10_000 });
     assert.equal(chatRequests, 1, "refresh must not execute another turn");
     await page.setViewport({ width: 1280, height: 800 });
