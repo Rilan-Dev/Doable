@@ -1,6 +1,6 @@
 # Agent experience milestone
 
-Status **IN PROGRESS**. Baseline `c6172f2`, branch `feature/orbin-agent-experience-20261227`. Production infrastructure is outside this milestone. All execution tests must use disposable workspaces and development credentials.
+Status **IN PROGRESS**. This is the baseline assessment at `c6172f2` on branch `feature/orbin-agent-experience-20261227`. See the [delivery evidence](orbin-agent-experience-evidence.md) for the implemented state and remaining gates. Production infrastructure is outside this milestone. All execution tests must use disposable workspaces and development credentials.
 
 ## Source references
 
@@ -32,4 +32,4 @@ The milestone remains in progress until a disposable authenticated request creat
 
 ## Delivery evidence
 
-Pending implementation and verification. No production changes are authorized.
+The baseline gaps above guided the implementation. The [delivery evidence](orbin-agent-experience-evidence.md) records the current results. No production changes are authorized.
