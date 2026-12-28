@@ -133,6 +133,8 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
     assert.ok(ready, "Next server did not start. " + log);
     browser = await puppeteer.launch({ executablePath: process.env.ORBIN_CHROMIUM, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
     const page = await browser.newPage();
+    const browserErrors = [];
+    page.on("pageerror", error => browserErrors.push(String(error).slice(0, 500)));
     await page.setViewport({ width: 1280, height: 800 });
     await page.setCookie({ name: "orbin_access_token", value: "test-token", url: webUrl });
     await page.evaluateOnNewDocument(() => {
@@ -143,6 +145,14 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
     await page.setRequestInterception(true);
     page.on("request", request => {
       const url = new URL(request.url());
+      // The generic Docker build embeds a runtime placeholder. This test runs
+      // the built web app without its web-container substitution step.
+      const placeholder = "/__ORBIN_API_URL__/";
+      const marker = url.pathname.indexOf(placeholder);
+      if (marker >= 0) {
+        const path = "/" + url.pathname.slice(marker + placeholder.length);
+        return void request.continue({ url: apiUrl + path + url.search });
+      }
       if (url.origin === webUrl || url.origin === apiUrl || ["data:", "blob:"].includes(url.protocol)) return void request.continue();
       if (url.pathname.startsWith("/projects/") || url.pathname.startsWith("/auth/") || url.pathname.startsWith("/workspaces") || url.pathname.startsWith("/ai-")) {
         return void request.continue({ url: apiUrl + url.pathname + url.search });
@@ -150,7 +160,10 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
       return void request.abort();
     });
     await page.goto(webUrl + "/editor/" + project, { waitUntil: "domcontentloaded", timeout: 60_000 });
-    await page.waitForSelector('textarea[placeholder="Ask Orbin..."]', { timeout: 60_000 });
+    await page.waitForSelector('textarea[placeholder="Ask Orbin..."]', { timeout: 60_000 }).catch(async error => {
+      const body = await page.evaluate(() => document.body.innerText.slice(0, 300)).catch(() => "");
+      throw new Error(`${error.message}; page=${page.url()}; body=${body}; errors=${browserErrors.slice(-3).join(" | ")}`);
+    });
     await page.type('textarea[placeholder="Ask Orbin..."]', "Inspect navigation");
     await page.keyboard.press("Enter");
     const checkRows = () => {
