@@ -100,6 +100,19 @@ test("approvals survive a service restart without repeating effects", async () =
     assert.equal(await before.claimApprovalContinuation(row.id, project, user), null);
 
     await db.query("UPDATE ai_messages SET agent_status = 'running' WHERE id = $1", [message]);
+    let notify!: (approval: { id: string }) => void;
+    const emitted = new Promise<{ id: string }>(resolve => { notify = resolve; });
+    const unregister = before.registerApprovalEmitter(project, user, notify);
+    const sourceTool = await resolveTool();
+    const wrapped = before.withAgentApprovals([sourceTool], project, user)[0]!;
+    const waiting = wrapped.handler({ sql: "SELECT 2" }, invocation("five"));
+    const event = await emitted;
+    unregister();
+    await after.decideApproval(event.id, project, user, true, async () => {});
+    await after.executeApproval(event.id, project, user, resolveTool);
+    assert.deepEqual(await waiting, { success: true, message: "Applied" });
+    assert.equal(executions, 2);
+
     const denied = await before.requestApproval(project, user, "run_supabase_migration", {}, invocation("two"));
     assert.equal((await after.decideApproval(denied.id, project, user, false))?.status, "denied");
     await after.executeApproval(denied.id, project, user, resolveTool);
@@ -111,7 +124,7 @@ test("approvals survive a service restart without repeating effects", async () =
     assert.equal((await after.getApproval(uncertain.id, project, user))?.status, "uncertain");
     await after.executeApproval(uncertain.id, project, user, resolveTool);
     assert.equal(await after.claimApprovalContinuation(uncertain.id, project, user), null);
-    assert.equal(executions, 1);
+    assert.equal(executions, 2);
   } finally {
     if (oldEncryption === undefined) delete process.env.ORBIN_ENCRYPT_AI_MESSAGES;
     else process.env.ORBIN_ENCRYPT_AI_MESSAGES = oldEncryption;
