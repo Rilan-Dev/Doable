@@ -69,7 +69,13 @@ ENV PUPPETEER_SKIP_DOWNLOAD=true
 # because bare-metal actually launches NLM.
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+# Constrained builders can discard the private cache after installation. The
+# installed workspace remains intact and normal builds retain the cache.
+ARG ORBIN_EPHEMERAL_PNPM_STORE=0
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile \
+  && if [ "$ORBIN_EPHEMERAL_PNPM_STORE" = "1" ]; then \
+       rm -rf /pnpm/store/* /pnpm/store/.[!.]* /pnpm/store/..?*; \
+     fi
 
 # --- Build ---
 FROM deps AS build
