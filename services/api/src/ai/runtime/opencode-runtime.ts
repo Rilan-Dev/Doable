@@ -34,12 +34,16 @@ export class OpenCodeRuntime extends ScopedRemoteRuntime {
     const rules = arrayValue(info.permissions);
     const lastRule = objectValue(rules.at(-1));
     const model = objectValue(info.model);
+    // OpenCode resolves an omitted variant to its explicit "default" value.
+    // Treat those two representations as the same model selection.
     const actualModel = model.providerID && model.id
-      ? String(model.providerID) + "/" + String(model.id) + (model.variant ? "#" + String(model.variant) : "") : "";
+      ? String(model.providerID) + "/" + String(model.id) +
+        (model.variant && model.variant !== "default" ? "#" + String(model.variant) : "") : "";
+    const expectedModel = this.scope.model?.replace(/#default$/, "");
     if (info.id !== id || location.directory !== this.scope.remoteDirectory ||
       metadata.orbinproject !== this.scope.projectId || metadata.orbinuser !== this.scope.userId ||
       lastRule.action !== "*" || lastRule.resource !== "*" || lastRule.effect !== "ask" ||
-      (this.scope.model && actualModel !== this.scope.model) ||
+      (expectedModel && actualModel !== expectedModel) ||
       (this.scope.agentProfile && info.agent !== this.scope.agentProfile)) {
       throw new Error("Agent session access denied.");
     }

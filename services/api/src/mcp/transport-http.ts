@@ -13,6 +13,40 @@ export function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numb
   return fetchPublicMcp(url, init, timeoutMs);
 }
 
+type McpFetch = typeof fetchWithTimeout;
+
+/** Keep upstream bodies, request arguments and credentials out of logs and
+ * error messages. Only retain a validated login link for OAuth recovery. */
+async function httpFailure(response: Response, label: string): Promise<Error> {
+  const error = new Error(`${label} request failed: ${response.status}`) as Error & {
+    httpStatus?: number; loginUrl?: string;
+  };
+  error.httpStatus = response.status;
+  if (response.status === 401 && response.body) {
+    const reader = response.body.getReader(), chunks: Uint8Array[] = [];
+    let length = 0;
+    try {
+      for (;;) {
+        const item = await reader.read();
+        if (item.done) break;
+        length += item.value.byteLength;
+        if (length > 4096) return error;
+        chunks.push(item.value);
+      }
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      const link = body?.error?.data?.loginUrl ?? body?.data?.loginUrl;
+      if (typeof link === "string" && link.length <= 2048) {
+        const url = new URL(link);
+        if (url.protocol === "https:" && !url.username && !url.password) error.loginUrl = url.toString();
+      }
+    } catch { /* An invalid error body has no usable login link. */ }
+    finally { await reader.cancel().catch(() => {}); }
+  } else {
+    await response.body?.cancel().catch(() => {});
+  }
+  return error;
+}
+
 /** Abstract transport interface for MCP communication */
 export interface McpTransport {
   connect(): Promise<void>;
@@ -30,6 +64,7 @@ export class StreamableHttpTransport implements McpTransport {
   constructor(
     private serverUrl: string,
     private headers: Record<string, string> = {},
+    private fetcher: McpFetch = fetchWithTimeout,
   ) {}
 
   async connect(): Promise<void> {
@@ -56,12 +91,11 @@ export class StreamableHttpTransport implements McpTransport {
     }
 
     const reqBody = JSON.stringify(request);
-    console.log(`[MCP:HTTP] ── REQUEST ──\n  POST ${this.serverUrl}\n  Headers: ${JSON.stringify(headers)}\n  Body: ${reqBody.slice(0, 2000)}${reqBody.length > 2000 ? `... [${reqBody.length}c]` : ""}`);
     const startMs = Date.now();
 
     let response: Response;
     try {
-      response = await fetchWithTimeout(this.serverUrl, {
+      response = await this.fetcher(this.serverUrl, {
         method: "POST",
         headers,
         body: reqBody,
@@ -78,12 +112,7 @@ export class StreamableHttpTransport implements McpTransport {
     const durationMs = Date.now() - startMs;
 
     if (!response.ok) {
-      const errBody = await response.text().catch(() => "");
-      console.error(`[MCP:HTTP] ── RESPONSE ${response.status} (${durationMs}ms) ──\n  Error: ${errBody.slice(0, 2000)}`);
-      const httpErr = new Error(`MCP request failed: ${response.status} — ${errBody.slice(0, 500)}`) as Error & { httpStatus?: number; responseBody?: string };
-      httpErr.httpStatus = response.status;
-      httpErr.responseBody = errBody.slice(0, 500);
-      throw httpErr;
+      throw await httpFailure(response, "MCP");
     }
 
     // Capture session ID from response header (set on first request, e.g. initialize)
@@ -102,8 +131,6 @@ export class StreamableHttpTransport implements McpTransport {
 
     // Handle direct JSON response
     const jsonResp = (await response.json()) as JsonRpcResponse;
-    const respStr = JSON.stringify(jsonResp);
-    console.log(`[MCP:HTTP] ── RESPONSE ${response.status} (${durationMs}ms) ──\n  Body: ${respStr.slice(0, 2000)}${respStr.length > 2000 ? `... [${respStr.length}c]` : ""}`);
     return jsonResp;
   }
 
@@ -118,7 +145,7 @@ export class StreamableHttpTransport implements McpTransport {
       headers["mcp-session-id"] = this.sessionId;
     }
 
-    await fetchWithTimeout(this.serverUrl, {
+    await this.fetcher(this.serverUrl, {
       method: "POST",
       headers,
       body: JSON.stringify(notification),
@@ -158,11 +185,12 @@ export class LegacySseTransport implements McpTransport {
   constructor(
     private sseUrl: string,
     private headers: Record<string, string> = {},
+    private fetcher: McpFetch = fetchWithTimeout,
   ) {}
 
   async connect(): Promise<void> {
     // For legacy SSE, we do a GET to the SSE endpoint to discover the message endpoint
-    const response = await fetchWithTimeout(this.sseUrl, {
+    const response = await this.fetcher(this.sseUrl, {
       headers: { ...this.headers, Accept: "text/event-stream" },
     }, MCP_HTTP_TIMEOUT_MS);
 
@@ -170,18 +198,25 @@ export class LegacySseTransport implements McpTransport {
       throw new Error(`SSE endpoint returned ${response.status}`);
     }
 
-    const text = await response.text();
-    const endpointLine = text.split("\n").find((l) => l.startsWith("data: ") && l.includes("endpoint"));
-    if (endpointLine) {
-      try {
-        const data = JSON.parse(endpointLine.slice(6));
-        this.messageEndpoint = data.endpoint ?? this.sseUrl;
-      } catch {
-        this.messageEndpoint = this.sseUrl;
+    const lines = (await response.text()).split(/\r?\n/);
+    let endpoint = this.sseUrl;
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index]!;
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (lines[index - 1]?.trim() === "event: endpoint") { endpoint = data; break; }
+      if (data.startsWith("{")) {
+        try {
+          const value = JSON.parse(data) as { endpoint?: unknown };
+          if (typeof value.endpoint === "string") { endpoint = value.endpoint; break; }
+        } catch { /* Ignore unrelated SSE data. */ }
       }
-    } else {
-      this.messageEndpoint = this.sseUrl;
     }
+    const target = new URL(endpoint, this.sseUrl);
+    if (target.origin !== new URL(this.sseUrl).origin || target.username || target.password) {
+      throw new Error("MCP SSE message endpoint must have the same origin.");
+    }
+    this.messageEndpoint = target.toString();
 
     this.connected = true;
   }
@@ -195,12 +230,11 @@ export class LegacySseTransport implements McpTransport {
     if (!this.connected || !this.messageEndpoint) throw new Error("Transport not connected");
 
     const reqBody = JSON.stringify(request);
-    console.log(`[MCP:SSE] ── REQUEST ──\n  POST ${this.messageEndpoint}\n  Body: ${reqBody.slice(0, 2000)}${reqBody.length > 2000 ? `... [${reqBody.length}c]` : ""}`);
     const startMs = Date.now();
 
     let response: Response;
     try {
-      response = await fetchWithTimeout(this.messageEndpoint, {
+      response = await this.fetcher(this.messageEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...this.headers },
         body: reqBody,
@@ -214,30 +248,18 @@ export class LegacySseTransport implements McpTransport {
       throw err;
     }
 
-    const durationMs = Date.now() - startMs;
-
     if (!response.ok) {
-      const errBody = await response.text().catch(() => "");
-      console.error(`[MCP:SSE] ── RESPONSE ${response.status} (${durationMs}ms) ──\n  Error: ${errBody.slice(0, 2000)}`);
-      const sseErr = new Error(`Legacy SSE request failed: ${response.status} — ${errBody.slice(0, 500)}`) as Error & { httpStatus?: number; responseBody?: string };
-      sseErr.httpStatus = response.status;
-      sseErr.responseBody = errBody.slice(0, 500);
-      throw sseErr;
+      throw await httpFailure(response, "Legacy SSE");
     }
 
     const jsonResp = (await response.json()) as JsonRpcResponse;
-    const respStr = JSON.stringify(jsonResp);
-    console.log(`[MCP:SSE] ── RESPONSE ${response.status} (${durationMs}ms) ──\n  Body: ${respStr.slice(0, 2000)}${respStr.length > 2000 ? `... [${respStr.length}c]` : ""}`);
-    if (jsonResp.error) {
-      console.error(`[MCP:SSE] ── ERROR ── code=${jsonResp.error.code} message=${jsonResp.error.message} data=${JSON.stringify(jsonResp.error.data ?? null).slice(0, 500)}`);
-    }
     return jsonResp;
   }
 
   async sendNotification(notification: JsonRpcNotification): Promise<void> {
     if (!this.connected || !this.messageEndpoint) return;
 
-    await fetchWithTimeout(this.messageEndpoint, {
+    await this.fetcher(this.messageEndpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...this.headers },
       body: JSON.stringify(notification),

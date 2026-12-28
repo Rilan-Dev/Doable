@@ -22,7 +22,8 @@ async function fixture(kind: "opencode" | "openhands") {
   let messages: Record<string, any>[] = [];
   let pending = false;
   const server = createServer(async (req, res) => {
-    const path = new URL(req.url!, "http://localhost").pathname;
+    const url = new URL(req.url!, "http://localhost");
+    const path = url.pathname;
     calls.push(req.method + " " + path);
     if (req.headers.authorization !== "Bearer fixture") { res.writeHead(401).end(); return; }
     const chunks: Buffer[] = [];
@@ -31,7 +32,8 @@ async function fixture(kind: "opencode" | "openhands") {
     let result: unknown;
     if (kind === "opencode") {
       if (path === "/api/session" && req.method === "POST") {
-        info = { id: "ses_test", ...body }; result = { data: info };
+        info = { id: "ses_test", ...body, ...(body.model ? { model: { ...body.model, variant: "default" } } : {}) };
+        result = { data: info };
       } else if (path === "/api/session/ses_test") result = { data: info };
       else if (path === "/api/session/ses_test/message") result = { data: messages, cursor: {} };
       else if (path === "/api/session/ses_test/permission") result = { data: pending ? [{ id: "per_test", sessionID: "ses_test", action: "edit" }] : [] };
@@ -56,7 +58,10 @@ async function fixture(kind: "opencode" | "openhands") {
       if (path === "/api/conversations" && req.method === "POST") {
         info = { id: "conv_test", ...body, execution_status: "idle", agent: { llm: { model: "test/model" } } }; result = info;
       } else if (path === "/api/conversations/conv_test") result = info;
-      else if (path.endsWith("/events/search")) result = { items: messages };
+      else if (path.endsWith("/events/search")) {
+        assert.ok(Number(url.searchParams.get("limit")) <= 100);
+        result = { items: messages };
+      }
       else if (path.endsWith("/events") && req.method === "POST") {
         pending = true; info.execution_status = "waiting_for_confirmation";
         messages = [
@@ -85,7 +90,9 @@ async function fixture(kind: "opencode" | "openhands") {
   const scope: RemoteAgentScope = {
     projectId: "project", userId: "user", localDirectory: "/local/project", remoteDirectory: "/sandbox/project",
     baseUrl: "http://127.0.0.1:" + address.port, authHeaders: { Authorization: "Bearer fixture" },
-    allowInsecureLoopback: true, ...(kind === "openhands" ? { agentProfile: "profile", model: "test/model", maxBudgetUsd: 1 } : {}),
+    allowInsecureLoopback: true, ...(kind === "openhands"
+      ? { agentProfile: "profile", model: "test/model", maxBudgetUsd: 1 }
+      : { model: "orbin/gpt-6-luna" }),
   };
   return { scope, calls, server, pending: () => pending };
 }
@@ -98,14 +105,23 @@ for (const kind of ["opencode", "openhands"] as const) {
       await assert.rejects(runtime.startSession({ ...spec, userId: "other" }), /access denied/);
       const id = await runtime.startSession(spec);
       const events: AgentRuntimeEvent[] = [];
-      assert.deepEqual(await runtime.sendMessage(id, "Edit the page", { onEvent: e => events.push(e) }), { reason: "approval_required" });
+      const paused = await runtime.sendMessage(id, "Edit the page", { onEvent: e => events.push(e) });
+      assert.equal(paused.reason, "approval_required");
+      assert.ok(paused.cursor);
       const approval = events.find(e => e.type === "approval_required");
       assert.ok(approval && approval.type === "approval_required");
       assert.ok(f.pending());
       assert.ok(!JSON.stringify(events).includes("private") && !JSON.stringify(events).includes("secret"));
       await runtime.decideApproval(approval.id, kind === "opencode");
       await assert.rejects(runtime.decideApproval(approval.id, true), /no longer pending/);
-      if (kind === "openhands") assert.deepEqual(await runtime.resumeTurn(id), { reason: "completed" });
+      // A new process resumes from the saved cursor even if the tool already
+      // completed between the approval decision and reconnection.
+      const resumed = kind === "opencode" ? new OpenCodeRuntime(f.scope) : new OpenHandsRuntime(f.scope);
+      const after: AgentRuntimeEvent[] = [];
+      assert.deepEqual(await resumed.resumeTurn(id, { resumeCursor: paused.cursor, onEvent: e => after.push(e) }), { reason: "completed" });
+      assert.ok(after.some(e => e.type === "tool_result"));
+      assert.ok(!after.some(e => e.type === "tool_call"));
+      await assert.rejects(resumed.resumeTurn(id, { resumeCursor: "invalid" }), /checkpoint/);
       const history = await runtime.replayHistory(id);
       assert.ok(history.some(e => e.type === "tool_call"));
       assert.ok(history.some(e => e.type === "tool_result"));

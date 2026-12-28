@@ -22,7 +22,14 @@ export interface AgentTurnOptions {
   attachments?: Array<{ type: "file"; path: string; displayName?: string }>;
   signal?: AbortSignal;
   maxSteps?: number;
+  /** Opaque server-side checkpoint returned when a remote turn requests approval. */
+  resumeCursor?: string;
   onEvent?: (event: AgentRuntimeEvent) => void;
+}
+
+export interface AgentTurnResult {
+  reason: AgentFinishReason;
+  cursor?: string;
 }
 
 export class AgentRuntimeLimitError extends Error {
@@ -37,9 +44,9 @@ export interface AgentRuntime {
   readonly capabilities: { pause: boolean; approvals: boolean; history: boolean };
   startSession(spec: AgentSessionSpec): Promise<string>;
   resumeSession(sessionId: string, spec: AgentSessionSpec): Promise<string>;
-  sendMessage(sessionId: string, prompt: string, options?: AgentTurnOptions): Promise<{ reason: AgentFinishReason }>;
+  sendMessage(sessionId: string, prompt: string, options?: AgentTurnOptions): Promise<AgentTurnResult>;
   /** Attach to an existing execution without submitting a new user message. */
-  resumeTurn?(sessionId: string, options?: AgentTurnOptions): Promise<{ reason: AgentFinishReason }>;
+  resumeTurn?(sessionId: string, options?: AgentTurnOptions): Promise<AgentTurnResult>;
   pause(sessionId: string): Promise<void>;
   cancel(sessionId: string): Promise<void>;
   decideApproval(approvalId: string, approve: boolean): Promise<void>;

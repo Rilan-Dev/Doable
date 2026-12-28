@@ -46,7 +46,8 @@ export class OpenHandsRuntime extends ScopedRemoteRuntime {
     const events: unknown[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 20; page++) {
-      const query = new URLSearchParams({ limit: "200", sort_order: "TIMESTAMP" });
+      // Agent Server caps this endpoint at 100 events per page.
+      const query = new URLSearchParams({ limit: "100", sort_order: "TIMESTAMP" });
       if (cursor) query.set("page_id", cursor);
       const result = await this.request("/api/conversations/" + id + "/events/search?" + query);
       events.push(...arrayValue(result.items));

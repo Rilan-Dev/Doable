@@ -13,6 +13,7 @@ import {
 import { SpanKind, SpanStatusCode, type Span, type Attributes } from "@opentelemetry/api";
 import { getTracer } from "../tracing/instrumentation.js";
 import { scrubSecrets } from "../tracing/secret-patterns.js";
+import { redactTraceData } from "./trace-redaction.js";
 
 // Map a chat_traces event type + payload to OTel-conventional attributes.
 // Returns null to skip emitting the event (high-volume noise types).
@@ -233,6 +234,7 @@ export function createTraceCollector(ctx: TraceCollectorContext) {
   }
 
   function push(type: string, data: unknown): void {
+    data = redactTraceData(type, data);
     const event: TraceEvent = {
       ts: new Date().toISOString(),
       elapsed_ms: elapsed(),

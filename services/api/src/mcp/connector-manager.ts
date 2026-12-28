@@ -24,13 +24,14 @@ function httpStatusOf(err: unknown): number | undefined {
 
 /** Pull a `loginUrl` out of an MCP 401 AUTH_REQUIRED JSON error body, if present. */
 function loginUrlFromErr(err: unknown): string | undefined {
-  const body = (err as { responseBody?: string } | null)?.responseBody;
-  if (!body) return undefined;
-  try {
-    const j = JSON.parse(body) as { error?: { data?: { loginUrl?: string } }; data?: { loginUrl?: string } };
-    return j?.error?.data?.loginUrl ?? j?.data?.loginUrl ?? undefined;
-  } catch {
-    return undefined;
+  return (err as { loginUrl?: string } | null)?.loginUrl;
+}
+
+/** A tool request may have reached the server even when its response failed. */
+export class McpToolOutcomeUnknownError extends Error {
+  constructor() {
+    super("The MCP tool response was lost. Check the tool's outcome before retrying.");
+    this.name = "McpToolOutcomeUnknownError";
   }
 }
 
@@ -57,6 +58,7 @@ interface ConnectorEntry {
  */
 export class ConnectorManager {
   private connections = new Map<string, ConnectorEntry>();
+  private refreshOnConnect = new Set<string>();
   private readonly maxConnections: number;
   private readonly idleTimeoutMs: number;
   private evictionTimer: ReturnType<typeof setInterval> | null = null;
@@ -93,67 +95,50 @@ export class ConnectorManager {
       this.evictLRU();
     }
 
-    return this.connect(config);
+    const forceRefresh = this.refreshOnConnect.delete(config.id);
+    try {
+      return await this.connect(config, { forceRefresh });
+    } catch (error) {
+      if (forceRefresh) this.refreshOnConnect.add(config.id);
+      throw error;
+    }
   }
 
   /**
-   * Call a tool with transparent recovery so a dropped MCP session or an
-   * expired/rejected OAuth token never surfaces as a raw error to the end-user:
-   *   - HTTP 404 -> the streamable-HTTP session is unknown (server restarted or
-   *                 the session expired). Re-initialize a fresh session (same
-   *                 token) and retry once.
-   *   - HTTP 401 -> the access token was rejected. Force a token refresh,
-   *                 reconnect, and retry once. If the refresh ALSO fails (the AS
-   *                 invalidated our refresh token too), throw McpAuthRequiredError
-   *                 so the caller can prompt the user to re-authenticate.
+   * Connection initialization can be retried before a tool is sent. Once a
+   * tool has been sent, a failed response must never replay the operation.
    */
   async callTool(
     config: McpConnectorConfig,
     name: string,
     args: Record<string, unknown> = {},
   ): Promise<McpToolCallResult> {
+    let client: McpClient;
     try {
-      const client = await this.getClient(config);
-      return await client.callTool(name, args);
-    } catch (err) {
-      const status = httpStatusOf(err);
-      if (status === 404) {
-        console.warn(`[ConnectorManager] ${config.name}: MCP session lost (404) - re-initializing`);
-        this.dropConnection(config.id);
-        try {
-          const fresh = await this.connect(config);
-          return await fresh.callTool(name, args);
-        } catch (retryErr) {
-          return this.recoverAuthOrThrow(config, name, args, retryErr);
+      client = await this.getClient(config);
+    } catch (error) {
+      if (httpStatusOf(error) !== 401) throw error;
+      this.dropConnection(config.id);
+      this.refreshOnConnect.add(config.id);
+      try {
+        client = await this.getClient(config);
+      } catch (retryError) {
+        if (httpStatusOf(retryError) === 401) {
+          throw new McpAuthRequiredError(config.name, loginUrlFromErr(error) ?? loginUrlFromErr(retryError));
         }
+        throw retryError;
       }
-      if (status === 401) {
-        return this.recoverAuthOrThrow(config, name, args, err);
-      }
-      throw err;
     }
-  }
-
-  /** 401 recovery: force a token refresh + reconnect and retry once; if it is
-   *  still unauthenticated, surface McpAuthRequiredError. */
-  private async recoverAuthOrThrow(
-    config: McpConnectorConfig,
-    name: string,
-    args: Record<string, unknown>,
-    err: unknown,
-  ): Promise<McpToolCallResult> {
-    if (httpStatusOf(err) !== 401) throw err;
-    console.warn(`[ConnectorManager] ${config.name}: token rejected (401) - forcing refresh`);
-    this.dropConnection(config.id);
     try {
-      const fresh = await this.connect(config, { forceRefresh: true });
-      return await fresh.callTool(name, args);
-    } catch (err2) {
-      const s2 = httpStatusOf(err2);
-      if (s2 === 401 || s2 === 404) {
-        throw new McpAuthRequiredError(config.name, loginUrlFromErr(err) ?? loginUrlFromErr(err2));
+      return await client.callTool(name, args);
+    } catch (error) {
+      const status = httpStatusOf(error);
+      if (status === 401 || status === 404) {
+        this.dropConnection(config.id);
+        if (status === 401) this.refreshOnConnect.add(config.id);
+        throw new McpToolOutcomeUnknownError();
       }
-      throw err2;
+      throw error;
     }
   }
 
@@ -198,10 +183,7 @@ export class ConnectorManager {
     try {
       return await this.getTools(config);
     } catch (firstErr) {
-      console.warn(
-        `[ConnectorManager] First attempt failed for ${config.name}, retrying in 1s:`,
-        firstErr instanceof Error ? firstErr.message : firstErr,
-      );
+      console.warn(`[ConnectorManager] First discovery attempt failed for ${config.name}, retrying in 1s`);
       // Clean up any partial state from the failed attempt
       await this.disconnect(config.id).catch(() => {});
       await new Promise((r) => setTimeout(r, 1000));
@@ -231,10 +213,7 @@ export class ConnectorManager {
               tool,
             }));
           } catch (err) {
-            console.warn(
-              `[ConnectorManager] Failed to get tools from ${connector.name}:`,
-              err instanceof Error ? err.message : err,
-            );
+            console.warn(`[ConnectorManager] Failed to get tools from ${connector.name}`);
             return [];
           }
         }),
@@ -246,13 +225,6 @@ export class ConnectorManager {
       } else {
         console.warn(`[ConnectorManager] Connector tool resolution rejected:`, result.reason);
       }
-    }
-
-    // Log full tool manifest from MCP connectors
-    if (resolved.length > 0) {
-      console.log(`[ConnectorManager] Resolved ${resolved.length} MCP tools:\n${resolved.map(t =>
-        `  [${t.connectorName}] ${t.tool.name} — ${(t.tool.description ?? "").slice(0, 100)} params=${JSON.stringify(Object.keys(t.tool.inputSchema?.properties ?? {}))}`
-      ).join("\n")}`);
     }
 
     return resolved;
@@ -403,10 +375,7 @@ export class ConnectorManager {
                   },
                 });
               } catch (refreshErr) {
-                console.error(
-                  `[ConnectorManager] OAuth token refresh failed for ${config.name}:`,
-                  refreshErr instanceof Error ? refreshErr.message : refreshErr,
-                );
+                console.error(`[ConnectorManager] OAuth token refresh failed for ${config.name}`);
                 // Fall through with the (stale) token — the call surfaces a clear
                 // 401 → "re-authenticate" rather than a confusing empty result.
               }
@@ -459,19 +428,13 @@ export class ConnectorManager {
       const entry = this.connections.get(config.id);
       const retries = (entry?.connectRetries ?? 0) + 1;
 
-      const errMsg = err instanceof Error ? err.message : String(err);
-      const errStack = err instanceof Error ? err.stack : undefined;
       console.error(
-        `[ConnectorManager] Failed to connect to ${config.name} (attempt ${retries}):`,
-        errMsg,
+        `[ConnectorManager] Failed to connect to ${config.name} (attempt ${retries})`,
       );
-      if (errStack) {
-        console.error(`[ConnectorManager] Stack trace:`, errStack);
-      }
       // For stdio transports, the error may contain stderr from the server process
       if (config.transportType === "stdio") {
         console.error(
-          `[ConnectorManager] Stdio transport failed for ${config.name} — command: ${config.serverCommand} ${(config.serverArgs ?? []).join(" ")}`,
+          `[ConnectorManager] Stdio transport failed for ${config.name}`,
         );
       }
 

@@ -1,10 +1,11 @@
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import { publicToolInput, publicToolOutput, redactToolText } from "../tool-display.js";
 import { sanitizeText } from "../tool-messages.js";
 import { ChannelTokenRouter } from "../sse-mapper.js";
 import {
   AgentRuntimeCapabilityError, type AgentRuntime, type AgentRuntimeEvent, type AgentSessionSpec,
-  type AgentTurnOptions, type AgentFinishReason,
+  type AgentTurnOptions, type AgentTurnResult,
 } from "./agent-runtime.js";
 
 type ObjectValue = Record<string, unknown>;
@@ -55,6 +56,7 @@ export abstract class ScopedRemoteRuntime implements AgentRuntime {
   abstract readonly capabilities: AgentRuntime["capabilities"];
   private readonly base: URL;
   private readonly active = new Set<string>();
+  private readonly checkpoints = new Map<string, string>();
 
   constructor(protected readonly scope: RemoteAgentScope) {
     this.base = new URL(scope.baseUrl);
@@ -140,7 +142,7 @@ export abstract class ScopedRemoteRuntime implements AgentRuntime {
     return id;
   }
 
-  async sendMessage(id: string, prompt: string, options: AgentTurnOptions = {}): Promise<{ reason: AgentFinishReason }> {
+  async sendMessage(id: string, prompt: string, options: AgentTurnOptions = {}): Promise<AgentTurnResult> {
     this.checkId(id);
     if (options.attachments?.length) throw new AgentRuntimeCapabilityError("local file attachments");
     if (options.maxSteps !== undefined) throw new AgentRuntimeCapabilityError("client-side step limits");
@@ -159,7 +161,7 @@ export abstract class ScopedRemoteRuntime implements AgentRuntime {
     } finally { this.active.delete(id); }
   }
 
-  async resumeTurn(id: string, options: AgentTurnOptions = {}): Promise<{ reason: AgentFinishReason }> {
+  async resumeTurn(id: string, options: AgentTurnOptions = {}): Promise<AgentTurnResult> {
     this.checkId(id);
     if (options.attachments?.length || options.maxSteps !== undefined) throw new AgentRuntimeCapabilityError("client-side turn options");
     if (options.signal?.aborted) return { reason: "cancelled" };
@@ -169,7 +171,10 @@ export abstract class ScopedRemoteRuntime implements AgentRuntime {
       await this.verifyRemote(id);
       const current = await this.snapshot(id);
       const projection = new RemoteProjection();
-      projection.seed(current.parts);
+      const cursor = options.resumeCursor ?? this.checkpoints.get(id);
+      if (!cursor) throw new Error("A saved agent checkpoint is required to resume.");
+      projection.restore(current.parts, cursor, [this.scope.projectId, this.scope.userId, id]);
+      this.checkpoints.delete(id);
       if (current.resumable) await this.continueRemote(id);
       else if (current.state === "unknown") throw new Error("No resumable agent execution is available.");
       return await this.observe(id, "", projection, options);
@@ -200,7 +205,9 @@ export abstract class ScopedRemoteRuntime implements AgentRuntime {
           type: "approval_required", id: this.approvalToken(id, approval.id), toolName: redactToolText(approval.name, 200),
         });
         for (const event of projection.finish()) options.onEvent?.(event);
-        return { reason: "approval_required" as const };
+        const cursor = projection.checkpoint([this.scope.projectId, this.scope.userId, id]);
+        this.checkpoints.set(id, cursor);
+        return { reason: "approval_required" as const, cursor };
       }
       if ((running || current.revision !== revision) && ["completed", "failed", "cancelled"].includes(current.state)) {
         for (const event of projection.finish()) options.onEvent?.(event);
@@ -239,6 +246,7 @@ export abstract class ScopedRemoteRuntime implements AgentRuntime {
   }
   async closeSession(id: string) {
     this.checkId(id); await this.verifyRemote(id);
+    this.checkpoints.delete(id);
     // Detach only. Deleting a remote conversation would destroy durable history.
   }
 }
@@ -247,6 +255,40 @@ class RemoteProjection {
   private readonly seen = new Map<string, string>();
   private readonly channels = new Map<string, ChannelTokenRouter>();
   seed(parts: RemotePart[]) { this.push(parts); this.finish(); }
+  checkpoint(scope: string[]): string {
+    const entries = [...this.seen].map(([key, value]) => this.channels.has(key)
+      ? [key, value.length, createHash("sha256").update(value).digest("hex")]
+      : [key]);
+    const cursor = Buffer.from(JSON.stringify({ scope, entries })).toString("base64url");
+    if (cursor.length > 512_000) throw new Error("Agent checkpoint exceeds the replay limit.");
+    return cursor;
+  }
+  restore(parts: RemotePart[], cursor: string, scope: string[]) {
+    if (cursor.length > 512_000) throw new Error("Invalid agent checkpoint.");
+    let value: { scope?: unknown; entries?: unknown };
+    try { value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")); }
+    catch { throw new Error("Invalid agent checkpoint."); }
+    if (!value || JSON.stringify(value.scope) !== JSON.stringify(scope) || !Array.isArray(value.entries)) {
+      throw new Error("Invalid agent checkpoint scope.");
+    }
+    const byKey = new Map(parts.map(part => [part.key, part]));
+    for (const entry of value.entries) {
+      if (!Array.isArray(entry) || typeof entry[0] !== "string") throw new Error("Invalid agent checkpoint.");
+      const part = byKey.get(entry[0]);
+      if (!part) throw new Error("Remote transcript changed during the pause.");
+      if ("text" in part) {
+        const length = entry[1];
+        if (!Number.isSafeInteger(length) || length < 0 || length > part.text.length) throw new Error("Invalid agent checkpoint.");
+        const text = part.text.slice(0, length);
+        if (createHash("sha256").update(text).digest("hex") !== entry[2]) throw new Error("Remote transcript changed during the pause.");
+        this.push([{ key: part.key, text }]);
+      } else {
+        if (entry.length !== 1) throw new Error("Invalid agent checkpoint.");
+        this.push([part]);
+      }
+    }
+    this.finish();
+  }
   push(parts: RemotePart[]): AgentRuntimeEvent[] {
     const events: AgentRuntimeEvent[] = [];
     for (const part of parts) {

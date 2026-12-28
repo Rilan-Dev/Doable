@@ -50,7 +50,6 @@ export class StdioTransport implements McpTransport {
 
     // Track early exit so we can fail fast instead of waiting for 30s timeout
     let earlyExitCode: number | null | undefined = undefined;
-    let stderrChunks: string[] = [];
     let spawnError: Error | null = null;
 
     try {
@@ -100,10 +99,8 @@ export class StdioTransport implements McpTransport {
     });
 
     this.process.stderr!.on("data", (data: Buffer) => {
-      const text = data.toString();
-      stderrChunks.push(text);
-      console.error(`[MCP:stdio:${this.command}]`, text);
-      this.connectorSpan?.addEvent("stderr", { line: text.slice(0, 200) });
+      // A server may print credentials or tool arguments to stderr.
+      this.connectorSpan?.addEvent("stderr", { bytes: data.byteLength });
     });
 
     this.process.on("exit", (code) => {
@@ -139,9 +136,8 @@ export class StdioTransport implements McpTransport {
     }
 
     if (earlyExitCode !== undefined) {
-      const stderr = stderrChunks.join("").slice(0, 500);
       throw new Error(
-        `MCP stdio process exited immediately with code ${earlyExitCode}${stderr ? `: ${stderr}` : ""}`,
+        `MCP stdio process exited immediately with code ${earlyExitCode}`,
       );
     }
 
@@ -195,11 +191,9 @@ export class StdioTransport implements McpTransport {
         resolve: (resp: JsonRpcResponse) => {
           const respStr = JSON.stringify(resp);
           const durationMs = Date.now() - sendTime;
-          console.log(`[MCP:stdio:${this.command}] ── RESPONSE (${durationMs}ms) ──\n  ${respStr.slice(0, 2000)}${respStr.length > 2000 ? `... [${respStr.length}c]` : ""}`);
           if (resp.error) {
-            console.error(`[MCP:stdio:${this.command}] ── ERROR ── code=${resp.error.code} message=${resp.error.message} data=${JSON.stringify(resp.error.data ?? null).slice(0, 500)}`);
             sendSpan.setAttribute("mcp.error.code", resp.error.code);
-            sendSpan.setStatus({ code: SpanStatusCode.ERROR, message: String(resp.error.message).slice(0, 200) });
+            sendSpan.setStatus({ code: SpanStatusCode.ERROR, message: "MCP request failed" });
           } else {
             sendSpan.setStatus({ code: SpanStatusCode.OK });
           }
@@ -221,7 +215,6 @@ export class StdioTransport implements McpTransport {
       const message = JSON.stringify(request) + "\n";
       const sendTime = Date.now();
       sendSpan.setAttribute("mcp.request.bytes", message.length);
-      console.log(`[MCP:stdio:${this.command}] ── REQUEST ──\n  ${message.slice(0, 2000)}${message.length > 2000 ? `... [${message.length}c]` : ""}`);
       this.process!.stdin!.write(message);
     });
   }
@@ -278,11 +271,7 @@ export class StdioTransport implements McpTransport {
         }
       } catch (err) {
         // Non-JSON output — record on the connector span instead of dropping silently.
-        this.connectorSpan?.addEvent("parse_error", {
-          "mcp.frame.bytes": trimmed.length,
-          "mcp.frame.snippet": trimmed.slice(0, 200),
-          "error.message": (err as Error).message.slice(0, 200),
-        });
+          this.connectorSpan?.addEvent("parse_error", { "mcp.frame.bytes": trimmed.length });
       }
     }
   }

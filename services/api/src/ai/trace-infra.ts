@@ -104,20 +104,17 @@ export function logTraceEvent(pid: string, ms: number, type: string, data: unkno
       console.log(`[Trace:${pid}] +${ms}ms USER_MESSAGE length=${(d as any)?.length}`);
       break;
     case "tool_start": {
-      const args = JSON.stringify((d as any)?.args);
-      console.log(`[Trace:${pid}] +${ms}ms TOOL_START ${(d as any)?.name} args=${args.slice(0, 2000)}${args.length > 2000 ? `... [${args.length}c total]` : ""}`);
+      console.log(`[Trace:${pid}] +${ms}ms TOOL_START ${(d as any)?.name}`);
       break;
     }
     case "tool_end": {
-      const result = JSON.stringify((d as any)?.result);
-      console.log(`[Trace:${pid}] +${ms}ms TOOL_END ${(d as any)?.name} duration=${(d as any)?.duration_ms}ms success=${(d as any)?.success} result=${result.slice(0, 2000)}${result.length > 2000 ? `... [${result.length}c total]` : ""}`);
+      console.log(`[Trace:${pid}] +${ms}ms TOOL_END ${(d as any)?.name} duration=${(d as any)?.duration_ms}ms success=${(d as any)?.success}`);
       break;
     }
     case "sdk_event": {
       const sdkType = (d as any)?.sdk_type;
       if (sdkType !== "assistant.message_delta" && sdkType !== "assistant.reasoning_delta" && sdkType !== "assistant.streaming_delta") {
-        const sdkData = JSON.stringify((d as any)?.data ?? {});
-        console.log(`[Trace:${pid}] +${ms}ms SDK_EVENT ${sdkType} ${sdkData.slice(0, 1000)}${sdkData.length > 1000 ? `... [${sdkData.length}c]` : ""}`);
+        console.log(`[Trace:${pid}] +${ms}ms SDK_EVENT ${sdkType}`);
       }
       break;
     }
@@ -130,7 +127,7 @@ export function logTraceEvent(pid: string, ms: number, type: string, data: unkno
     case "sse_emit": {
       const sseType = (d as any)?.sse_type;
       if (sseType !== "text_delta" && sseType !== "keep_alive" && sseType !== "thinking") {
-        console.log(`[Trace:${pid}] +${ms}ms SSE_EMIT ${sseType} ${JSON.stringify((d as any)?.data ?? {}).slice(0, 300)}`);
+        console.log(`[Trace:${pid}] +${ms}ms SSE_EMIT ${sseType}`);
       }
       break;
     }
@@ -144,11 +141,10 @@ export function logTraceEvent(pid: string, ms: number, type: string, data: unkno
       console.log(`[Trace:${pid}] +${ms}ms PROVIDER_RESOLVED type=${(d as any)?.type} baseUrl=${(d as any)?.baseUrl} hasKey=${(d as any)?.hasApiKey} source=${(d as any)?.source}`);
       break;
     case "mcp_call":
-      console.log(`[Trace:${pid}] +${ms}ms MCP_CALL [${(d as any)?.connector}] ${(d as any)?.tool} args=${JSON.stringify((d as any)?.args).slice(0, 1000)}`);
+      console.log(`[Trace:${pid}] +${ms}ms MCP_CALL [${(d as any)?.connector}] ${(d as any)?.tool}`);
       break;
     case "mcp_result": {
-      const content = JSON.stringify((d as any)?.response?.content);
-      console.log(`[Trace:${pid}] +${ms}ms MCP_RESULT [${(d as any)?.connector}] ${(d as any)?.mcpTool} ${(d as any)?.durationMs}ms content=${content?.slice(0, 1000)}${(content?.length ?? 0) > 1000 ? `... [${content?.length}c]` : ""}`);
+      console.log(`[Trace:${pid}] +${ms}ms MCP_RESULT [${(d as any)?.connector}] ${(d as any)?.mcpTool} ${(d as any)?.durationMs}ms`);
       break;
     }
     case "mcp_error":
@@ -165,7 +161,7 @@ export function logTraceEvent(pid: string, ms: number, type: string, data: unkno
       break;
     case "integration_http": {
       const h = d as any;
-      console.log(`[Trace:${pid}] +${ms}ms INTEGRATION_HTTP ${h?.method} ${h?.url} → ${h?.statusCode} ${h?.durationMs}ms reqBody=${(h?.requestBody ?? "").slice(0, 500)} resBody=${(h?.responseBody ?? "").slice(0, 500)}`);
+      console.log(`[Trace:${pid}] +${ms}ms INTEGRATION_HTTP ${h?.method} ${h?.statusCode} ${h?.durationMs}ms`);
       break;
     }
     case "integration_http_error": {
