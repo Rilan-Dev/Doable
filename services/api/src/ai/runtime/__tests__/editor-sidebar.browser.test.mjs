@@ -212,7 +212,10 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
     await page.setViewport({ width: 1280, height: 800 });
     await page.evaluate(id => sessionStorage.setItem("orbin_import_preview_" + id, JSON.stringify({ attempts: 0, signatures: [] })), importProject);
     await page.goto(webUrl + "/editor/" + importProject, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => document.body.textContent.includes("Repairing the project preview"), { timeout: 30_000 });
+    // The status subtitle can change as soon as the streamed turn starts.
+    // Assert the repair request and final loaded preview instead of that transient label.
+    for (let i = 0; i < 300 && !importChats; i++) await sleep(100);
+    assert.ok(importChats > 0, "The first preview repair must start");
     await page.waitForSelector('iframe[title="App Preview"][src*="/preview"]', { timeout: 60_000 });
     await page.waitForFunction(id => sessionStorage.getItem("orbin_import_preview_" + id) === null, {}, importProject);
     assert.equal(importChats, 3, "distinct failures should be repaired in order");
