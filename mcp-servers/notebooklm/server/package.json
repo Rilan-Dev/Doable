@@ -10,7 +10,7 @@
         "build": "vite build && tsc",
         "test": "tsx src/test_summary.ts",
         "setup": "tsx src/setup_auth.ts",
-        "postinstall": "playwright install chromium"
+        "postinstall": "node -e \"if (process.env.PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD !== '1') require('node:child_process').execSync('playwright install chromium', {stdio: 'inherit'})\""
     },
     "keywords": [
         "mcp",
