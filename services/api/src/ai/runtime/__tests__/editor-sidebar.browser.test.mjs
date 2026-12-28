@@ -15,14 +15,16 @@ const requireWeb = createRequire(resolve(web, "package.json"));
 const project = "11111111-1111-4111-8111-111111111111";
 const importProject = "22222222-2222-4222-8222-222222222222";
 const cancelProject = "33333333-3333-4333-8333-333333333333";
+const newProject = "44444444-4444-4444-8444-444444444444";
 const user = { id: "test-user", email: "test@example.invalid", displayName: "Test user", avatarUrl: null };
 const parts = [
   { seq: 1, at: 1, type: "text", data: "Inspecting the project." },
   { seq: 2, at: 2, type: "tool_call", data: { name: "read_file", toolCallId: "a", path: "src/app.tsx", input: { path: "src/app.tsx" } } },
-  { seq: 3, at: 3, type: "tool_call", data: { name: "search", toolCallId: "b", serverName: "docs", input: { query: "navigation" } } },
-  { seq: 4, at: 4, type: "tool_result", data: { name: "search", toolCallId: "b", success: false, output: "Search failed" } },
-  { seq: 5, at: 5, type: "tool_result", data: { name: "read_file", toolCallId: "a", success: true, output: "file contents" } },
-  { seq: 6, at: 6, type: "text", data: "Navigation is ready." },
+  { seq: 3, at: 3, type: "tool_result", data: { name: "read_file", toolCallId: "a", success: true, output: "file contents" } },
+  { seq: 4, at: 4, type: "text", data: "Checking navigation." },
+  { seq: 5, at: 5, type: "tool_call", data: { name: "search", toolCallId: "b", serverName: "docs", input: { query: "navigation" } } },
+  { seq: 6, at: 6, type: "tool_result", data: { name: "search", toolCallId: "b", success: false, output: "Search failed" } },
+  { seq: 7, at: 7, type: "text", data: "Navigation is ready." },
 ];
 
 async function listen(server) {
@@ -43,7 +45,7 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
   skip: process.env.ORBIN_EDITOR_SMOKE !== "1" || !process.env.ORBIN_CHROMIUM,
   timeout: 180_000,
 }, async () => {
-  let history = [], chatRequests = 0, importScaffolds = 0, importChats = 0, cancelScaffolds = 0, cancelChats = 0;
+  let history = [], chatRequests = 0, importScaffolds = 0, importChats = 0, cancelScaffolds = 0, cancelChats = 0, newScaffolds = 0, newChats = 0;
   const api = createServer(async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Headers", "authorization,content-type");
@@ -70,8 +72,26 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
       if (!cancelled) { await sleep(500); res.end("data: [DONE]\n\n"); }
       return;
     }
-    if (path.endsWith("/scaffold") || path.endsWith("/preview-url")) return json({ data: { previewUrl: apiUrl + "/preview", url: apiUrl + "/preview", running: true } });
-    if (path === "/preview") { res.writeHead(200, { "content-type": "text/html" }).end("<h1>Preview</h1>"); return; }
+    if (path.endsWith("/preview-url")) return json({ data: { previewUrl: apiUrl + "/preview", url: apiUrl + "/preview", running: true } });
+    if (path === "/preview") {
+      const fail = new URL(req.url, "http://127.0.0.1").searchParams.has("fail");
+      res.writeHead(200, { "content-type": "text/html" }).end(`<h1>Preview</h1><script>${fail
+        ? `parent.postMessage({type:"orbin-preview-error",errors:[{message:"ReferenceError: Menu is not defined"}]},"*")`
+        : `setTimeout(()=>parent.postMessage({type:"orbin-preview-loaded"},"*"),1200)`}</script>`);
+      return;
+    }
+    if (path === "/projects/" + newProject + "/scaffold") {
+      newScaffolds++;
+      if (newScaffolds === 1) return json({ data: { previewError: { code: "PREVIEW_COMPILE_FAILED", stage: "compilation", message: "SyntaxError in new app", explanation: "Compile failed", file: "src/app.tsx", logs: "SyntaxError", resolution: "Repair source" } } });
+      return json({ data: { previewUrl: apiUrl + "/preview" + (newScaffolds === 2 ? "?fail=1" : "") } });
+    }
+    if (path === "/projects/" + newProject + "/chat" && req.method === "POST") {
+      newChats++;
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      res.end("data: [DONE]\n\n");
+      return;
+    }
+    if (path.endsWith("/scaffold")) return json({ data: { previewUrl: apiUrl + "/preview" } });
     if (path === "/projects/" + project + "/chat" && req.method === "POST") {
       assert.equal(req.headers.authorization, "Bearer test-token");
       chatRequests++;
@@ -111,7 +131,7 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
       if (child.exitCode !== null) break;
     }
     assert.ok(ready, "Next server did not start. " + log);
-    browser = await puppeteer.launch({ executablePath: process.env.ORBIN_CHROMIUM, headless: true, args: ["--no-sandbox"] });
+    browser = await puppeteer.launch({ executablePath: process.env.ORBIN_CHROMIUM, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 800 });
     await page.setCookie({ name: "orbin_access_token", value: "test-token", url: webUrl });
@@ -134,10 +154,11 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
     await page.type('textarea[placeholder="Ask Orbin..."]', "Inspect navigation");
     await page.keyboard.press("Enter");
     const checkRows = () => {
-      const rows = [...document.querySelectorAll("div.min-w-0.space-y-2 > div")].map(el => el.textContent ?? "");
-      return rows.length >= 6 && rows[0].includes("Inspecting the project") && rows[1].includes("read_file") &&
-        rows[2].includes("search") && rows[3].includes("search") && rows[4].includes("read_file") &&
-        rows[5].includes("Navigation is ready");
+      const rows = [...document.querySelectorAll("[data-agent-part]")];
+      return rows.length === 7 && rows.map(el => el.getAttribute("data-agent-part")).join(",") ===
+        "text,tool_call,tool_result,text,tool_call,tool_result,text" &&
+        ["Inspecting the project", "read_file", "read_file", "Checking navigation", "search", "search", "Navigation is ready"]
+          .every((value, index) => rows[index].textContent.includes(value));
     };
     await page.waitForFunction(checkRows, { timeout: 30_000 });
     assert.equal(chatRequests, 1);
@@ -178,8 +199,9 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
     await page.setViewport({ width: 1280, height: 800 });
     await page.evaluate(id => sessionStorage.setItem("orbin_import_preview_" + id, JSON.stringify({ attempts: 0, signatures: [] })), importProject);
     await page.goto(webUrl + "/editor/" + importProject, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => document.body.textContent.includes("Repairing the imported project preview"), { timeout: 30_000 });
+    await page.waitForFunction(() => document.body.textContent.includes("Repairing the project preview"), { timeout: 30_000 });
     await page.waitForSelector('iframe[title="App Preview"][src*="/preview"]', { timeout: 60_000 });
+    await page.waitForFunction(id => sessionStorage.getItem("orbin_import_preview_" + id) === null, {}, importProject);
     assert.equal(importChats, 3, "distinct failures should be repaired in order");
     assert.equal(importScaffolds, 4);
     assert.equal(await page.evaluate(id => sessionStorage.getItem("orbin_import_preview_" + id), importProject), null);
@@ -194,6 +216,13 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
     assert.equal(cancelChats, 1);
     assert.equal(cancelScaffolds, 1, "cancelled repair must not restart preview");
     assert.equal(await page.evaluate(id => sessionStorage.getItem("orbin_import_preview_" + id), cancelProject), null);
+    await page.evaluate(id => sessionStorage.setItem("orbin_import_preview_" + id, JSON.stringify({ attempts: 0, signatures: [] })), newProject);
+    await page.goto(webUrl + "/editor/" + newProject, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.textContent.includes("Loading your preview"), { timeout: 60_000 });
+    await page.waitForFunction(id => sessionStorage.getItem("orbin_import_preview_" + id) === null, { timeout: 60_000 }, newProject);
+    assert.equal(newChats, 2, "new projects should repair compilation and application errors");
+    assert.equal(newScaffolds, 3);
+    assert.equal(await page.$('[role="status"] .animate-spin'), null, "loading ends only after the preview loads");
   } finally {
     if (browser) await browser.close();
     if (child.pid && child.exitCode === null) {

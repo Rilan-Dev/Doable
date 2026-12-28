@@ -18,6 +18,7 @@ import { useMyShared } from "@/modules/discover/use-my-shared";
 import { CreateProjectDialog } from "@/modules/dashboard/components/create-project-dialog";
 import { AddProjectsToFolderDialog } from "@/modules/dashboard/components/add-projects-to-folder-dialog";
 import { apiCreateProject } from "@/lib/api";
+import { beginPreviewRecovery } from "@/modules/editor/import-preview-recovery";
 
 export default function DashboardPage() {
   const d = useDashboard();
@@ -375,7 +376,7 @@ export default function DashboardPage() {
         setPreviewTemplate={d.setPreviewTemplate}
         remixTemplate={d.remixTemplate}
         setRemixTemplate={d.setRemixTemplate}
-        onTemplateCreated={(projectId) => { d.setRemixTemplate(null); d.router.push(`/editor/${projectId}`); }}
+        onTemplateCreated={(projectId) => { beginPreviewRecovery(sessionStorage, projectId); d.setRemixTemplate(null); d.router.push(`/editor/${projectId}`); }}
         showImportGitHub={d.showImportGitHub}
         setShowImportGitHub={d.setShowImportGitHub}
       />
@@ -403,6 +404,7 @@ export default function DashboardPage() {
             // root. See orbininfo/folder_plus_button.md.
             folderId: d.activeFolderId ?? undefined,
           });
+          beginPreviewRecovery(sessionStorage, res.data.id);
           d.router.push(`/editor/${res.data.id}`);
         }}
       />

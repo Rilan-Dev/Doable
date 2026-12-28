@@ -13,6 +13,7 @@ import {
   type ApiProject, type ApiTemplate,
 } from "@/lib/api";
 import { startBridge, onBridgeStatus, type BridgeStatus } from "@/lib/prompt-bridge";
+import { beginPreviewRecovery } from "@/modules/editor/import-preview-recovery";
 import { useToasts } from "@/hooks/use-toasts";
 import { DASHBOARD_EVENTS, emitDashboardEvent, type DashboardFilter } from "@/components/dashboard/sidebar";
 import type { Folder } from "@orbin/shared";
@@ -267,6 +268,7 @@ export function useDashboard() {
         frameworkId: frameworkId ?? undefined,
       });
       const projectId = res.data.id;
+      beginPreviewRecovery(sessionStorage, projectId);
       sessionStorage.setItem(`orbin_initial_prompt_${projectId}`, JSON.stringify({ prompt: text, attachments: imageAttachments.attachments }));
       setCreatingStatus("Connecting to AI…");
       const mode = startMode === "plan" ? "plan" : "agent";

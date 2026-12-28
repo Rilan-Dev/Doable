@@ -83,7 +83,7 @@ function ToolRow({ part, related, projectId, streaming, onOpenFile }: {
   const code = input ? toolInputText(input) : undefined;
   const path = part.data.path;
   const safePath = path && !path.startsWith("/") && !path.split(/[\\/]/).includes("..") && !/^[a-z]:/i.test(path);
-  return <div className="min-w-0 rounded-lg border border-border/70 bg-muted/15 px-3 py-2 text-xs">
+  return <div data-agent-part={part.type} data-agent-seq={part.seq} className="min-w-0 rounded-lg border border-border/70 bg-muted/15 px-3 py-2 text-xs">
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-muted-foreground"><ToolIcon name={part.data.name} server={part.data.serverName} /></span>
       <span className="min-w-0 break-all font-medium text-foreground">{part.data.name}</span>
@@ -125,7 +125,7 @@ export function AgentTimeline({ parts, approvals, projectId, onResume, streaming
   }, [parts]);
   return <div className="min-w-0 space-y-2">
     {parts.map(part => {
-      if (part.type === "text") return <div key={part.seq} className="prose-editor text-sm leading-relaxed text-foreground"
+      if (part.type === "text") return <div key={part.seq} data-agent-part="text" data-agent-seq={part.seq} className="prose-editor text-sm leading-relaxed text-foreground"
         dangerouslySetInnerHTML={{ __html: renderMarkdown(part.data) }} />;
       if (part.type === "user_input_request") return projectId
         ? <UserInputCard key={part.seq} projectId={projectId} {...part.data} onAnswered={() => {}} />

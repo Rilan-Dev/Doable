@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { ApiError } from "@/lib/api-core";
-import { importRecoveryKey } from "@/modules/editor/import-preview-recovery";
+import { beginPreviewRecovery } from "@/modules/editor/import-preview-recovery";
 import {
   apiGitHubUserStatus,
   apiGitHubListRepos,
@@ -220,7 +220,7 @@ export function ImportGitHubProjectDialog({
       // The editor starts and verifies the preview using the imported source.
       // Avoid an unsolicited AI edit while that startup is in progress.
       try {
-        sessionStorage.setItem(importRecoveryKey(projectId), JSON.stringify({ attempts: 0, signatures: [] }));
+        beginPreviewRecovery(sessionStorage, projectId);
       } catch { /* Preview still starts if browser storage is unavailable. */ }
       importProjects.current.delete(importKey);
       onOpenChange(false);
