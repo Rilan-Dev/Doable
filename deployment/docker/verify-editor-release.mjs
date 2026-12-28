@@ -55,19 +55,28 @@ try {
     if (u.origin === origin || u.origin === origin.replace(/^http/, "ws") || ["data:", "blob:"].includes(u.protocol)) return void req.continue();
     void req.abort();
   });
-  let finished = false, chatRequests = 0;
+  let finished = false, chatRequests = 0, requestedEffort;
   const chatUrl = `/projects/${project}/chat`;
-  page.on("request", req => { if (req.method() === "POST" && new URL(req.url()).pathname.endsWith(chatUrl)) chatRequests++; });
+  page.on("request", req => {
+    if (req.method() === "POST" && new URL(req.url()).pathname.endsWith(chatUrl)) {
+      chatRequests++;
+      try { requestedEffort = JSON.parse(req.postData()).reasoningEffort; } catch {}
+    }
+  });
   page.on("requestfinished", req => { if (req.method() === "POST" && new URL(req.url()).pathname.endsWith(chatUrl)) finished = true; });
   const loaded = await page.goto(origin + "/editor/" + project, { waitUntil: "domcontentloaded", timeout: 90000 });
   assert.ok(loaded?.ok(), "Editor page failed to load");
   const composer = 'textarea[placeholder="Ask Orbin..."]';
   await page.waitForSelector(composer, { timeout: 90000 });
+  const effort = 'select[aria-label="Reasoning effort"]';
+  await page.waitForSelector(effort, { timeout: 30000 });
+  await page.select(effort, "high");
   await page.type(composer, "Read the main application entry file and tell me its title. Do not change files.");
   await page.keyboard.press("Enter");
   for (let i = 0; i < 180 && !finished; i++) await sleep(2000);
   assert.ok(finished, "Browser chat did not complete");
   assert.equal(chatRequests, 1, "Chat submitted more than once");
+  assert.equal(requestedEffort, "high", "Selected reasoning effort was not sent");
   const history = await request(`/projects/${project}/chat/history?all=true`);
   assert.ok(history.ok);
   const messages = (await history.json()).data;
@@ -81,6 +90,8 @@ try {
   await page.waitForFunction(() => !!document.querySelector("summary"), { timeout: 30000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForSelector(composer, { timeout: 90000 });
+  await page.waitForSelector(effort, { timeout: 30000 });
+  assert.equal(await page.$eval(effort, el => el.value), "high", "Reasoning effort was not restored");
   await page.waitForFunction(() => !!document.querySelector("summary"), { timeout: 30000 });
   await page.setViewport({ width: 390, height: 844 });
   await page.waitForFunction(() => {

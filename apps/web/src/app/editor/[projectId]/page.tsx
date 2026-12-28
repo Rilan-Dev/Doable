@@ -20,6 +20,7 @@ import { importRecoveryKey, nextImportPreviewRepair, readImportPreviewRecovery }
 import { AgentTimeline } from "@/modules/editor/chat/agent-timeline";
 import { isAgentTimelinePart, mergeAgentTimelinePart } from "@orbin/shared/agent-timeline-projection";
 import type { AgentTimelinePart, AgentApproval } from "@orbin/shared/types/agent-timeline";
+import { isReasoningEffort, REASONING_EFFORTS } from "@orbin/shared/types/reasoning";
 import { CollabTeamChatWrapper } from "@/modules/collaboration/components/collab-team-chat-wrapper";
 import { CollabPresenceSync } from "@/modules/collaboration/components/collab-presence-sync";
 import { FileTabPresenceDots } from "@/modules/collaboration/components/file-tab-presence-dots";
@@ -465,6 +466,7 @@ async function streamChat(
   resumeApprovalId?: string,
 ) {
   let currentToken = getStoredTokens().accessToken;
+  const reasoningEffort = useEditorStore.getState().reasoningEffort;
 
   const makeRequest = async (token: string | null): Promise<Response> => {
     return fetch(`${API_URL}/projects/${projectId}/chat`, {
@@ -477,6 +479,7 @@ async function streamChat(
         content: message,
         ...(displayContent ? { displayContent } : {}),
         mode,
+        reasoningEffort,
         ...(attachments?.length ? { attachments } : {}),
         ...(modelOverride ? { model: modelOverride } : {}),
         ...(providerIdOverride ? { providerId: providerIdOverride } : {}),
@@ -1779,6 +1782,8 @@ function EditorPageInner() {
   });
   const isNewProject = rawProjectId === "new";
   const { user: authUser } = useAuth();
+  const reasoningEffort = useEditorStore((state) => state.reasoningEffort);
+  const setReasoningEffort = useEditorStore((state) => state.setReasoningEffort);
 
   // ─── Scaffold / preview state ─────────────────────────────
   const [scaffoldStatus, setScaffoldStatus] = useState<ScaffoldStatus>("idle");
@@ -6654,6 +6659,20 @@ function EditorPageInner() {
                           <Paintbrush className="h-3 w-3" />
                           <span className="hidden @[26rem]:inline">Design View</span>
                         </button>
+                        <select
+                          aria-label="Reasoning effort"
+                          title="Reasoning effort"
+                          value={reasoningEffort}
+                          disabled={isStreaming}
+                          onChange={(event) => {
+                            if (isReasoningEffort(event.target.value)) setReasoningEffort(event.target.value);
+                          }}
+                          className="h-7 shrink-0 rounded-full border border-border bg-muted px-2 text-[11px] text-foreground disabled:opacity-50"
+                        >
+                          {REASONING_EFFORTS.map((effort) => (
+                            <option key={effort} value={effort}>{effort === "xhigh" ? "Extra high" : effort[0]!.toUpperCase() + effort.slice(1)}</option>
+                          ))}
+                        </select>
                         
                         {/* Model selector — hidden unless admin enables it */}
                         {(effectiveAiConfig?.show_model_selector ?? false) && (
