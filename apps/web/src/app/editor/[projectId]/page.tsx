@@ -2931,17 +2931,6 @@ function EditorPageInner() {
     if (previewLoadedTimer.current) clearTimeout(previewLoadedTimer.current);
   }, [resolvedProjectId, previewUrl]);
 
-  useEffect(() => {
-    if (!previewUrl || scaffoldStatus !== "ready" || previewLoadedUrl === previewUrl) return;
-    const timeout = setTimeout(() => {
-      setPreviewUrl(null);
-      setScaffoldError("The preview did not finish loading. Retry to reconnect to the preview server.");
-      setPreviewDiagnostic(null);
-      setScaffoldStatus("error");
-    }, 90_000);
-    return () => clearTimeout(timeout);
-  }, [previewUrl, previewLoadedUrl, scaffoldStatus]);
-
   // BUG-R27-010 — auto-dismiss soft-pause banner once the 2min cooldown elapses.
   useEffect(() => {
     if (autoFixPausedReason?.kind !== "soft") return;
@@ -4912,6 +4901,20 @@ function EditorPageInner() {
   const showCode = activeTab === "code";
   const showPreview = ((activeTab === "preview" || activeTab === "chat") && !isPanelView) || isDesignMode;
   const showRuntime = activeTab === "runtime";
+  useEffect(() => {
+    if (!showPreview || showCode || showRuntime) {
+      setPreviewLoadedUrl(null);
+      return;
+    }
+    if (!previewUrl || scaffoldStatus !== "ready" || previewLoadedUrl === previewUrl) return;
+    const timeout = setTimeout(() => {
+      setPreviewUrl(null);
+      setScaffoldError("The preview did not finish loading. Retry to reconnect to the preview server.");
+      setPreviewDiagnostic(null);
+      setScaffoldStatus("error");
+    }, 90_000);
+    return () => clearTimeout(timeout);
+  }, [showPreview, showCode, showRuntime, previewUrl, previewLoadedUrl, scaffoldStatus]);
 
   // ─── Scaffold loading overlay ─────────────────────────────
   const renderScaffoldOverlay = () => {
