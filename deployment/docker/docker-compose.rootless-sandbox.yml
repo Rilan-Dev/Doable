@@ -1,0 +1,7 @@
+# Linux amd64 only. Layer after docker-compose.yml.
+# Enables rootless bubblewrap without adding container capabilities.
+services:
+  api:
+    security_opt:
+      - seccomp=./sandbox-seccomp-amd64.json
+      - systempaths=unconfined

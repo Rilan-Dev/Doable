@@ -73,9 +73,12 @@ export function userWantsBuild(userMessage: string | undefined): boolean {
   // selector + element tag are implicit "mutate this" context regardless
   // of which verb the user used ("animate this", "make it red", etc.).
   if (isVisualEditPrompt(userMessage)) return true;
-  const m = userMessage.toLowerCase().trim();
-  // Explicit read-only instructions take precedence over verbs in the prompt.
-  if (/\bread[ -]only\b|\b(?:do not|don.t|never)\s+(?:modify|edit|write|change|delete|create)\b/.test(m)) return false;
+  // Exclude prohibitions from intent detection. A request to run a command
+  // followed by "do not change files" must not trigger a build continuation.
+  const m = userMessage.toLowerCase().trim()
+    .replace(/\b(?:do not|don't|never)\b[^.!?;\n]*/g, " ");
+  if (!m.trim() && userMessage.trim()) return false;
+  if (/\bread[ -]only\b/.test(m)) return false;
   if (m.length === 0) return true;
   // Strong informational/read-only signals — short messages dominated by these
   // verbs are almost never build requests.

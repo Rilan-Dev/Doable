@@ -15,7 +15,7 @@
  */
 
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -122,9 +122,11 @@ export class BubblewrapBackend implements SandboxBackend {
       return { ok: false, reason: "bwrap binary not found" };
     }
     try {
-      execSync("bwrap --version", { stdio: "ignore" });
+      // A binary can be installed while the container's seccomp policy blocks
+      // namespace creation. Probe the operation required by this backend.
+      execSync("bwrap --die-with-parent --unshare-user --unshare-pid --ro-bind / / --proc /proc -- /bin/true", { stdio: "ignore", timeout: 5000 });
     } catch {
-      return { ok: false, reason: "bwrap binary not found" };
+      return { ok: false, reason: "bwrap cannot create the required namespaces" };
     }
     return { ok: true };
   }
@@ -193,7 +195,9 @@ export class BubblewrapBackend implements SandboxBackend {
       // and absent at the top level) — skip them if missing on the host
       // rather than aborting the whole spawn.
       for (const p of po.mask ?? []) {
-        if (existsSync(p)) {
+        // procfs symlinks cannot be used as bind targets. In particular,
+        // /proc/mounts points to self/mounts and aborts the entire launch.
+        if (existsSync(p) && !lstatSync(p).isSymbolicLink()) {
           procOverlayFlags.push("--ro-bind", "/dev/null", p);
         }
       }
@@ -239,7 +243,12 @@ export class BubblewrapBackend implements SandboxBackend {
       "--bind",
       profile.fs.rootDir,
       "/work",
-      ...profile.fs.readOnlyBinds.flatMap((b) => ["--ro-bind", b.host, b.jail]),
+      // Minimal container images may omit the system CA directory or the
+      // shared package cache. Keep required runtime binds strict.
+      ...profile.fs.readOnlyBinds.flatMap((b) => [
+        b.host === "/etc/ssl/certs" || b.host === "/var/cache/orbin/npm" ? "--ro-bind-try" : "--ro-bind",
+        b.host, b.jail,
+      ]),
       ...profile.fs.tmpfs.flatMap((t) => ["--tmpfs", t.jail]),
       "--proc",
       "/proc",

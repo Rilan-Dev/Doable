@@ -33,6 +33,7 @@ export async function sendBoundedNativeTurn(
   const result = await runtime.sendMessage(sessionId, prompt, { attachments, maxSteps });
   if (result.reason === "timeout") throw new AgentRuntimeTimeoutError();
   if (result.reason === "step_limit") throw new AgentRuntimeLimitError();
+  if (result.reason === "failed") throw new Error("The AI provider session failed. Please retry or check the provider configuration.");
 }
 
 export class NativeOrbinRuntime implements AgentRuntime {

@@ -26,7 +26,7 @@ async function turn(content, approveCommand) {
   const response = await request(`/projects/${project}/chat`, "POST", { mode: "agent", model: "gpt-6-luna", content }, 720000);
   assert.ok(response.ok, `Chat returned ${response.status}`);
   const reader = response.body.getReader(), decoder = new TextDecoder(), decisions = new Set();
-  let pending = "", error, tools = 0, terminal = false, approved = false;
+  let pending = "", error, tools = 0, terminal = false, approved = false, shellSucceeded = false;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -42,6 +42,7 @@ async function turn(content, approveCommand) {
         try { event = JSON.parse(data); } catch { continue; }
         if (event.type === "error") error = String(event.data).slice(0, 300);
         if (/tool/.test(event.type ?? "")) tools++;
+        if (event.type === "tool_result" && event.data?.name === "bash" && event.data?.success === true) shellSucceeded = true;
         const approval = event.type === "approval_request" ? event.data :
           event.type === "timeline_part" && event.data?.type === "approval_request" ? event.data.data : null;
         if (approval?.id && !decisions.has(approval.id)) {
@@ -62,6 +63,7 @@ async function turn(content, approveCommand) {
   if (error) throw Error(`Agent error: ${error}`);
   assert.ok(terminal && tools > 0, "Agent did not finish a tool turn");
   if (approveCommand) assert.ok(approved, "The requested shell approval did not occur");
+  if (approveCommand) assert.ok(shellSucceeded, "The approved shell command did not succeed");
   return tools;
 }
 

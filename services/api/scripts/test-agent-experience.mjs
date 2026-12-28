@@ -17,6 +17,7 @@ const files = [
     "routes/chat/__tests__/execution-journal.test.ts",
     "routes/chat/__tests__/session-retry.test.ts",
     "routes/chat/stream-recovery.supabase-gate.test.ts",
+    "routes/chat/stream-recovery.intent.test.ts",
     "routes/chat/__tests__/agent-tool-journal.integration.test.ts",
     "routes/chat/__tests__/agent-approvals.integration.test.ts",
     "routes/chat/__tests__/agent-approvals-restart.integration.test.ts",

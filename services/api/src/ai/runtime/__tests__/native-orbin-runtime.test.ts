@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AgentRuntimeCapabilityError, AgentRuntimeTimeoutError, type AgentRuntimeEvent } from "../agent-runtime.js";
-import { NativeOrbinRuntime, type NativeEnginePort } from "../native-orbin-runtime.js";
+import { NativeOrbinRuntime, sendBoundedNativeTurn, type NativeEnginePort } from "../native-orbin-runtime.js";
 
 function engine(events: Array<Record<string, unknown>>) {
   let aborted = 0, disconnected = 0;
@@ -61,4 +61,9 @@ test("timeouts and pre-cancelled requests have explicit finish reasons", async (
   const controller = new AbortController();
   controller.abort();
   assert.deepEqual(await runtime.sendMessage("session", "hello", { signal: controller.signal }), { reason: "cancelled" });
+});
+
+test("a provider session error fails the bounded turn", async () => {
+  const fake = engine([{ type: "session.error", data: { message: "provider unavailable" } }]);
+  await assert.rejects(sendBoundedNativeTurn(fake.port, "session", "hello", undefined, () => {}), /provider session failed/);
 });
