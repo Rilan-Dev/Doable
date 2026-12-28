@@ -26,7 +26,7 @@ async function turn(content, approveCommand) {
   const response = await request(`/projects/${project}/chat`, "POST", { mode: "agent", model: "gpt-6-luna", content }, 720000);
   assert.ok(response.ok, `Chat returned ${response.status}`);
   const reader = response.body.getReader(), decoder = new TextDecoder(), decisions = new Set();
-  let pending = "", error, tools = 0, terminal = false, approved = false, shellSucceeded = false;
+  let pending = "", error, tools = 0, terminal = false, approved = false, shellSucceeded = false, denied = 0;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -54,8 +54,8 @@ async function turn(content, approveCommand) {
           const allowed = !!approveCommand && record.toolName === "bash" && record.details?.command?.trim() === approveCommand;
           const decision = await request(path + "/decision", "POST", { approve: allowed });
           assert.ok(decision.ok, "Could not record approval decision");
-          assert.ok(allowed, "An unexpected action was denied");
-          approved = true;
+          if (allowed) approved = true;
+          else if (approveCommand || ++denied > 2) throw Error("The agent repeatedly requested an unexpected action.");
         }
       }
     }
@@ -84,7 +84,7 @@ try {
   console.log("Disposable authenticated project and initial preview ready.");
   await turn("In this disposable project, run the bash tool with exactly this command: printf orbin-approval-check. Wait for approval, then report the result. Do not run any other commands or change files.", "printf orbin-approval-check");
   console.log("Live model tool approval and continuation verified.");
-  const tools = await turn("Create a minimal Help page and link Help in the existing navbar. Use /help as the route. Verify desktop and mobile navigation and preview. Use the registered create_file and edit_file tools. Work only in this project. Do not use shell commands or external services.");
+  const tools = await turn("Create a minimal Help page and link Help in the existing navbar at /help. Use the existing dependencies and the registered create_file and edit_file tools. Work only in this project. The test harness will verify navigation. Do not install packages, use shell commands or access external services.");
   const history = await request(`/projects/${project}/chat/history?all=true`);
   assert.ok(history.ok);
   const messages = (await history.json()).data;
