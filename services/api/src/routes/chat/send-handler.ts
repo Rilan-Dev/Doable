@@ -668,7 +668,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           emitConfigTraces(state.traceCollector, resolvedModel, modelSource, resolvedProvider, providerSource, resolvedGithubToken, systemPrompt, projectContext);
 
           const sessionTools = withAgentToolJournal(
-            withAgentApprovals(await filterToolsForMode(allTools, mode), projectId, userId), projectId, userId);
+            withAgentApprovals(await filterToolsForMode(allTools, mode), projectId, userId, mode, resumeApprovalId), projectId, userId);
           logToolManifest(allTools, sessionTools, mode, projectId, state.traceCollector);
 
           const toolProgress = createToolProgressCallbacks(stream, state, state.traceCollector, recordAssistantToolCall, projectId);
@@ -775,7 +775,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
                 console.log(`[Chat] Session/engine lost for ${projectId}: ${msg.slice(0, 80)}`);
                 state.traceCollector?.onSessionEvict(sessionId!, `session_lost:${msg.slice(0, 80)}`);
                 stream.writeSSE({ data: JSON.stringify({ type: "status", data: { phase: "reconnecting", message: "Reconnecting to AI..." } }) }).catch(() => {});
-                const recreated = await recreateSession(projectId, userId, sessionKey, mode, resolvedModel, resolvedProvider, resolvedGithubToken, projectPath, systemPrompt, toolProgress, state.traceCollector, workspaceId, dbSessionId, skillDirectories);
+                const recreated = await recreateSession(projectId, userId, sessionKey, mode, resolvedModel, resolvedProvider, resolvedGithubToken, projectPath, systemPrompt, toolProgress, state.traceCollector, workspaceId, dbSessionId, skillDirectories, resumeApprovalId);
                 sessionId = recreated.sessionId;
                 currentEngine = recreated.engine;
                 await sendNative(sessionId, augmentedContent, fileAttachments.length > 0 ? fileAttachments : undefined);

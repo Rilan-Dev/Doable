@@ -18,6 +18,7 @@ import type {
   CopilotSessionConfig,
 } from "../engine-types.js";
 import { AgentRuntimeTimeoutError } from "../runtime/agent-runtime.js";
+import { isJournaledOrReadOnlyTool } from "../../routes/chat/agent-approval-policy.js";
 
 export { type CopilotEngineConfig, type CopilotSessionConfig } from "../engine-types.js";
 
@@ -281,6 +282,10 @@ export class CopilotEngine {
           : {}),
         hooks: {
           onPreToolUse: async (input: { toolName: string; toolArgs: unknown }) => {
+            if (config.tools && !isJournaledOrReadOnlyTool(input.toolName, config.tools)) {
+              return { permissionDecision: "deny" as const, permissionDecisionReason:
+                "Use Orbin's registered tools for changes and commands. Use create_file or edit_file for source edits and bash for approved commands." };
+            }
             // Rewrite file paths BEFORE the SDK permission
             // check fires so /app/* and relative paths both land as
             // absolute paths inside the project directory. Without this,
@@ -376,6 +381,10 @@ export class CopilotEngine {
         skillDirectories: config?.skillDirectories ?? [],
         hooks: {
             onPreToolUse: async (input: { toolName: string; toolArgs: unknown }) => {
+              if (config?.tools && !isJournaledOrReadOnlyTool(input.toolName, config.tools)) {
+                return { permissionDecision: "deny" as const, permissionDecisionReason:
+                  "Use Orbin's registered tools for changes and commands. Use create_file or edit_file for source edits and bash for approved commands." };
+              }
               // See createSession() above for the rationale.
               const rewritten = maybeRewriteToolArgs(input.toolName, input.toolArgs, config?.workingDirectory);
               const effectiveArgs = rewritten ?? input.toolArgs;

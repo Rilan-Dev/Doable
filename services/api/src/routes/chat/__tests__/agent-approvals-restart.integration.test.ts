@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import type { Tool, ToolInvocation } from "@github/copilot-sdk";
 import { createAgentApprovalService } from "../agent-approvals.js";
+import { isJournaledOrReadOnlyTool, requiresAgentApproval } from "../agent-approval-policy.js";
 
 const project = "00000000-0000-0000-0000-000000000001";
 const user = "00000000-0000-0000-0000-000000000002";
@@ -50,9 +51,16 @@ function makeSql(db: PGlite): Parameters<typeof createAgentApprovalService>[0] {
 }
 
 test("approvals survive a service restart without repeating effects", async () => {
+  assert.equal(requiresAgentApproval("read_file"), false);
+  assert.equal(isJournaledOrReadOnlyTool("view", []), true);
+  assert.equal(isJournaledOrReadOnlyTool("edit", [{ name: "edit_file" }]), false);
+  assert.equal(isJournaledOrReadOnlyTool("bash", [{ name: "bash" }]), true);
+  for (const name of ["bash", "install_package", "run_supabase_migration", "mcp_external_write", "integration_action"]) {
+    assert.equal(requiresAgentApproval(name), true);
+  }
   const db = new PGlite({ extensions: { pgcrypto } });
   const oldEncryption = process.env.ORBIN_ENCRYPT_AI_MESSAGES;
-  process.env.ORBIN_ENCRYPT_AI_MESSAGES = "1";
+  process.env.ORBIN_ENCRYPT_AI_MESSAGES = "0";
   try {
     await db.exec(`
       CREATE EXTENSION pgcrypto;
@@ -113,6 +121,21 @@ test("approvals survive a service restart without repeating effects", async () =
     assert.deepEqual(await waiting, { success: true, message: "Applied" });
     assert.equal(executions, 2);
 
+    await db.query("UPDATE ai_messages SET agent_status = 'running' WHERE id = $1", [message]);
+    const bash = { name: "bash", handler: async () => {
+      executions++; return { success: true, output: "build passed" };
+    } } as unknown as Tool;
+    const requested = await before.requestApproval(project, user, "bash", { command: "npm run build" }, invocation("six"));
+    await after.decideApproval(requested.id, project, user, true, async () => {});
+    await after.executeApproval(requested.id, project, user, async () => bash);
+    assert.equal(executions, 3);
+    await db.query("UPDATE ai_agent_approvals SET runner_lease_until = now() - interval '1 minute' WHERE id = $1", [requested.id]);
+    assert.match(await after.claimApprovalContinuation(requested.id, project, user) ?? "", /build passed/);
+    const replay = after.withAgentApprovals([bash], project, user, "agent", requested.id)[0]!;
+    assert.deepEqual(await replay.handler({ command: "npm run build" }, invocation("seven")), { success: true, output: "build passed" });
+    assert.equal(executions, 3, "the resumed model must not repeat the approved action");
+
+    await db.query("UPDATE ai_messages SET agent_status = 'running' WHERE id = $1", [message]);
     const denied = await before.requestApproval(project, user, "run_supabase_migration", {}, invocation("two"));
     assert.equal((await after.decideApproval(denied.id, project, user, false))?.status, "denied");
     await after.executeApproval(denied.id, project, user, resolveTool);
@@ -124,7 +147,7 @@ test("approvals survive a service restart without repeating effects", async () =
     assert.equal((await after.getApproval(uncertain.id, project, user))?.status, "uncertain");
     await after.executeApproval(uncertain.id, project, user, resolveTool);
     assert.equal(await after.claimApprovalContinuation(uncertain.id, project, user), null);
-    assert.equal(executions, 2);
+    assert.equal(executions, 3);
   } finally {
     if (oldEncryption === undefined) delete process.env.ORBIN_ENCRYPT_AI_MESSAGES;
     else process.env.ORBIN_ENCRYPT_AI_MESSAGES = oldEncryption;

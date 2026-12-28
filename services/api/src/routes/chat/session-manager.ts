@@ -317,12 +317,13 @@ export async function recreateSession(
   workspaceId: string | undefined,
   dbSessionId: string | undefined,
   skillDirectories: string[] | undefined,
+  resumeApprovalId?: string,
 ) {
   const manager = getCopilotManager();
   const currentEngine = await manager.getEngine(projectId, resolvedGithubToken);
   const freshTools = await createAllTools(projectId, workspaceId, userId);
   const recreationTools = withAgentToolJournal(
-    withAgentApprovals(await filterToolsForMode(freshTools, mode), projectId, userId), projectId, userId);
+    withAgentApprovals(await filterToolsForMode(freshTools, mode), projectId, userId, mode, resumeApprovalId), projectId, userId);
   const sessionId = await currentEngine.createSession({
     projectId, userId, model: resolvedModel, provider: resolvedProvider,
     workingDirectory: projectPath, systemPrompt, tools: recreationTools,
