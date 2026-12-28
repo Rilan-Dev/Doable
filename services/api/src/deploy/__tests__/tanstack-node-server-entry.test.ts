@@ -65,8 +65,12 @@ export { server as default };
       assert.equal(echo.status, 200);
       assert.deepEqual(await echo.json(), { method: "POST" });
     } finally {
-      proc?.kill("SIGKILL");
-      await rm(dir, { recursive: true, force: true });
+      if (proc && proc.exitCode === null && proc.signalCode === null) {
+        const closed = new Promise<void>(resolve => proc!.once("close", () => resolve()));
+        proc.kill("SIGKILL");
+        await closed;
+      }
+      await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
 });
 

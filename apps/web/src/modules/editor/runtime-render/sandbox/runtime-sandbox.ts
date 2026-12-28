@@ -199,7 +199,6 @@ function createLoader(files: Record<string, string>, registry: Record<string, un
       );
     };
 
-    // eslint-disable-next-line no-new-func
     new Function("require", "module", "exports", `${code ?? ""}\n//# sourceURL=runtime:///${path}`)(
       localRequire,
       mod,

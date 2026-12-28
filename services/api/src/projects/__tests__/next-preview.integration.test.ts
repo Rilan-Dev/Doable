@@ -2,7 +2,6 @@ import { it } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
 import { createServer as createHttpServer, request } from "node:http";
@@ -86,7 +85,9 @@ it("renders current Next source and navigates desktop and mobile in Chromium", {
   skip: !modules || !chromium ? "Set ORBIN_NEXT_SMOKE_MODULES and ORBIN_CHROMIUM to run" : false,
   timeout: 240000,
 }, async () => {
-  const root = mkdtempSync(join(tmpdir(), "orbin-next-browser-"));
+  // Next's webpack resolves real paths. A fixture on another Windows drive
+  // produces invalid ./D:/... imports for pnpm-linked dependencies.
+  const root = mkdtempSync(join(modules!, "..", ".orbin-next-browser-"));
   const children: ChildProcess[] = [];
   let stop = () => {};
   let browser: DevTools | undefined;
@@ -165,6 +166,9 @@ it("renders current Next source and navigates desktop and mobile in Chromium", {
     syncNextPreviewFile(root, "app/contact");
     write("app/page.tsx", page("Contact link", "/contact"));
     syncNextPreviewFile(root, "app/page.tsx");
+    // Wait for Next to observe the source change before navigating. A browser
+    // navigation during compilation can legitimately receive the previous page.
+    await waitFor(async () => (await fetch(base)).text(), s => s.includes("Contact link"), "compiled navigation link");
     await cdp.call("Page.navigate", { url: base });
     await waitFor(dom, s => s.includes("Contact link"), "new navigation link");
     await cdp.evaluate("document.querySelector('.mobile a').click()");
@@ -186,7 +190,7 @@ it("rebuilds the native Next preview and reloads the browser once per source cha
   skip: !modules || !chromium ? "Set ORBIN_NEXT_SMOKE_MODULES and ORBIN_CHROMIUM to run" : false,
   timeout: 300000,
 }, async () => {
-  const root = mkdtempSync(join(tmpdir(), "orbin-next-build-"));
+  const root = mkdtempSync(join(modules!, "..", ".orbin-next-build-"));
   const children: ChildProcess[] = [];
   let stopWatch = () => {};
   let browser: DevTools | undefined;

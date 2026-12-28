@@ -354,7 +354,6 @@ export function SeoTab({
             <div className="max-w-md overflow-hidden rounded-lg border bg-background">
               <div className="flex aspect-[1200/630] items-center justify-center bg-muted/40">
                 {fields.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={fields.image}
                     alt=""
