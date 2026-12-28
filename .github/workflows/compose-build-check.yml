@@ -5,6 +5,7 @@ on:
     branches:
       - preview-runtime-fix
       - orbin-deployment
+      - feature/orbin-agent-experience-20261227
     paths:
       - "services/api/**"
       - "services/ws/**"
@@ -42,7 +43,7 @@ jobs:
           echo 'CORS_ORIGINS=http://localhost:3000' >> "$RUNNER_TEMP/orbin-compose.env"
       - name: Build all Compose services
         working-directory: deployment/docker
-        run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" --parallel 1 --progress plain build
+        run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" --parallel 1 --progress plain build --build-arg ORBIN_EPHEMERAL_PNPM_STORE=1
       - name: Validate the Caddy configuration
         working-directory: deployment/docker
         run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" run --rm --no-deps caddy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null
