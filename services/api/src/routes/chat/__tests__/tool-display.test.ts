@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mapEventToSSE } from "../../../ai/sse-mapper.js";
 import { publicTimelinePart } from "../timeline-parts.js";
-import { publicToolOutput } from "../../../ai/tool-display.js";
+import { publicToolInput, publicToolOutput } from "../../../ai/tool-display.js";
 
 test("tool details retain useful fields and remove credentials from the public stream and history", () => {
   const call = mapEventToSSE({ type: "tool.execution_start", data: { toolName: "shell", toolCallId: "a",
@@ -22,4 +22,9 @@ test("tool details retain useful fields and remove credentials from the public s
 test("tool diagnostics include stderr and redact error payloads", () => {
   assert.equal(publicToolOutput({ stdout: "building", stderr: "failed" }), "building\nfailed");
   assert.equal(publicToolOutput({ error: "token=secret-value" }), "token=[redacted]");
+});
+
+test("approval details redact credentials and SQL password literals", () => {
+  const details = publicToolInput({ sql: "ALTER ROLE app PASSWORD 'private-value';", apiKey: "secret-key" });
+  assert.deepEqual(details, { sql: "ALTER ROLE app PASSWORD [redacted];" });
 });

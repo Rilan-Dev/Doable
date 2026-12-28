@@ -462,7 +462,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
         // handler awaits requestUserInput(); the emitter below surfaces it as
         // a `user_input_request` SSE event the frontend renders as a choice
         // card. Answered via POST /projects/:id/chat/user-input.
-        const unregisterUserInput = registerUserInputEmitter(projectId, (req) => {
+        const unregisterUserInput = registerUserInputEmitter(projectId, userId, (req) => {
           stream.writeSSE({ data: JSON.stringify({ type: "user_input_request", data: req }) }).catch(() => {});
         });
         const unregisterApproval = registerApprovalEmitter(projectId, userId, (approval) => {
@@ -928,7 +928,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           if (thinkingLoopWatchdog) clearInterval(thinkingLoopWatchdog);
           unregisterUserInput();
           unregisterApproval();
-          cancelUserInputsForProject(projectId);
+          cancelUserInputsForProject(projectId, userId);
           await handleStreamError(stream, state, err, projectId, keepAlive, softHeartbeat);
           // Mark buffer as done + record error so resume clients can surface it.
           flushBuffer(true, errMsg);
@@ -937,7 +937,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           releaseEngineResources?.();
           unregisterUserInput();
           unregisterApproval();
-          cancelUserInputsForProject(projectId);
+          cancelUserInputsForProject(projectId, userId);
           if (activeRequests.get(projectId) === activeRun) activeRequests.delete(projectId);
           await sql`DELETE FROM ai_active_streams WHERE project_id = ${projectId} AND message_id = ${messageId}`.catch(() => {});
         }

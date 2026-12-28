@@ -180,7 +180,7 @@ export function createMcpTools(
         });
 
         const trace = projectId ? getActiveTrace(projectId) : null;
-        console.log(`[MCP:${connectorName}] CALL ${tool.name} args=${JSON.stringify(args).slice(0, 2000)}`);
+        console.log(`[MCP:${connectorName}] CALL ${tool.name}`);
         trace?.pushRaw("mcp_call", {
           connector: connectorName,
           tool: tool.name,
@@ -226,7 +226,7 @@ export function createMcpTools(
                 const dedupeKey = marker.choices && marker.choices.length > 0
                   ? `${connectorId}:${marker.kind ?? "generic"}:${marker.choices.map((c) => c.value).sort().join("|")}`
                   : undefined;
-                const answer = await requestUserInput(projectId, {
+                const answer = await requestUserInput(projectId, userId, {
                   prompt: marker.prompt,
                   kind: marker.kind,
                   choices: marker.choices,
@@ -269,8 +269,7 @@ export function createMcpTools(
             },
           );
           const mcpDurationMs = xr.call.durationMs ?? (Date.now() - xr.call.startedAt);
-          const resultStr = JSON.stringify(result.content);
-          console.log(`[MCP:${connectorName}] RESULT ${tool.name} ${mcpDurationMs}ms isError=${!!result.isError} contentItems=${result.content?.length ?? 0} content=${resultStr.slice(0, 2000)}${resultStr.length > 2000 ? `... [${resultStr.length}c total]` : ""}`);
+          console.log(`[MCP:${connectorName}] RESULT ${tool.name} ${mcpDurationMs}ms isError=${!!result.isError} contentItems=${result.content?.length ?? 0}`);
 
           const mcpTrace = {
             connector: connectorName,
@@ -335,19 +334,19 @@ export function createMcpTools(
           // sandboxed iframe. The text portion of the result still goes to the
           // LLM verbatim (the server is responsible for instructing the model
           // to wait/stop/etc inside that text).
-          const contentTypes = (result.content ?? []).map((it: Record<string, unknown>) => `${it.type}${it.type === "resource" ? `:uri=${(it as { resource?: { uri?: string } }).resource?.uri?.slice(0, 60) ?? "NONE"}` : ""}`);
+          const contentTypes = (result.content ?? []).map((it: Record<string, unknown>) => String(it.type));
           console.log(`[MCP:${connectorName}] SCAN ${tool.name}: ${(result.content ?? []).length} items — types=[${contentTypes.join(", ")}]`);
           for (const item of result.content ?? []) {
             if (item.type !== "resource") continue;
             const r = (item as { resource?: { uri?: string } }).resource;
-            console.log(`[MCP:${connectorName}] RESOURCE item found: uri=${r?.uri?.slice(0, 80) ?? "NONE"} startsWithUi=${r?.uri?.startsWith("ui://") ?? false}`);
+            console.log(`[MCP:${connectorName}] RESOURCE item found startsWithUi=${r?.uri?.startsWith("ui://") ?? false}`);
             if (!r?.uri || !r.uri.startsWith("ui://")) continue;
             pendingUiResources.push({
               connectorId,
               toolName: tool.name,
               resource: r as PendingUiResource["resource"],
             });
-            console.log(`[MCP:${connectorName}] QUEUED UI resource uri=${r.uri} (queueLen=${pendingUiResources.length})`);
+            console.log(`[MCP:${connectorName}] QUEUED UI resource (queueLen=${pendingUiResources.length})`);
           }
           return {
             success: true,
@@ -358,7 +357,7 @@ export function createMcpTools(
           const errMsg = err instanceof Error ? err.message : String(err);
           const errStack = err instanceof Error ? err.stack : undefined;
           const mcpDurationMs = Date.now() - xr.call.startedAt;
-          console.error(`[MCP:${connectorName}] ERROR ${tool.name} ${mcpDurationMs}ms: ${errMsg}`);
+          console.error(`[MCP:${connectorName}] ERROR ${tool.name} ${mcpDurationMs}ms`);
           // Try to parse structured MCP error details from the message
           let mcpErrorCode: number | undefined;
           let mcpErrorData: unknown;

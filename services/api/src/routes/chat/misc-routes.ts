@@ -71,7 +71,7 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
     const value = typeof body.value === "string" ? body.value : "";
     const freeform = body.freeform === true;
     if (!requestId) return c.json({ ok: false, error: "requestId required" }, 400);
-    const accepted = resolveUserInput(requestId, value, freeform, projectId);
+    const accepted = resolveUserInput(requestId, value, freeform, projectId, c.get("userId"));
     // 409 (not 404) so the client can distinguish "already answered / expired"
     // from a bad route, and show a gentle "this prompt is no longer active".
     if (!accepted) return c.json({ ok: false, error: "no matching pending request" }, 409);

@@ -4,6 +4,7 @@ import type { AgentApproval, AgentApprovalStatus } from "@orbin/shared/types/age
 import { messageContentColumnAndValue, selectMessageContent } from "@orbin/db";
 import { sql } from "../../db/index.js";
 import { isRoleAtLeast, requireProjectAccess } from "../projects/helpers.js";
+import { publicToolInput } from "../../ai/tool-display.js";
 
 // Database identity is stable across retries. A new process never re-executes
 // an action whose execution was already claimed.
@@ -70,7 +71,7 @@ export async function getApproval(id: string, projectId: string, userId: string)
   const row = await findApproval(id, projectId, userId);
   if (!row) return null;
   const payload = JSON.parse(row.content) as Payload;
-  return { ...publicApproval(row, projectId, userId), details: payload.args };
+  return { ...publicApproval(row, projectId, userId), details: publicToolInput(payload.args) ?? {} };
 }
 
 export async function listMessageApprovals(ids: string[], projectId: string, userId: string) {

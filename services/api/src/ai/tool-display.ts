@@ -8,6 +8,7 @@ export function redactToolText(value: string, limit = MAX_TEXT): string {
     .replace(/\b(?:sk-[\w-]{10,}|gh[pousr]_[\w]{15,}|github_pat_[\w]{15,}|xox[baprs]-[\w-]{10,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b/g, "[redacted]")
     .replace(/(authorization\s*[:=]\s*(?:bearer\s+|basic\s+)?)[^\s,;"']+/gi, "$1[redacted]")
     .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|token)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1[redacted]")
+    .replace(/(\b(?:password|passwd)\s+)(?:'(?:''|[^'])*'|"(?:\\.|[^"])*")/gi, "$1[redacted]")
     .replace(/(https?:\/\/)[^/\s:@]+:[^/\s@]+@/gi, "$1[redacted]@")
     .slice(0, limit);
 }

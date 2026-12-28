@@ -62,6 +62,7 @@ interface PendingEntry {
    */
   waiters: ((result: UserInputResult) => void)[];
   projectId: string;
+  userId: string;
   dedupeKey?: string;
   createdAt: number;
   timer: ReturnType<typeof setTimeout>;
@@ -71,8 +72,10 @@ type Emitter = (event: UserInputRequestEvent) => void;
 
 const pending = new Map<string, PendingEntry>();
 const emitters = new Map<string, Emitter>();
-/** `${projectId}::${dedupeKey}` → requestId, for coalescing identical asks. */
+/** Scoped question key → requestId, for coalescing identical asks. */
 const dedupeIndex = new Map<string, string>();
+const scopeKey = (projectId: string, userId: string) => JSON.stringify([projectId, userId]);
+const questionKey = (projectId: string, userId: string, key: string) => JSON.stringify([projectId, userId, key]);
 
 /** Remove a pending entry and its dedupe index (does NOT resolve waiters). */
 function removePending(requestId: string): PendingEntry | undefined {
@@ -81,7 +84,7 @@ function removePending(requestId: string): PendingEntry | undefined {
   clearTimeout(entry.timer);
   pending.delete(requestId);
   if (entry.dedupeKey) {
-    const key = `${entry.projectId}::${entry.dedupeKey}`;
+    const key = questionKey(entry.projectId, entry.userId, entry.dedupeKey);
     if (dedupeIndex.get(key) === requestId) dedupeIndex.delete(key);
   }
   return entry;
@@ -95,10 +98,11 @@ const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
  * send-handler at the start of a turn; the returned function unregisters it
  * (guarding against clobbering a newer emitter for the same project).
  */
-export function registerUserInputEmitter(projectId: string, emit: Emitter): () => void {
-  emitters.set(projectId, emit);
+export function registerUserInputEmitter(projectId: string, userId: string, emit: Emitter): () => void {
+  const key = scopeKey(projectId, userId);
+  emitters.set(key, emit);
   return () => {
-    if (emitters.get(projectId) === emit) emitters.delete(projectId);
+    if (emitters.get(key) === emit) emitters.delete(key);
   };
 }
 
@@ -108,6 +112,7 @@ export function registerUserInputEmitter(projectId: string, emit: Emitter): () =
  */
 export function requestUserInput(
   projectId: string,
+  userId: string | undefined,
   opts: {
     prompt: string;
     kind?: string;
@@ -122,15 +127,15 @@ export function requestUserInput(
     dedupeKey?: string;
   },
 ): Promise<UserInputResult> {
-  const emit = emitters.get(projectId);
-  if (!emit) {
+  const emit = userId ? emitters.get(scopeKey(projectId, userId)) : undefined;
+  if (!emit || !userId) {
     // No live stream to surface the question on — don't hang the turn.
     return Promise.resolve({ cancelled: true, reason: "no_stream" });
   }
 
   // Coalesce onto an existing identical pending request, if any.
   if (opts.dedupeKey) {
-    const existingId = dedupeIndex.get(`${projectId}::${opts.dedupeKey}`);
+    const existingId = dedupeIndex.get(questionKey(projectId, userId, opts.dedupeKey));
     const existing = existingId ? pending.get(existingId) : undefined;
     if (existing) {
       return new Promise<UserInputResult>((resolve) => {
@@ -150,8 +155,8 @@ export function requestUserInput(
     // Never keep the process alive just for a pending question.
     if (typeof timer.unref === "function") timer.unref();
 
-    pending.set(requestId, { waiters: [resolve], projectId, dedupeKey: opts.dedupeKey, createdAt: Date.now(), timer });
-    if (opts.dedupeKey) dedupeIndex.set(`${projectId}::${opts.dedupeKey}`, requestId);
+    pending.set(requestId, { waiters: [resolve], projectId, userId, dedupeKey: opts.dedupeKey, createdAt: Date.now(), timer });
+    if (opts.dedupeKey) dedupeIndex.set(questionKey(projectId, userId, opts.dedupeKey), requestId);
 
     try {
       emit({
@@ -179,23 +184,24 @@ export function resolveUserInput(
   requestId: string,
   value: string,
   freeform = false,
-  projectId?: string,
+  projectId: string | undefined,
+  userId: string | undefined,
 ): boolean {
   const entry = pending.get(requestId);
   if (!entry) return false;
   // If a projectId was supplied (from the authed route), make sure it matches
   // so one project's answer can't resolve another's pending request.
-  if (projectId && entry.projectId !== projectId) return false;
+  if (!projectId || !userId || entry.projectId !== projectId || entry.userId !== userId) return false;
   removePending(requestId);
   for (const w of entry.waiters) w({ cancelled: false, value, freeform });
   return true;
 }
 
 /** Cancel any pending requests for a project (e.g. stream ended/aborted). */
-export function cancelUserInputsForProject(projectId: string): void {
+export function cancelUserInputsForProject(projectId: string, userId: string): void {
   for (const requestId of [...pending.keys()]) {
     const entry = pending.get(requestId);
-    if (!entry || entry.projectId !== projectId) continue;
+    if (!entry || entry.projectId !== projectId || entry.userId !== userId) continue;
     removePending(requestId);
     for (const w of entry.waiters) w({ cancelled: true, reason: "manual" });
   }
