@@ -15,6 +15,8 @@ export interface ChatStreamState {
   versionSha: string | undefined;
   pendingToolNames: string[];
   toolCallIdMap: Map<string, string>;
+  seenToolStarts: Set<string>;
+  seenToolEnds: Set<string>;
   lastCapturedMsgId: string | undefined;
   /** Raw SDK delta length for the current message, including private markers. */
   currentMessageDeltaLength: number;
@@ -102,6 +104,8 @@ export function createInitialState(): ChatStreamState {
     versionSha: undefined,
     pendingToolNames: [],
     toolCallIdMap: new Map(),
+    seenToolStarts: new Set(),
+    seenToolEnds: new Set(),
     lastCapturedMsgId: undefined,
     currentMessageDeltaLength: 0,
     assistantMessageId: undefined,

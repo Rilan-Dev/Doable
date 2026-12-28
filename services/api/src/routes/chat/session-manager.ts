@@ -12,6 +12,7 @@ import { modeToolQueries } from "@orbin/db";
 import { computeProviderFingerprint, canResumeProviderSession } from "./provider-continuation.js";
 import { configurationFingerprint } from "./session-configuration.js";
 import { withAgentApprovals } from "./agent-approvals.js";
+import { withAgentToolJournal } from "./agent-tool-journal.js";
 
 export function checkAndEvictOnConfigurationChange(
   sessionKey: string, fingerprint: string, trace: TraceCollector | null,
@@ -320,7 +321,8 @@ export async function recreateSession(
   const manager = getCopilotManager();
   const currentEngine = await manager.getEngine(projectId, resolvedGithubToken);
   const freshTools = await createAllTools(projectId, workspaceId, userId);
-  const recreationTools = withAgentApprovals(await filterToolsForMode(freshTools, mode), projectId, userId);
+  const recreationTools = withAgentToolJournal(
+    withAgentApprovals(await filterToolsForMode(freshTools, mode), projectId, userId), projectId, userId);
   const sessionId = await currentEngine.createSession({
     projectId, userId, model: resolvedModel, provider: resolvedProvider,
     workingDirectory: projectPath, systemPrompt, tools: recreationTools,
@@ -339,8 +341,8 @@ export async function recreateSession(
     }
   }
   if (dbSessionId) {
-    sql`UPDATE ai_sessions SET copilot_session_id = ${sessionId}, updated_at = now()
-        WHERE id = ${dbSessionId}`.catch(() => {});
+    await sql`UPDATE ai_sessions SET copilot_session_id = ${sessionId}, updated_at = now()
+        WHERE id = ${dbSessionId} AND project_id = ${projectId} AND user_id = ${userId}`;
   }
   return { sessionId, engine: currentEngine };
 }

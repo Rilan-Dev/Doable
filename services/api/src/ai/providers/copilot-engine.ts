@@ -17,6 +17,7 @@ import type {
   CopilotEngineConfig,
   CopilotSessionConfig,
 } from "../engine-types.js";
+import { AgentRuntimeTimeoutError } from "../runtime/agent-runtime.js";
 
 export { type CopilotEngineConfig, type CopilotSessionConfig } from "../engine-types.js";
 
@@ -526,7 +527,9 @@ export class CopilotEngine {
           : (gotFirstEvent ? EVENT_TIMEOUT_MS : INITIAL_TIMEOUT_MS);
         if (since > timeout) {
           try { onEvent?.({ type: "session.error", data: { message: `AI timed out — no response for ${Math.round(since / 1000)}s.` } } as SessionEvent); } catch {}
-          finish();
+          finish(new AgentRuntimeTimeoutError());
+          // Stop the underlying SDK work after settling the wait.
+          void this.abortSession(sessionId);
         }
       }, 5_000);
 

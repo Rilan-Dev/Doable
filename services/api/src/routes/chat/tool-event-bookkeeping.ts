@@ -48,8 +48,7 @@ const TOOL_END_EVENT_TYPES = new Set([
 /**
  * Process a single SDK event for tool-call bookkeeping. Increments
  * `state.toolCallCount`-equivalent state via `traceCollector.onToolStart` and
- * appends to `state.assistantToolCalls` via `recordAssistantToolCall`. Safe
- * to call on every event — non-tool events are ignored.
+ * appends to `state.assistantToolCalls` via `recordAssistantToolCall`.
  *
  * Returns `true` if this event was a tool start/end (so callers can branch
  * for additional UI work), `false` otherwise.
@@ -58,7 +57,7 @@ export function recordToolEventForTrace(
   state: ChatStreamState,
   event: Record<string, unknown>,
   recordAssistantToolCall: (name?: string, args?: unknown, toolCallId?: string) => void,
-): { handled: boolean; phase: "start" | "end" | null; toolName?: string; toolArgs?: Record<string, unknown> } {
+): { handled: boolean; phase: "start" | "end" | null; toolName?: string; toolArgs?: Record<string, unknown>; duplicate?: boolean } {
   const evtType = event.type as string | undefined;
   if (!evtType) return { handled: false, phase: null };
 
@@ -66,25 +65,32 @@ export function recordToolEventForTrace(
   if (!evtData) return { handled: false, phase: null };
 
   if (TOOL_START_EVENT_TYPES.has(evtType)) {
+    state.hadToolCalls = true;
+    const tcId = evtData.toolCallId as string | undefined;
+    if (tcId && (state.seenToolStarts.has(tcId) || state.seenToolEnds.has(tcId))) {
+      return { handled: true, phase: "start", duplicate: true };
+    }
     const tcName = (evtData.toolName ?? evtData.name) as string | undefined;
     if (!tcName) return { handled: true, phase: "start" };
+    if (tcId) state.seenToolStarts.add(tcId);
 
     // Some SDK channels wrap the real tool args under .arguments
     // ({ toolName, arguments: {...real args...}, toolCallId }); unwrap so
     // downstream code finds path/command directly.
     const toolArgs = ((evtData as { arguments?: Record<string, unknown> }).arguments ?? evtData) as Record<string, unknown>;
 
-    const tcId = evtData.toolCallId as string | undefined;
     if (tcId && tcName) state.toolCallIdMap.set(tcId, tcName);
 
     recordAssistantToolCall(tcName, toolArgs, tcId);
     state.traceCollector?.onToolStart(tcName, toolArgs);
-    state.hadToolCalls = true;
     return { handled: true, phase: "start", toolName: tcName, toolArgs };
   }
 
   if (TOOL_END_EVENT_TYPES.has(evtType)) {
+    state.hadToolCalls = true;
     const callId = evtData.toolCallId as string | undefined;
+    if (callId && state.seenToolEnds.has(callId)) return { handled: true, phase: "end", duplicate: true };
+    if (callId) state.seenToolEnds.add(callId);
     const tcName = (evtData.toolName ?? evtData.name ?? (callId ? state.toolCallIdMap.get(callId) : undefined)) as string | undefined;
     if (!tcName) return { handled: true, phase: "end" };
     attachToolOutcome(state, tcName, evtData);

@@ -12,7 +12,7 @@
  * The fix sets state.awaitingSupabaseProvision = true when provision_supabase
  * runs, and handleAutoContinue returns immediately when that flag is set (same
  * pattern as awaitingMcpWidget). These tests drive handleAutoContinue directly
- * and assert engine.sendMessage is NOT called when the flag is set, and IS
+ * and assert the continuation is NOT called when the flag is set, and IS
  * called in the otherwise-identical control where it isn't.
  *
  * Uses node:test (vitest isn't installed in this workspace).
@@ -40,20 +40,14 @@ function makeStream() {
 }
 
 // Engine stub that records whether the auto-continue nudge was sent.
-function makeEngine() {
+function makeSendTurn() {
   const calls: string[] = [];
   return {
     calls,
-    engine: {
-      sendMessage: async (_sessionId: string, prompt: string) => {
-        calls.push(prompt);
-        // Return without emitting events — the loop will re-evaluate and, since
-        // still no file-write tool calls were recorded, would continue. To keep
-        // the control test bounded we throw after the first call so the loop's
-        // catch breaks out. (The assertion only needs "was it called once".)
-        throw new Error("stop-after-first-nudge");
-      },
-    } as unknown as import("../../ai/providers/copilot.js").CopilotEngine,
+    sendTurn: async (prompt: string) => {
+      calls.push(prompt);
+      throw new Error("stop-after-first-nudge");
+    },
   };
 }
 
@@ -70,18 +64,16 @@ const BUILD_PROMPT = "Build me a notes app using Supabase to store the notes";
 
 test("auto-continue is SKIPPED while a Supabase provision dialog is pending", async () => {
   const { stream } = makeStream();
-  const { engine, calls } = makeEngine();
+  const { sendTurn, calls } = makeSendTurn();
   const state = buildIntentStateWithToolCall();
   state.awaitingSupabaseProvision = true; // the fix
 
   await handleAutoContinue(
     stream,
     state,
-    engine,
-    "session-1",
+    sendTurn,
     "project-deadbeef",
     "build",
-    () => {},
     BUILD_PROMPT,
   );
 
@@ -94,20 +86,18 @@ test("auto-continue is SKIPPED while a Supabase provision dialog is pending", as
 
 test("control: auto-continue DOES fire for the same state when no provision is pending", async () => {
   const { stream } = makeStream();
-  const { engine, calls } = makeEngine();
+  const { sendTurn, calls } = makeSendTurn();
   const state = buildIntentStateWithToolCall();
   state.awaitingSupabaseProvision = false; // baseline — gate open
 
-  await handleAutoContinue(
+  await assert.rejects(handleAutoContinue(
     stream,
     state,
-    engine,
-    "session-2",
+    sendTurn,
     "project-cafebabe",
     "build",
-    () => {},
     BUILD_PROMPT,
-  );
+  ), /stop-after-first-nudge/);
 
   assert.equal(
     calls.length,
@@ -123,18 +113,16 @@ test("control: auto-continue DOES fire for the same state when no provision is p
 
 test("the awaitingMcpWidget gate still skips auto-continue (unchanged behaviour)", async () => {
   const { stream } = makeStream();
-  const { engine, calls } = makeEngine();
+  const { sendTurn, calls } = makeSendTurn();
   const state = buildIntentStateWithToolCall();
   state.awaitingMcpWidget = true;
 
   await handleAutoContinue(
     stream,
     state,
-    engine,
-    "session-3",
+    sendTurn,
     "project-feedface",
     "build",
-    () => {},
     BUILD_PROMPT,
   );
 

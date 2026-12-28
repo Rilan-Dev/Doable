@@ -50,6 +50,10 @@ import type { TimelineWriter } from "./timeline-parts.js";
 import type { AgentTurnStatus } from "./agent-lifecycle.js";
 import { isRoleAtLeast, requireProjectAccess } from "../projects/helpers.js";
 import { withAgentApprovals, registerApprovalEmitter, claimApprovalContinuation } from "./agent-approvals.js";
+import { canRetryLostSession } from "./session-retry.js";
+import { withAgentToolJournal } from "./agent-tool-journal.js";
+import { sendBoundedNativeTurn } from "../../ai/runtime/native-orbin-runtime.js";
+import { AgentRuntimeLimitError, AgentRuntimeTimeoutError } from "../../ai/runtime/agent-runtime.js";
 
 /**
  * BUG-TRACE-002 instrumentation helper. Wraps a post-stream phase so the
@@ -663,7 +667,8 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           const projectPath = getProjectPath(projectId);
           emitConfigTraces(state.traceCollector, resolvedModel, modelSource, resolvedProvider, providerSource, resolvedGithubToken, systemPrompt, projectContext);
 
-          const sessionTools = withAgentApprovals(await filterToolsForMode(allTools, mode), projectId, userId);
+          const sessionTools = withAgentToolJournal(
+            withAgentApprovals(await filterToolsForMode(allTools, mode), projectId, userId), projectId, userId);
           logToolManifest(allTools, sessionTools, mode, projectId, state.traceCollector);
 
           const toolProgress = createToolProgressCallbacks(stream, state, state.traceCollector, recordAssistantToolCall, projectId);
@@ -745,35 +750,37 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
               (sid, reqId, action) => currentEngine.respondToExitPlanMode(sid, reqId, action).catch((e: unknown) => console.warn("[Chat] respondToExitPlanMode failed:", e instanceof Error ? e.message : e)),
               () => sessionId,
             );
+            const sendNative = async (sid: string, prompt: string, attachments?: typeof fileAttachments) => {
+              await sendBoundedNativeTurn(currentEngine, sid, prompt, attachments, processEvent);
+              for (const chunk of channelRouter.flush()) {
+                if (!chunk.content) continue;
+                if (chunk.type === "text") {
+                  const visible = sanitizeText(chunk.content);
+                  state.assistantContent += visible;
+                  await stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) });
+                } else if (chunk.type === "tool") {
+                  state.sawToolDelta = true;
+                }
+              }
+            };
             // Recovery uses the same provider, session, approval tools and
             // event pipeline as the original turn.
-            runAutoFix = (prompt) => currentEngine.sendMessage(sessionId!, prompt, undefined, processEvent);
+            runAutoFix = (prompt) => sendNative(sessionId!, prompt);
 
             try {
-              await currentEngine.sendMessage(sessionId!, augmentedContent, fileAttachments.length > 0 ? fileAttachments : undefined, processEvent);
+              await sendNative(sessionId!, augmentedContent, fileAttachments.length > 0 ? fileAttachments : undefined);
             } catch (err) {
               const msg = err instanceof Error ? err.message : String(err);
-              if (msg.includes("not found") || msg.includes("not started") || msg.includes("stopped")) {
+              if (canRetryLostSession(err, state)) {
                 console.log(`[Chat] Session/engine lost for ${projectId}: ${msg.slice(0, 80)}`);
                 state.traceCollector?.onSessionEvict(sessionId!, `session_lost:${msg.slice(0, 80)}`);
                 stream.writeSSE({ data: JSON.stringify({ type: "status", data: { phase: "reconnecting", message: "Reconnecting to AI..." } }) }).catch(() => {});
                 const recreated = await recreateSession(projectId, userId, sessionKey, mode, resolvedModel, resolvedProvider, resolvedGithubToken, projectPath, systemPrompt, toolProgress, state.traceCollector, workspaceId, dbSessionId, skillDirectories);
                 sessionId = recreated.sessionId;
                 currentEngine = recreated.engine;
-                await currentEngine.sendMessage(sessionId, augmentedContent, fileAttachments.length > 0 ? fileAttachments : undefined, processEvent);
+                await sendNative(sessionId, augmentedContent, fileAttachments.length > 0 ? fileAttachments : undefined);
               } else {
                 throw err;
-              }
-            }
-
-            for (const chunk of channelRouter.flush()) {
-              if (!chunk.content) continue;
-              if (chunk.type === "text") {
-                const visible = sanitizeText(chunk.content);
-                state.assistantContent += visible;
-                await stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) });
-              } else if (chunk.type === "tool") {
-                state.sawToolDelta = true;
               }
             }
 
@@ -792,10 +799,10 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             // Save pre-recovery content length to detect if auto-continue added anything
             const contentBeforeRecovery = state.assistantContent.length;
             await tracePhase(state, "auto_continue", () =>
-              handleAutoContinue(stream, state, currentEngine, sessionId!, projectId, mode, recordAssistantToolCall, content),
+              handleAutoContinue(stream, state, (prompt) => sendNative(sessionId!, prompt), projectId, mode, content),
             );
             await tracePhase(state, "empty_response_retry", () =>
-              handleEmptyResponseRetry(stream, state, currentEngine, sessionId!, projectId, augmentedContent, fileAttachments),
+              handleEmptyResponseRetry(stream, state, (prompt, attachments) => sendNative(sessionId!, prompt, attachments), projectId, augmentedContent, fileAttachments),
             );
 
             if (!state.hadToolCalls && state.sawToolDelta) {
@@ -915,7 +922,9 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
           const timelineComplete = await timeline?.finish() ?? false;
-          await setAgentTurnStatus(state.assistantMessageId, thinkingLoopAborted ? "timed_out" : "failed", timelineComplete).catch(() => {});
+          const failureStatus = thinkingLoopAborted || err instanceof AgentRuntimeTimeoutError
+            ? "timed_out" : err instanceof AgentRuntimeLimitError ? "blocked" : "failed";
+          await setAgentTurnStatus(state.assistantMessageId, failureStatus, timelineComplete).catch(() => {});
           if (thinkingLoopWatchdog) clearInterval(thinkingLoopWatchdog);
           unregisterUserInput();
           unregisterApproval();

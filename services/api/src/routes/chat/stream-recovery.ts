@@ -3,10 +3,6 @@
  */
 import type { SSEStreamingApi } from "hono/streaming";
 import type { ChatStreamState } from "./types.js";
-import type { CopilotEngine } from "../../ai/providers/copilot.js";
-import { mapEventToSSE, ChannelTokenRouter } from "../../ai/sse-mapper.js";
-import { sanitizeText } from "../../ai/tool-messages.js";
-import { recordToolEventForTrace } from "./tool-event-bookkeeping.js";
 
 const MAX_AUTO_CONTINUE = 6;
 const MAX_READ_ONLY_CYCLES = 3;
@@ -100,14 +96,13 @@ export function userWantsBuild(userMessage: string | undefined): boolean {
 export async function handleAutoContinue(
   stream: SSEStreamingApi,
   state: ChatStreamState,
-  engine: CopilotEngine,
-  sessionId: string,
+  sendTurn: (prompt: string) => Promise<void>,
   projectId: string,
   mode: string,
-  recordAssistantToolCall: (name?: string, args?: unknown) => void,
   userMessage?: string,
 ): Promise<void> {
   if (mode === "plan") return;
+  if (state.deferredError) return;
 
   // If the user's request was clearly informational ("read X", "what is Y?"),
   // don't push the model to start writing files. This was the source of the
@@ -231,55 +226,11 @@ export async function handleAutoContinue(
       const continuePrompt = isVisualEdit
         ? "You have the selector and the user's intent. Make the edit NOW with edit_file — modify the JSX/HTML for that exact element only. Do not read any more files. Apply the change in a single edit_file call. Reply with one short sentence describing what you changed."
         : "You explored the project and installed packages but haven't created any files yet. Continue building NOW — create all the files the user asked for. Do NOT stop until the app is working in the preview.";
-      const continueRouter = new ChannelTokenRouter();
-      const forwardVisible = (chunk: { type: string; content: string }) => {
-        if (chunk.type === "text" && chunk.content) {
-          const visible = sanitizeText(chunk.content);
-          state.assistantContent += visible;
-          stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) }).catch(() => {});
-        } else if (chunk.type === "tool") state.sawToolDelta = true;
-      };
-      await engine.sendMessage(
-        sessionId,
-        continuePrompt,
-        undefined,
-        (evt: import("@github/copilot-sdk").SessionEvent) => {
-          if (state.usageCollector) state.usageCollector.onUsageEvent(evt);
-          state.traceCollector?.onSdkEvent(evt as Record<string, unknown>);
-          // BUG-TRACE-001: route tool start/end through the same helper the
-          // main turn uses, so auto-continue's tool calls (read_file /
-          // edit_file etc.) increment `tool_call_count` and produce
-          // tool_start/tool_end trace events.  Previously this inline
-          // callback only matched `tool.execution_start` /
-          // `tool.execution_complete` / `tool.completed` — missing
-          // `tool.running` and `external_tool.completed`, which silently
-          // dropped MCP-channel tool events from the trace.
-          recordToolEventForTrace(state, evt as Record<string, unknown>, recordAssistantToolCall);
-          const sseData = mapEventToSSE(evt as Record<string, unknown>);
-          if (!sseData) return;
-          state.lastRealEventAt = Date.now();
-          // Suppress session.error during auto-continue — the loop handles recovery
-          if (sseData.type === "error") return;
-          if (sseData.type === "text_delta") {
-            const cleaned = typeof sseData.data === "string" ? sseData.data : "";
-            for (const chunk of continueRouter.process(cleaned)) forwardVisible(chunk);
-          } else if (sseData.type === "thinking") {
-            const t = typeof sseData.data === "string" ? sseData.data : "";
-            if (t) state.assistantThinking += t;
-            stream.writeSSE({ data: JSON.stringify(sseData) }).catch(() => {});
-          } else if (sseData.type === "tool_delta") {
-            state.sawToolDelta = true;
-            stream.writeSSE({ data: JSON.stringify(sseData) }).catch(() => {});
-          } else {
-            stream.writeSSE({ data: JSON.stringify(sseData) }).catch(() => {});
-          }
-        },
-      );
-      for (const chunk of continueRouter.flush()) forwardVisible(chunk);
+      await sendTurn(continuePrompt);
       console.log(`[Chat][${projectId.slice(0, 8)}] auto-continue ${autoContinueCount} done`);
     } catch (err) {
       console.warn(`[Chat][${projectId.slice(0, 8)}] auto-continue ${autoContinueCount} failed:`, err instanceof Error ? err.message : err);
-      break;
+      throw err;
     }
   }
 
@@ -304,99 +255,28 @@ export async function handleAutoContinue(
 export async function handleEmptyResponseRetry(
   stream: SSEStreamingApi,
   state: ChatStreamState,
-  engine: CopilotEngine,
-  sessionId: string,
+  sendTurn: (prompt: string, attachments?: Array<{ type: "file"; path: string; displayName?: string }>) => Promise<void>,
   projectId: string,
   augmentedContent: string,
   fileAttachments: Array<{ type: "file"; path: string; displayName?: string }>,
 ): Promise<void> {
   if (state.assistantContent || state.assistantThinking || state.hadToolCalls) return;
 
-  // If we already have a deferred error that indicates rate limiting,
-  // surface it immediately — retrying would just hit the same limit.
-  if (state.deferredError) {
-    const deferredLower = state.deferredError.toLowerCase();
-    const isRateLimit = deferredLower.includes("rate limit") || deferredLower.includes("429") || deferredLower.includes("quota") || deferredLower.includes("too many requests");
-    if (isRateLimit) {
-      console.warn(`[Chat][${projectId.slice(0, 8)}] empty response with rate limit error — skipping retry, surfacing error`);
-      await stream.writeSSE({
-        data: JSON.stringify({ type: "error", data: state.deferredError }),
-      });
-      state.deferredError = undefined; // consumed — don't emit again in send-handler
-      return;
-    }
-  }
+  // A provider error can hide an already dispatched side effect. Only retry
+  // a genuinely empty, successful response.
+  if (state.deferredError) return;
 
   console.warn(`[Chat][${projectId.slice(0, 8)}] empty response — auto-retrying once`);
   await stream.writeSSE({
     data: JSON.stringify({ type: "status", data: { phase: "retrying", message: "Model returned empty — retrying..." } }),
   });
 
-  let retryErrorMsg = "";
-  try {
-    const retryRouter = new ChannelTokenRouter();
-    await engine.sendMessage(
-      sessionId,
-      augmentedContent,
-      fileAttachments.length > 0 ? fileAttachments : undefined,
-      (retryEvent: import("@github/copilot-sdk").SessionEvent) => {
-        const rType = (retryEvent as Record<string, unknown>).type as string;
-        if (state.usageCollector) state.usageCollector.onUsageEvent(retryEvent);
-        const retrySseData = mapEventToSSE(retryEvent);
-        // Capture error events from retry attempt
-        if (retrySseData?.type === "error" && typeof retrySseData.data === "string") {
-          retryErrorMsg = retrySseData.data;
-        }
-        if (retrySseData?.type === "text_delta") {
-          state.lastRealEventAt = Date.now();
-          const rawDelta = typeof retrySseData.data === "string" ? retrySseData.data : "";
-          for (const chunk of retryRouter.process(rawDelta)) {
-            if (!chunk.content) continue;
-            if (chunk.type === "text") {
-              const visible = sanitizeText(chunk.content);
-              state.assistantContent += visible;
-              stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) }).catch(() => {});
-            } else if (chunk.type === "tool") {
-              state.sawToolDelta = true;
-            }
-          }
-        } else if (retrySseData?.type === "thinking") {
-          state.lastRealEventAt = Date.now();
-          // Private provider reasoning is not part of the public transcript.
-        } else if (retrySseData && retrySseData.type !== "done" && retrySseData.type !== "error") {
-          state.lastRealEventAt = Date.now();
-          if (retrySseData.type === "tool_call" || retrySseData.type === "tool_result") state.hadToolCalls = true;
-          stream.writeSSE({ data: JSON.stringify(retrySseData) }).catch(() => {});
-        }
-      },
-    );
-    for (const chunk of retryRouter.flush()) {
-      if (!chunk.content) continue;
-      if (chunk.type === "text") {
-        const visible = sanitizeText(chunk.content);
-        state.assistantContent += visible;
-        await stream.writeSSE({ data: JSON.stringify({ type: "text_delta", data: visible }) });
-      } else if (chunk.type === "tool") {
-        state.sawToolDelta = true;
-      }
-    }
-    console.log(`[Chat][${projectId.slice(0, 8)}] retry result — content: ${state.assistantContent.length}, thinking: ${state.assistantThinking.length}, tools: ${state.hadToolCalls}`);
-  } catch (retryErr) {
-    const errDetail = retryErr instanceof Error ? retryErr.message : String(retryErr);
-    console.warn(`[Chat][${projectId.slice(0, 8)}] retry failed:`, errDetail);
-    if (!retryErrorMsg) retryErrorMsg = errDetail;
-  }
+  await sendTurn(augmentedContent, fileAttachments.length > 0 ? fileAttachments : undefined);
+  console.log(`[Chat][${projectId.slice(0, 8)}] retry result — content: ${state.assistantContent.length}, thinking: ${state.assistantThinking.length}, tools: ${state.hadToolCalls}`);
 
   // If STILL empty, inform the user with the actual error details
   if (!state.assistantContent && !state.assistantThinking && !state.hadToolCalls) {
-    // Prefer: deferred error from event-processor > error from retry > generic fallback
-    const actualError = state.deferredError || retryErrorMsg || "";
-    const errorMessage = actualError
-      ? `AI provider error: ${actualError}`
-      : "The AI model returned an empty response. This may be a temporary provider issue — try again in a moment, or switch to a different model in AI Settings.";
-    await stream.writeSSE({
-      data: JSON.stringify({ type: "error", data: errorMessage }),
-    });
-    if (state.deferredError) state.deferredError = undefined; // consumed
+    throw new Error(state.deferredError ||
+      "The AI model returned an empty response. Try again or check the model configuration in AI Settings.");
   }
 }

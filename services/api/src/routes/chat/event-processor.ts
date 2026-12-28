@@ -61,6 +61,7 @@ export function createProcessEvent(
     // identical so auto-continue tool events still increment the trace
     // counter.)
     const toolEvt = recordToolEventForTrace(state, event as Record<string, unknown>, recordAssistantToolCall);
+    if (toolEvt.duplicate) return;
     if (toolEvt.handled && toolEvt.phase === "start" && toolEvt.toolName) {
       state.pendingToolNames.push(toolEvt.toolName);
       state.lastToolName = toolEvt.toolName;
