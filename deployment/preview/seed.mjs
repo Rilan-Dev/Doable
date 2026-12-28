@@ -1,5 +1,5 @@
 // Run inside the isolated preview API with ORBIN_PREVIEW_SEED=1. The password
-// and scoped relay token are read from mounted files and never printed.
+// and scoped relay token are read from stdin and never printed or mounted.
 import { readFileSync } from "node:fs";
 import { sql, closeDb } from "/app/services/api/src/db/index.ts";
 import { ENCRYPTION_KEY } from "/app/services/api/src/lib/secrets.ts";
@@ -12,8 +12,7 @@ if (process.env.ORBIN_PREVIEW_SEED !== "1" || db.hostname !== "postgres" || db.p
   throw Error("Refusing to seed outside the isolated preview database");
 }
 const email = "orbin-preview-owner@example.invalid";
-const password = readFileSync("/run/preview/owner-password", "utf8").trim();
-const relayToken = readFileSync("/run/preview/relay-token", "utf8").trim();
+const { password, relayToken } = JSON.parse(readFileSync(0, "utf8"));
 if (password.length < 32 || relayToken.length < 32) throw Error("Invalid preview credentials");
 try {
   const register = await fetch("http://127.0.0.1:4000/auth/register", {

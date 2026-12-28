@@ -68,8 +68,6 @@ services:
       - api_thumbnails:/app/services/api/thumbnails
       - copilot_sessions:/home/node/.copilot/session-state
       - sites:/data/sites
-      - ./relay-token:/run/preview/relay-token:ro,z
-      - ./owner-password:/run/preview/owner-password:ro,z
     security_opt:
       - no-new-privileges:true
       - seccomp=${ORBIN_SECCOMP_FILE:?required}
