@@ -40,9 +40,10 @@ function CodeBlock({ text, diff = false }: { text: string; diff?: boolean }) {
   </div>;
 }
 
-function FileLink({ path, projectId }: { path: string; projectId: string }) {
+function FileLink({ path, projectId, onOpen }: { path: string; projectId: string; onOpen?: (path: string) => void }) {
   const [error, setError] = useState(false);
   async function open() {
+    if (onOpen) { onOpen(path); return; }
     try {
       const result = await apiFetch<{ data?: { content?: string } }>("/projects/" + projectId + "/files/" + encodeURIComponent(path));
       const store = useEditorStore.getState();
@@ -69,8 +70,8 @@ function toolInputText(input: Record<string, unknown>): { text: string; diff: bo
   return { text: JSON.stringify(input, null, 2), diff: false };
 }
 
-function ToolRow({ part, related, projectId, streaming }: {
-  part: ToolPart; related?: ToolPart; projectId?: string | null; streaming?: boolean;
+function ToolRow({ part, related, projectId, streaming, onOpenFile }: {
+  part: ToolPart; related?: ToolPart; projectId?: string | null; streaming?: boolean; onOpenFile?: (path: string) => void;
 }) {
   const call = part.type === "tool_call";
   const result = call ? related : part;
@@ -88,13 +89,13 @@ function ToolRow({ part, related, projectId, streaming }: {
       <span className="min-w-0 break-all font-medium text-foreground">{part.data.name}</span>
       {part.data.serverName && <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">MCP · {part.data.serverName}</span>}
       <span className={"inline-flex items-center gap-1 text-muted-foreground " + (failed ? "text-red-500" : "")}>
-        {result ? failed ? <XCircle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" /> :
+        {result ? failed ? <XCircle className="h-3.5 w-3.5" /> : result.data.success === true ? <CheckCircle2 className="h-3.5 w-3.5" /> : null :
           streaming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
         {call ? status : failed ? "Result failed" : "Result"}
       </span>
       {duration !== undefined && <span className="text-muted-foreground">{duration < 1000 ? duration + " ms" : (duration / 1000).toFixed(1) + " s"}</span>}
     </div>
-    {path && <div className="mt-1 text-muted-foreground">{projectId && safePath ? <FileLink path={path} projectId={projectId} /> : path}</div>}
+    {path && <div className="mt-1 text-muted-foreground">{projectId && safePath ? <FileLink path={path} projectId={projectId} onOpen={onOpenFile} /> : path}</div>}
     {part.data.friendlyMessage && !call && <p className="mt-1 text-muted-foreground">{part.data.friendlyMessage}</p>}
     {(code || output) && <details className="mt-2">
       <summary className="flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground">
@@ -109,9 +110,9 @@ function ToolRow({ part, related, projectId, streaming }: {
 }
 
 /** Project the same ordered parts during streaming and after history reload. */
-export function AgentTimeline({ parts, approvals, projectId, onResume, streaming }: {
+export function AgentTimeline({ parts, approvals, projectId, onResume, streaming, onOpenFile }: {
   parts: AgentTimelinePart[]; approvals?: AgentApproval[]; projectId?: string | null;
-  onResume?: (id: string) => void; streaming?: boolean;
+  onResume?: (id: string) => void; streaming?: boolean; onOpenFile?: (path: string) => void;
 }) {
   const tools = useMemo(() => {
     const calls = new Map<string, ToolPart>(), results = new Map<string, ToolPart>();
@@ -135,7 +136,7 @@ export function AgentTimeline({ parts, approvals, projectId, onResume, streaming
       }
       const id = part.data.toolCallId;
       const related = id ? (part.type === "tool_call" ? tools.results.get(id) : tools.calls.get(id)) : undefined;
-      return <ToolRow key={part.seq} part={part} related={related} projectId={projectId} streaming={streaming} />;
+      return <ToolRow key={part.seq} part={part} related={related} projectId={projectId} streaming={streaming} onOpenFile={onOpenFile} />;
     })}
   </div>;
 }
