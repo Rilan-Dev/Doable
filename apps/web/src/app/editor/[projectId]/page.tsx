@@ -2116,6 +2116,7 @@ function EditorPageInner() {
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const importRepairRef = useRef<string | null>(null);
   // True only while this tab owns an active SSE stream reader.
   // Prevents periodic DB history sync from overwriting live streamed content.
   const localStreamActiveRef = useRef(false);
@@ -4381,6 +4382,12 @@ function EditorPageInner() {
 
   // Stop streaming handler
   const handleStopStreaming = useCallback(() => {
+    if (importRepairRef.current === resolvedProjectId) {
+      importRepairRef.current = null;
+      try { sessionStorage.removeItem(importRecoveryKey(resolvedProjectId)); } catch {}
+      setScaffoldError("Automatic preview repair stopped.");
+      setScaffoldStatus("error");
+    }
     abortRef.current?.abort();
     abortRef.current = null;
     localStreamActiveRef.current = false;
@@ -4409,7 +4416,7 @@ function EditorPageInner() {
     setLiveStatus("");
     setIsFirstGeneration(false);
     setHasActiveToolCalls(false);
-  }, []);
+  }, [resolvedProjectId]);
 
   // Toggle feedback on a message
   const handleFeedback = useCallback((msgId: string, type: "up" | "down") => {
@@ -4589,7 +4596,6 @@ function EditorPageInner() {
   // A newly imported project may need a targeted source repair before its
   // first build. Persist the attempt before starting the agent so refreshes
   // cannot repeatedly spend credits or replay the same repair.
-  const importRepairRef = useRef<string | null>(null);
   useEffect(() => () => { importRepairRef.current = null; }, [resolvedProjectId]);
   useEffect(() => {
     if (scaffoldStatus === "ready") {
@@ -4872,9 +4878,10 @@ function EditorPageInner() {
 
     if (scaffoldStatus === "error") {
       const rawErr = scaffoldError ?? "";
+      const repairStopped = rawErr === "Automatic preview repair stopped.";
       const cleanErr = rawErr.replace(/\x1b\[[0-9;]*m/g, "");
       const exitMatch = cleanErr.match(/exit(?:ed)?\s+(?:with\s+code\s+)?(-?\d+)/i);
-      const summary = exitMatch
+      const summary = repairStopped ? rawErr : exitMatch
         ? `Preview failed to start (exit code ${exitMatch[1]}).`
         : (previewDiagnostic?.explanation ?? "Preview failed to start.");
       const hasLogs = cleanErr.trim().length > 0;
@@ -4889,7 +4896,7 @@ function EditorPageInner() {
             <AlertCircle className="h-7 w-7 text-red-400" />
           </div>
           <h3 className="text-sm font-medium text-red-300 mb-2">
-            {previewDiagnostic?.stage === "compilation" ? "Compilation failed" : "Preview failed to start"}
+            {repairStopped ? "Repair stopped" : previewDiagnostic?.stage === "compilation" ? "Compilation failed" : "Preview failed to start"}
           </h3>
           <p className="text-[13px] text-muted-foreground max-w-sm mb-4">
             {summary}

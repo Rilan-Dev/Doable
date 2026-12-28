@@ -13,6 +13,8 @@ const root = fileURLToPath(new URL("../../../../../../", import.meta.url));
 const web = resolve(root, "apps/web");
 const requireWeb = createRequire(resolve(web, "package.json"));
 const project = "11111111-1111-4111-8111-111111111111";
+const importProject = "22222222-2222-4222-8222-222222222222";
+const cancelProject = "33333333-3333-4333-8333-333333333333";
 const user = { id: "test-user", email: "test@example.invalid", displayName: "Test user", avatarUrl: null };
 const parts = [
   { seq: 1, at: 1, type: "text", data: "Inspecting the project." },
@@ -37,11 +39,11 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Run against a built web app and an isolated, synthetic API. This verifies
 // the real editor sidebar, its SSE parser and history restoration in Chromium.
-test("editor sidebar streams and restores ordered parts after refresh", {
+test("editor streams, restores, repairs imports and stops cancelled repairs", {
   skip: process.env.ORBIN_EDITOR_SMOKE !== "1" || !process.env.ORBIN_CHROMIUM,
   timeout: 180_000,
 }, async () => {
-  let history = [], chatRequests = 0;
+  let history = [], chatRequests = 0, importScaffolds = 0, importChats = 0, cancelScaffolds = 0, cancelChats = 0;
   const api = createServer(async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Headers", "authorization,content-type");
@@ -53,6 +55,21 @@ test("editor sidebar streams and restores ordered parts after refresh", {
     if (path === "/setup/status") return json({ setupCompleted: true });
     if (path.endsWith("/chat/history")) return json({ data: history });
     if (path.endsWith("/chat/status") || path.endsWith("/ai-status")) return json({ active: false });
+    if (path === "/projects/" + importProject + "/scaffold" || path === "/projects/" + cancelProject + "/scaffold") {
+      const count = path.includes(importProject) ? ++importScaffolds : ++cancelScaffolds;
+      if (path.includes(importProject) && count > 3) return json({ data: { previewUrl: apiUrl + "/preview" } });
+      const message = "Compilation error " + count;
+      return json({ data: { previewError: { code: "PREVIEW_COMPILE_FAILED", stage: "compilation", message,
+        explanation: message, file: "src/app.tsx", logs: message, resolution: "Repair source" } } });
+    }
+    if ((path === "/projects/" + importProject + "/chat" || path === "/projects/" + cancelProject + "/chat") && req.method === "POST") {
+      const cancelled = path.includes(cancelProject);
+      if (cancelled) cancelChats++; else importChats++;
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      res.write("data: " + JSON.stringify({ type: "status", data: { message: "Repairing" } }) + "\n\n");
+      if (!cancelled) { await sleep(500); res.end("data: [DONE]\n\n"); }
+      return;
+    }
     if (path.endsWith("/scaffold") || path.endsWith("/preview-url")) return json({ data: { previewUrl: apiUrl + "/preview", url: apiUrl + "/preview", running: true } });
     if (path === "/preview") { res.writeHead(200, { "content-type": "text/html" }).end("<h1>Preview</h1>"); return; }
     if (path === "/projects/" + project + "/chat" && req.method === "POST") {
@@ -158,6 +175,25 @@ test("editor sidebar streams and restores ordered parts after refresh", {
       .find(el => el.textContent.trim() === "chat").click());
     await page.waitForFunction(checkRows, { timeout: 10_000 });
     assert.equal(chatRequests, 1, "refresh must not execute another turn");
+    await page.setViewport({ width: 1280, height: 800 });
+    await page.evaluate(id => sessionStorage.setItem("orbin_import_preview_" + id, JSON.stringify({ attempts: 0, signatures: [] })), importProject);
+    await page.goto(webUrl + "/editor/" + importProject, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.textContent.includes("Repairing the imported project preview"), { timeout: 30_000 });
+    await page.waitForSelector('iframe[title="App Preview"][src*="/preview"]', { timeout: 60_000 });
+    assert.equal(importChats, 3, "distinct failures should be repaired in order");
+    assert.equal(importScaffolds, 4);
+    assert.equal(await page.evaluate(id => sessionStorage.getItem("orbin_import_preview_" + id), importProject), null);
+    await page.evaluate(id => sessionStorage.setItem("orbin_import_preview_" + id, JSON.stringify({ attempts: 0, signatures: [] })), cancelProject);
+    await page.goto(webUrl + "/editor/" + cancelProject, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('button[title="Stop generation"]', { timeout: 30_000 });
+    for (let i = 0; i < 100 && !cancelChats; i++) await sleep(100);
+    assert.equal(cancelChats, 1, "the repair request must start before cancellation");
+    await page.click('button[title="Stop generation"]');
+    await page.waitForFunction(() => document.body.textContent.includes("Automatic preview repair stopped"), { timeout: 10_000 });
+    await sleep(1000);
+    assert.equal(cancelChats, 1);
+    assert.equal(cancelScaffolds, 1, "cancelled repair must not restart preview");
+    assert.equal(await page.evaluate(id => sessionStorage.getItem("orbin_import_preview_" + id), cancelProject), null);
   } finally {
     if (browser) await browser.close();
     if (child.pid && child.exitCode === null) {

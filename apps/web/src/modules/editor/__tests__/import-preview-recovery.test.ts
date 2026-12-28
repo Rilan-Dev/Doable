@@ -5,13 +5,16 @@ import { nextImportPreviewRepair, readImportPreviewRecovery, importRecoveryKey }
 const empty = { attempts: 0, signatures: [] };
 const compile = { code: "PREVIEW_COMPILE_FAILED", stage: "compilation", message: "SyntaxError", file: "src/app.tsx" };
 
-test("import recovery retries distinct repairable failures at most twice", () => {
+test("import recovery continues through distinct failures and stops repeated errors", () => {
   const first = nextImportPreviewRepair(empty, compile);
   assert.ok(first);
   assert.equal(nextImportPreviewRepair(first, compile), null);
   const second = nextImportPreviewRepair(first, { ...compile, message: "Cannot find module" });
   assert.ok(second);
-  assert.equal(nextImportPreviewRepair(second, { ...compile, message: "Another error" }), null);
+  const third = nextImportPreviewRepair(second, { ...compile, message: "Another error" });
+  assert.ok(third);
+  assert.equal(nextImportPreviewRepair(third, compile), null);
+  assert.equal(nextImportPreviewRepair(third, { ...compile, message: "Cannot find module" }), null);
   assert.equal(nextImportPreviewRepair(empty, { ...compile, stage: "configuration" }), null);
   assert.equal(nextImportPreviewRepair(empty, { ...compile, stage: "startup" }), null);
   assert.ok(nextImportPreviewRepair(empty, { ...compile, stage: "startup", dependency: "native-addon" }));
