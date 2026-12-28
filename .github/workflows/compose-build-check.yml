@@ -97,7 +97,7 @@ jobs:
           "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 300 api
           "${compose[@]}" exec -T -e ORBIN_AGENT_RESTART_TEST=1 api node --import tsx "$check" resume
       - name: Export the verified release images
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/orbin-deployment' && contains(github.event.head_commit.message, '[release-images]') }}
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/orbin-deployment' || github.ref == 'refs/heads/feature/orbin-agent-experience-20261227') && contains(github.event.head_commit.message, '[release-images]') }}
         working-directory: deployment/docker
         shell: bash
         run: |
@@ -117,7 +117,7 @@ jobs:
           cd "$RUNNER_TEMP"
           sha256sum orbin-release-images.tar.gz > orbin-release-images.sha256
       - name: Upload verified release images
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/orbin-deployment' && contains(github.event.head_commit.message, '[release-images]') }}
+        if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/orbin-deployment' || github.ref == 'refs/heads/feature/orbin-agent-experience-20261227') && contains(github.event.head_commit.message, '[release-images]') }}
         uses: actions/upload-artifact@v4
         with:
           name: orbin-release-images-${{ github.sha }}
