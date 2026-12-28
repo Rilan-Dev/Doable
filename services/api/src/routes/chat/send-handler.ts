@@ -50,6 +50,7 @@ import type { TimelineWriter } from "./timeline-parts.js";
 import type { AgentTurnStatus } from "./agent-lifecycle.js";
 import { isRoleAtLeast, requireProjectAccess } from "../projects/helpers.js";
 import { withAgentApprovals, registerApprovalEmitter, claimApprovalContinuation } from "./agent-approvals.js";
+import { claimAgentStream } from "./agent-stream-lease.js";
 import { canRetryLostSession } from "./session-retry.js";
 import { withAgentToolJournal } from "./agent-tool-journal.js";
 import { sendBoundedNativeTurn } from "../../ai/runtime/native-orbin-runtime.js";
@@ -363,13 +364,9 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
       // so /chat/status can hand it to clients that want to resume via
       // /chat/stream-resume after a refresh/disconnect.
       const messageId = crypto.randomUUID();
-      const [streamClaim] = await sql`INSERT INTO ai_active_streams (project_id, message_id, user_id, heartbeat_at)
-        VALUES (${projectId}, ${messageId}, ${userId}, now())
-        ON CONFLICT (project_id) DO UPDATE SET message_id = EXCLUDED.message_id, user_id = EXCLUDED.user_id,
-          assistant_message_id = NULL, started_at = now(), heartbeat_at = now()
-        WHERE ai_active_streams.heartbeat_at < now() - interval '2 minutes'
-        RETURNING message_id`;
-      if (!streamClaim) return c.json({ error: "An agent turn is already running for this project." }, 409);
+      if (!await claimAgentStream(sql, projectId, userId, messageId, resumeApprovalId)) {
+        return c.json({ error: "An agent turn is already running for this project." }, 409);
+      }
       const continuation = resumeApprovalId
         ? await claimApprovalContinuation(resumeApprovalId, projectId, userId) : undefined;
       if (resumeApprovalId && !continuation) {
