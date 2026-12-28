@@ -1,8 +1,9 @@
 import { it } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { createServer as createHttpServer, request } from "node:http";
 import { prepareNextPreview, syncNextPreviewFile, watchNextPreview, nextPreviewFlags } from "../next-preview-workspace.js";
@@ -17,8 +18,20 @@ async function closeChild(child?: ChildProcess): Promise<void> {
   await new Promise<void>(resolve => {
     const timer = setTimeout(() => { child.kill("SIGKILL"); resolve(); }, 5000);
     child.once("close", () => { clearTimeout(timer); resolve(); });
-    child.kill("SIGTERM");
+    if (process.platform === "win32" && child.pid) {
+      spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    } else child.kill("SIGTERM");
   });
+}
+
+// Chrome's crash handler can briefly retain files on Windows. Keep its profile
+// outside the source fixture and clean it up separately after shutdown.
+function removeBrowserProfile(path: string) {
+  if (dirname(resolve(path)) !== resolve(tmpdir()) || !basename(path).startsWith("orbin-chrome-")) {
+    throw new Error("Unexpected browser profile path.");
+  }
+  try { rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+  catch { console.warn("[Next smoke] Browser profile remains locked in the temporary directory."); }
 }
 
 async function waitFor<T>(read: () => Promise<T>, valid: (value: T) => boolean, label: string): Promise<T> {
@@ -88,6 +101,7 @@ it("renders current Next source and navigates desktop and mobile in Chromium", {
   // Next's webpack resolves real paths. A fixture on another Windows drive
   // produces invalid ./D:/... imports for pnpm-linked dependencies.
   const root = mkdtempSync(join(modules!, "..", ".orbin-next-browser-"));
+  const profile = mkdtempSync(join(tmpdir(), "orbin-chrome-"));
   const children: ChildProcess[] = [];
   let stop = () => {};
   let browser: DevTools | undefined;
@@ -126,7 +140,7 @@ it("renders current Next source and navigates desktop and mobile in Chromium", {
     const debugPort = await freePort();
     mkdirSync(join(root, ".orbin"));
     capture(spawn(chromium!, ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
-      "--no-first-run", `--user-data-dir=${join(root, ".orbin", "chrome-profile")}`,
+      "--no-first-run", `--user-data-dir=${profile}`,
       `--remote-debugging-port=${debugPort}`, "about:blank"], { stdio: "pipe" }));
     const debug = `http://127.0.0.1:${debugPort}`;
     const target = await waitFor(async () => {
@@ -182,6 +196,7 @@ it("renders current Next source and navigates desktop and mobile in Chromium", {
     browser?.close();
     stop();
     await Promise.all(children.map(closeChild));
+    removeBrowserProfile(profile);
     rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   }
 });
@@ -191,6 +206,7 @@ it("rebuilds the native Next preview and reloads the browser once per source cha
   timeout: 300000,
 }, async () => {
   const root = mkdtempSync(join(modules!, "..", ".orbin-next-build-"));
+  const profile = mkdtempSync(join(tmpdir(), "orbin-chrome-"));
   const children: ChildProcess[] = [];
   let stopWatch = () => {};
   let browser: DevTools | undefined;
@@ -284,7 +300,7 @@ it("rebuilds the native Next preview and reloads the browser once per source cha
     const debugPort = await freePort();
     mkdirSync(join(root, ".orbin"));
     const chrome = spawn(chromium!, ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
-      "--no-first-run", `--user-data-dir=${join(root, ".orbin", "chrome")}`,
+      "--no-first-run", `--user-data-dir=${profile}`,
       `--remote-debugging-port=${debugPort}`, "about:blank"], { stdio: "ignore" });
     children.push(chrome);
     const target = await waitFor(async () => (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: "PUT" })).json(),
@@ -311,6 +327,7 @@ it("rebuilds the native Next preview and reloads the browser once per source cha
     browser?.close();
     proxy?.close();
     await Promise.all(children.map(closeChild));
+    removeBrowserProfile(profile);
     rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 });
