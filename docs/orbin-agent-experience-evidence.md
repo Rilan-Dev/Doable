@@ -1,6 +1,6 @@
 # Orbin agent experience delivery evidence
 
-Status **IN PROGRESS**. The implementation is on `feature/orbin-agent-experience-20261227`, based on `c6172f2`. Local tests cover the integrated sidebar and several execution boundaries. The live provider, remote runtimes and Vercel release gate remain blocked. No production environment, database, DNS, containers or deployment settings were changed.
+Historical assessment before production deployment. The implementation is on `feature/orbin-agent-experience-20261227`, based on `c6172f2`. See [release verification](orbin-release-verification.md) for subsequent production tests, corrections and remaining boundaries.
 
 ## Architecture and source mapping
 
