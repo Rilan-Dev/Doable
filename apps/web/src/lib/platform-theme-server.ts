@@ -55,7 +55,7 @@ export async function getServerPlatformTheme(): Promise<ActivePlatformTheme> {
   try {
     const res = await fetch(`${API_URL}/platform/theme`, {
       cache: "no-store",
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", "Cache-Control": "no-cache" },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (res.ok) {

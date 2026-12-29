@@ -86,6 +86,17 @@ test("generation is deterministic", () => {
   assert.equal(a, b);
 });
 
+test("light mode deepens light primaries for legibility while preserving hue", () => {
+  const cyber = PRESET_INPUT.find((p) => p.name === "Cyber Terminal")!;
+  const base = rgbToOklch(hexToRgb(cyber.primaryColor));
+  const light = generateThemeTokens({ ...cyber, glassmorphismEnabled: true }).light;
+  const applied = rgbToOklch(parseEngineColor(light["--brand-600"])!);
+  assert.ok(applied.l <= 0.58 + 0.01, `light brand-600 lightness ${applied.l.toFixed(3)} should respect the ceiling`);
+  assert.ok(Math.abs(applied.h - base.h) < 3, "hue is preserved");
+  const dark = generateThemeTokens({ ...cyber, glassmorphismEnabled: true }).dark;
+  assert.equal(rgbToHex(parseEngineColor(dark["--brand-600"])!), cyber.primaryColor, "dark mode keeps the exact color");
+});
+
 test("dark mode lifts dark primaries so brand text stays legible", () => {
   // Electric Cobalt (#173FAD) is very dark; its dark-mode tint must still pass 3:1 on the canvas.
   const tokens = generateThemeTokens({ ...PRESET_INPUT.find((p) => p.name === "Electric Cobalt")!, glassmorphismEnabled: true }).dark;

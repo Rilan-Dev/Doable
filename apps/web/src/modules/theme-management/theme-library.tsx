@@ -99,7 +99,7 @@ export function ThemeLibrary({
                 <span className="flex-[2]" style={{ backgroundColor: theme.accentColor }} />
               </div>
 
-              <div className="mt-auto flex flex-wrap items-center gap-1.5">
+              <div className="mt-auto flex flex-wrap items-center gap-1">
                 {active ? (
                   <span className="inline-flex items-center gap-1 rounded-md bg-brand-600/15 px-2 py-1 text-xs font-medium text-brand-500" data-testid="active-badge">
                     <Check className="h-3 w-3" /> Active
@@ -115,18 +115,18 @@ export function ThemeLibrary({
                 )}
                 {!archived && (
                   <>
-                    <Button size="sm" variant="outline" className="h-8 rounded-md" disabled={busy} onClick={() => onEdit(theme)} aria-label={`Edit ${theme.name}`}>
+                    <Button size="sm" variant="outline" className="h-8 w-8 rounded-md p-0" disabled={busy} onClick={() => onEdit(theme)} aria-label={`Edit ${theme.name}`}>
                       <Pencil className="h-3 w-3" />
                     </Button>
-                    <Button size="sm" variant="outline" className="h-8 rounded-md" disabled={busy} onClick={() => onDuplicate(theme)} aria-label={`Duplicate ${theme.name}`}>
+                    <Button size="sm" variant="outline" className="h-8 w-8 rounded-md p-0" disabled={busy} onClick={() => onDuplicate(theme)} aria-label={`Duplicate ${theme.name}`}>
                       <Copy className="h-3 w-3" />
                     </Button>
-                    <Button size="sm" variant="outline" className="h-8 rounded-md" disabled={busy} onClick={() => onPreview(theme)} aria-label={`Preview ${theme.name}`} title="Preview">
+                    <Button size="sm" variant="outline" className="h-8 w-8 rounded-md p-0" disabled={busy} onClick={() => onPreview(theme)} aria-label={`Preview ${theme.name}`} title="Preview">
                       <Eye className="h-3 w-3" />
                     </Button>
                   </>
                 )}
-                <Button size="sm" variant="outline" className="h-8 rounded-md" disabled={busy} onClick={() => onExport(theme)} aria-label={`Export ${theme.name}`}>
+                <Button size="sm" variant="outline" className="h-8 w-8 rounded-md p-0" disabled={busy} onClick={() => onExport(theme)} aria-label={`Export ${theme.name}`}>
                   <Download className="h-3 w-3" />
                 </Button>
                 {!archived && (

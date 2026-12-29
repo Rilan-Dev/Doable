@@ -11,7 +11,7 @@ import { platformThemeQueries, type ActivePlatformThemeRow } from "@orbin/db";
 import { DEFAULT_THEME_PRESET, type ActivePlatformTheme } from "@orbin/shared";
 
 const themes = platformThemeQueries(sql);
-const CACHE_TTL_MS = 5_000;
+const CACHE_TTL_MS = 2_000;
 
 let cache: { value: ActivePlatformTheme; expiresAt: number } | null = null;
 
@@ -44,8 +44,8 @@ export function defaultActiveTheme(): ActivePlatformTheme {
   };
 }
 
-export async function getActiveTheme(): Promise<ActivePlatformTheme> {
-  if (cache && Date.now() < cache.expiresAt) return cache.value;
+export async function getActiveTheme(options: { bypassCache?: boolean } = {}): Promise<ActivePlatformTheme> {
+  if (!options.bypassCache && cache && Date.now() < cache.expiresAt) return cache.value;
   let value: ActivePlatformTheme;
   try {
     const row = await themes.getActive();

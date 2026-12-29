@@ -73,6 +73,13 @@ export function PlatformThemeProvider({
     applyPlatformTheme(theme);
   }, [theme]);
 
+  // Server-side rendering resolves the theme through a short-lived cache, so a
+  // page loaded moments after a publish can carry the previous theme. One
+  // revalidation right after hydration converges new visitors immediately.
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
     const channel = new BroadcastChannel(THEME_CHANNEL);

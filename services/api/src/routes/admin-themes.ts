@@ -501,7 +501,10 @@ export const platformThemeRoutes = new Hono({ strict: false });
  * visitors, and exposes nothing but the visual configuration.
  */
 platformThemeRoutes.get("/", async (c) => {
-  const theme = await getActiveTheme();
+  // Server-side renderers ask for a fresh read (`Cache-Control: no-cache`);
+  // browsers and CDNs rely on the ETag below instead.
+  const bypassCache = (c.req.header("Cache-Control") ?? "").includes("no-cache");
+  const theme = await getActiveTheme({ bypassCache });
   const etag = activeThemeEtag(theme);
   if (c.req.header("If-None-Match") === etag) {
     return c.body(null, 304, { ETag: etag, "Cache-Control": "public, max-age=15, stale-while-revalidate=60" });
