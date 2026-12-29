@@ -24,7 +24,7 @@ const parts = [
   { seq: 4, at: 4, type: "text", data: "Checking navigation." },
   { seq: 5, at: 5, type: "tool_call", data: { name: "search", toolCallId: "b", serverName: "docs", input: { query: "navigation" } } },
   { seq: 6, at: 6, type: "tool_result", data: { name: "search", toolCallId: "b", success: false, output: "Search failed" } },
-  { seq: 7, at: 7, type: "text", data: "Navigation is ready." },
+  { seq: 7, at: 7, type: "text", data: "**Navigation is ready.**" },
 ];
 
 async function listen(server) {
@@ -170,10 +170,11 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
       const rows = [...document.querySelectorAll("[data-agent-part]")];
       return rows.length === 5 && rows.map(el => el.getAttribute("data-agent-part")).join(",") ===
         "text,tool_call,text,tool_call,text" &&
-        ["Inspecting the project", "read_file", "Checking navigation", "search", "Navigation is ready"]
+        ["Inspecting the project", "Read file", "Checking navigation", "search", "Navigation is ready"]
           .every((value, index) => rows[index].textContent.includes(value));
     };
     await page.waitForFunction(checkRows, { timeout: 30_000 });
+    assert.equal(await page.$eval('[data-agent-part="text"]:last-child strong', el => el.textContent), "Navigation is ready.");
     assert.equal(chatRequests, 1);
     const evidence = process.env.ORBIN_EVIDENCE_DIR;
     if (evidence) {
