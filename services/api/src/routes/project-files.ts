@@ -79,10 +79,12 @@ projectFileRoutes.use("/projects/:id/*", async (c, next) => {
       `;
       if (!existing) {
         // Only auto-add if the project has link sharing enabled (visibility = 'public')
-        const [project] = await sql`
-          SELECT visibility FROM projects WHERE id = ${projectId}
+        // and the owner has not protected the link with a share password —
+        // joining a protected project goes through POST /sharing/:id/share-access.
+        const [project] = await sql<{ visibility: string; protected: boolean }[]>`
+          SELECT visibility, share_password_hash IS NOT NULL AS "protected" FROM projects WHERE id = ${projectId}
         `;
-        if (project?.visibility === 'public') {
+        if (project?.visibility === 'public' && !project.protected) {
           await sql`
             INSERT INTO project_collaborators (project_id, user_id, role)
             VALUES (${projectId}, ${userId}, 'editor')

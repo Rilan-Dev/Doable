@@ -51,10 +51,21 @@ and the process keeps serving.
 - Production build of the web app (`next build`): passed.
 - Migrations 109–112 applied locally in order; all are idempotent.
 
-## 6. Not done / needs a decision
+## 6. Added afterwards (same session)
 
-- Production database migrations (109–112) are **not applied**; they run as
-  part of the approved production release.
-- Ownership transfer, password-protected share links and per-project "public
-  remixing" toggles (Lovable features) are not implemented.
+- Ownership transfer (`POST /sharing/:id/transfer`), password-protected share links
+  (`PUT /sharing/:id/share-password`, join via `POST /sharing/:id/share-access`, page
+  `/share/<projectId>`) and a per-project "public remixing" toggle
+  (`PUT /sharing/:id/remix-settings`, page `/remix/<projectId>`). Migration
+  `113_project_sharing.sql`. Each was verified end to end against the local API;
+  password hashing has unit tests (`services/api/src/lib/__tests__/share-password.test.ts`).
+- The repository was found to carry an injected payload on every branch; see
+  `security-incident-payload-cleanup.md`. All branches were cleaned and re-verified.
+
+## 7. Not done / needs a decision
+
+- Database migrations 109–113 are **not applied on the production server**; they run
+  during the release (`pnpm db:migrate` on bare metal, automatically on Docker boot).
+- The production deployment itself could not be performed from the sandbox (no server
+  access); the steps are listed in the incident document.
 - Vercel deployment protection for the preview is unchanged.

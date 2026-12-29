@@ -173,8 +173,20 @@ export async function requireProjectAccess(
   `;
   if (adminCheck?.is_platform_admin) return { project, role: "owner" };
 
-  // 4. Auto-join: if project has link sharing enabled (public), add as collaborator
+  // 4. Auto-join: if project has link sharing enabled (public), add as collaborator.
+  // A share password means the link alone is not enough — joining then goes
+  // through POST /sharing/:id/share-access, which verifies the password.
   if (project.visibility === "public") {
+    let passwordProtected = false;
+    try {
+      const [prot] = await sql<{ protected: boolean }[]>`
+        SELECT share_password_hash IS NOT NULL AS "protected" FROM projects WHERE id = ${projectId}
+      `;
+      passwordProtected = !!prot?.protected;
+    } catch {
+      passwordProtected = false;
+    }
+    if (passwordProtected) return null;
     try {
       await sql`
         INSERT INTO project_collaborators (project_id, user_id, role)

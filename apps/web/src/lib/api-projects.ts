@@ -66,6 +66,45 @@ export async function apiRevokeProjectInvite(projectId: string, inviteId: string
   });
 }
 
+// ─── Share-link password, public remixing, ownership transfer ──
+
+export async function apiGetShareInfo(projectId: string): Promise<{
+  data: { passwordRequired: boolean; remixEnabled: boolean };
+}> {
+  return apiFetch(`/sharing/${projectId}/share-info`);
+}
+
+/** Join a link-shared project. Sends the share password when the project requires one. */
+export async function apiJoinSharedProject(projectId: string, password?: string): Promise<{ data: { granted: boolean } }> {
+  return apiFetch(`/sharing/${projectId}/share-access`, {
+    method: "POST",
+    body: JSON.stringify({ password: password ?? "" }),
+  });
+}
+
+export async function apiSetSharePassword(projectId: string, password: string | null): Promise<{ data: { passwordRequired: boolean } }> {
+  return apiFetch(`/sharing/${projectId}/share-password`, {
+    method: "PUT",
+    body: JSON.stringify({ password }),
+  });
+}
+
+export async function apiSetRemixEnabled(projectId: string, enabled: boolean): Promise<{ data: { remixEnabled: boolean } }> {
+  return apiFetch(`/sharing/${projectId}/remix-settings`, {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export async function apiTransferOwnership(projectId: string, email: string): Promise<{
+  data: { projectId: string; ownerId: string; ownerEmail: string };
+}> {
+  return apiFetch(`/sharing/${projectId}/transfer`, {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
 export async function apiGetProjectInvite(token: string): Promise<{
   data: { projectName: string; role: ProjectInviteRole; email: string; inviterName: string | null; expiresAt: string };
 }> {

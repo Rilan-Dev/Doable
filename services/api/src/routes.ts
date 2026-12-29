@@ -70,6 +70,7 @@ import { ORBIN_APP_AI_ENABLED } from "./ai/runtime-config.js";
 import { geminiProxyRoutes } from "./routes/gemini-proxy.js";
 import { compatProxyRoutes } from "./routes/compat-proxy.js";
 import { projectInviteManageRoutes, projectInvitePublicRoutes } from "./routes/project-invites.js";
+import { projectSharingRoutes } from "./routes/project-sharing.js";
 
 export function mountRoutes(app: Hono): void {
 // Gemini OpenAI-compat proxy — strips unsupported params from copilot SDK
@@ -157,6 +158,10 @@ if (ORBIN_APP_AI_ENABLED) {
 app.route("/projects", projectRoutes);
 // Project invitations (email invites for people without an account yet).
 app.route("/projects", projectInviteManageRoutes);
+// Share-link password, public remixing toggle and ownership transfer.
+// Mounted outside /projects: the /projects/:id/* middleware chain requires
+// project access, and these endpoints are exactly how a visitor gets it.
+app.route("/sharing", projectSharingRoutes);
 app.route("/invites/project", projectInvitePublicRoutes);
 app.route("/workspaces", workspaceRoutes);
 app.route("/workspaces", aiSettingsRoutes);

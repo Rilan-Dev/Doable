@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback, useEffect, memo, Suspense } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import { getStoredTokens, apiFetch, apiUpdateProject, apiDeleteProject, apiDuplicateProject, apiGetProject, apiGetEffectiveAiConfig, apiRecordProjectView, apiListAiProviders, apiGetShareStats, apiListCollaborators, apiRemoveCollaborator, apiInviteToProject, apiListProjectInvites, apiRevokeProjectInvite, type ApiProjectInvite, type ApiProjectInviteResult, type ProjectInviteRole, type ApiEffectiveAiConfig, type ApiAiProvider, type ApiCollaborator } from "@/lib/api";
+import { getStoredTokens, apiFetch, apiUpdateProject, apiDeleteProject, apiDuplicateProject, apiGetProject, apiGetEffectiveAiConfig, apiRecordProjectView, apiListAiProviders, apiGetShareStats, apiListCollaborators, apiRemoveCollaborator, apiGetShareInfo, apiSetSharePassword, apiSetRemixEnabled, apiTransferOwnership, apiInviteToProject, apiListProjectInvites, apiRevokeProjectInvite, type ApiProjectInvite, type ApiProjectInviteResult, type ProjectInviteRole, type ApiEffectiveAiConfig, type ApiAiProvider, type ApiCollaborator } from "@/lib/api";
 import { consumeBridge, hasBridge, type BridgeSSEEvent } from "@/lib/prompt-bridge";
 import { cn } from "@/lib/utils";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
@@ -2063,6 +2063,10 @@ function EditorPageInner() {
   const [pendingInvites, setPendingInvites] = useState<ApiProjectInvite[]>([]);
   const [canManageInvites, setCanManageInvites] = useState(true);
   const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null);
+  const [sharePassword, setSharePassword] = useState("");
+  const [sharePasswordSet, setSharePasswordSet] = useState(false);
+  const [remixEnabled, setRemixEnabled] = useState(false);
+  const [shareSettingBusy, setShareSettingBusy] = useState(false);
 
   // Publish modal state
   const [publishStatus, setPublishStatus] = useState<"idle" | "building" | "deploying" | "success" | "error">("idle");
@@ -2225,7 +2229,16 @@ function EditorPageInner() {
           setPublishStatus("success");
         }
       })
-      .catch(console.error);
+      .catch((err) => {
+        // Link-shared project with a share password: ask for it first. The
+        // public share-info endpoint says whether that is the situation.
+        apiGetShareInfo(resolvedProjectId)
+          .then((info) => {
+            if (info.data.passwordRequired) router.replace(`/share/${resolvedProjectId}`);
+          })
+          .catch(() => {});
+        console.error(err);
+      });
     // Record view for recently-viewed tracking (fire-and-forget)
     apiRecordProjectView(resolvedProjectId).catch(() => {});
   }, [resolvedProjectId]);
@@ -2240,7 +2253,58 @@ function EditorPageInner() {
       .then((res) => setCollaborators(res.data))
       .catch(() => setCollaborators([]));
     refreshPendingInvites();
+    apiGetShareInfo(resolvedProjectId)
+      .then((res) => {
+        setSharePasswordSet(res.data.passwordRequired);
+        setRemixEnabled(res.data.remixEnabled);
+      })
+      .catch(() => {
+        setSharePasswordSet(false);
+        setRemixEnabled(false);
+      });
   }, [shareDialogOpen, resolvedProjectId]);
+
+  const saveSharePassword = async (password: string | null) => {
+    if (!resolvedProjectId || shareSettingBusy) return;
+    setShareSettingBusy(true);
+    try {
+      const res = await apiSetSharePassword(resolvedProjectId, password);
+      setSharePasswordSet(res.data.passwordRequired);
+      setSharePassword("");
+      setInviteNotice({ kind: res.data.passwordRequired ? "added" : "invited", text: res.data.passwordRequired ? "Share link now requires a password." : "Share password removed." });
+    } catch (err) {
+      setInviteNotice({ kind: "error", text: (err as { body?: { error?: string } }).body?.error ?? "Couldn't save the share password." });
+    } finally {
+      setShareSettingBusy(false);
+    }
+  };
+
+  const toggleRemixEnabled = async (enabled: boolean) => {
+    if (!resolvedProjectId || shareSettingBusy) return;
+    setShareSettingBusy(true);
+    try {
+      const res = await apiSetRemixEnabled(resolvedProjectId, enabled);
+      setRemixEnabled(res.data.remixEnabled);
+    } catch (err) {
+      setInviteNotice({ kind: "error", text: (err as { body?: { error?: string } }).body?.error ?? "Couldn't change the remix setting." });
+    } finally {
+      setShareSettingBusy(false);
+    }
+  };
+
+  const handleMakeOwner = async (email: string) => {
+    if (!resolvedProjectId || shareSettingBusy) return;
+    setShareSettingBusy(true);
+    try {
+      await apiTransferOwnership(resolvedProjectId, email);
+      setInviteNotice({ kind: "added", text: `${email} is now the owner of this project.` });
+      apiListCollaborators(resolvedProjectId).then((r) => setCollaborators(r.data)).catch(() => {});
+    } catch (err) {
+      setInviteNotice({ kind: "error", text: (err as { body?: { error?: string } }).body?.error ?? "Couldn't transfer ownership." });
+    } finally {
+      setShareSettingBusy(false);
+    }
+  };
 
   // Pending email invitations (people without an account yet). Only workspace
   // members may manage them; a project collaborator gets a 403 and simply
@@ -7267,11 +7331,11 @@ function EditorPageInner() {
                 <label className="text-sm font-medium text-foreground mb-1.5 block">Collaboration Link</label>
                 <div className="flex items-center gap-2">
                   <div className="flex-1 rounded-md bg-secondary border border-border px-3 py-2 text-sm text-muted-foreground font-mono truncate">
-                    {`${typeof window !== "undefined" ? window.location.origin : ""}/editor/${resolvedProjectId}`}
+                    {`${typeof window !== "undefined" ? window.location.origin : ""}${sharePasswordSet ? `/share/${resolvedProjectId}` : `/editor/${resolvedProjectId}`}`}
                   </div>
                   <button
                     onClick={() => {
-                      const link = `${window.location.origin}/editor/${resolvedProjectId}`;
+                      const link = `${window.location.origin}${sharePasswordSet ? `/share/${resolvedProjectId}` : `/editor/${resolvedProjectId}`}`;
                       navigator.clipboard.writeText(link).then(() => {
                         setShareCopied("collab");
                         setTimeout(() => setShareCopied(null), 2000);
@@ -7283,6 +7347,89 @@ function EditorPageInner() {
                     {shareCopied === "collab" ? <><Check className="h-4 w-4" /> Copied!</> : <><Copy className="h-4 w-4" /> Copy Link</>}
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* Share-link controls: optional password (Lovable-style protected link) and
+                "public remixing" — only while link sharing is enabled and for workspace members */}
+            {projectVisibility === "public" && canManageInvites && (
+              <div className="space-y-2" data-testid="share-link-controls">
+                <div className="rounded-lg bg-secondary border border-border p-3">
+                  <label className="text-sm font-medium text-foreground mb-1.5 block" htmlFor="share-password">Require a password</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="share-password"
+                      type="password"
+                      value={sharePassword}
+                      onChange={(e) => setSharePassword(e.target.value)}
+                      placeholder={sharePasswordSet ? "Password set — enter a new one to change" : "No password"}
+                      disabled={shareSettingBusy}
+                      className="flex-1 min-w-0 rounded-md bg-background border border-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand-500/50 disabled:opacity-50"
+                    />
+                    <button
+                      onClick={() => void saveSharePassword(sharePassword)}
+                      disabled={shareSettingBusy || sharePassword.length < 6}
+                      className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-500 transition-colors disabled:opacity-50"
+                    >
+                      Save
+                    </button>
+                    {sharePasswordSet && (
+                      <button
+                        onClick={() => void saveSharePassword(null)}
+                        disabled={shareSettingBusy}
+                        className="rounded-md border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  {sharePassword.length > 0 && sharePassword.length < 6 && (
+                    <p className="mt-1 text-xs text-muted-foreground">Use at least 6 characters.</p>
+                  )}
+                </div>
+                <label className="flex items-start justify-between gap-3 rounded-lg bg-secondary border border-border px-4 py-3 cursor-pointer">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Allow anyone with the link to remix</p>
+                    <p className="text-xs text-muted-foreground">
+                      People with this link can save their own copy of this project.
+                      {remixEnabled && (
+                        <>
+                          {" "}
+                          <button
+                            type="button"
+                            className="font-mono text-brand-400 hover:text-brand-300"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              navigator.clipboard.writeText(`${window.location.origin}/remix/${resolvedProjectId}`).then(() => {
+                                setShareCopied("remix");
+                                setTimeout(() => setShareCopied(null), 2000);
+                              });
+                            }}
+                          >
+                            {shareCopied === "remix" ? "Copied!" : "Copy remix link"}
+                          </button>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={remixEnabled}
+                    aria-label="Allow anyone with the link to remix"
+                    disabled={shareSettingBusy}
+                    onClick={() => void toggleRemixEnabled(!remixEnabled)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
+                      remixEnabled ? "bg-brand-600" : "bg-muted-foreground/30"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                        remixEnabled ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </label>
               </div>
             )}
 
@@ -7362,6 +7509,16 @@ function EditorPageInner() {
                       </div>
                       <div className="flex items-center gap-2 shrink-0 ml-3">
                         <span className="text-xs text-muted-foreground capitalize">{collab.role}</span>
+                        {canManageInvites && collab.role !== "owner" && collab.email && (
+                          <button
+                            onClick={() => void handleMakeOwner(collab.email ?? "")}
+                            disabled={shareSettingBusy}
+                            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:text-amber-400 hover:bg-amber-500/10 transition-colors disabled:opacity-50"
+                            title={`Make ${collab.display_name || collab.email} the owner`}
+                          >
+                            <Crown className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         <button
                           onClick={async () => {
                             setRemovingCollabId(collab.user_id);

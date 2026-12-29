@@ -396,6 +396,34 @@ projectItemRoutes.post("/:id/remix", async (c) => {
   const id = c.req.param("id");
   const userId = c.get("userId");
 
+  // "Public remixing" (project settings → Sharing): anyone signed in with the
+  // link may copy the project, without being a collaborator.
+  const [remixable] = await sql<{ name: string; slug: string; description: string | null; template_id: string | null; workspace_id: string; remix_enabled: boolean }[]>`
+    SELECT name, slug, description, template_id, workspace_id, remix_enabled
+    FROM projects WHERE id = ${id}::uuid AND deleted_at IS NULL
+  `.catch(() => []);
+  if (remixable?.remix_enabled) {
+    const [ownWs] = await sql<{ workspace_id: string }[]>`
+      SELECT workspace_id FROM workspace_members WHERE user_id = ${userId} ORDER BY joined_at ASC LIMIT 1
+    `;
+    if (!ownWs) return c.json({ error: "No workspace found" }, 400);
+    const slug = `${remixable.slug.slice(0, 40)}-remix-${Date.now().toString(36)}`;
+    const remixed = await projects.create({
+      workspaceId: ownWs.workspace_id,
+      name: `Remix of ${remixable.name}`,
+      slug,
+      description: remixable.description ?? undefined,
+      templateId: remixable.template_id ?? undefined,
+    });
+    let copied = { filesCopied: 0, assetsCopied: 0 };
+    try {
+      copied = await sql.begin((tx) => copyProjectTree(id, remixed.id, tx));
+    } catch (err) {
+      console.error("[Projects] Public remix: file copy failed", err);
+    }
+    return c.json({ data: { ...remixed, sourceProjectId: id, ...copied } }, 201);
+  }
+
   const access = await requireProjectAccess(userId, id);
   if (!access) return c.json({ error: "Project not found" }, 404);
   if (!isRoleAtLeast(access.role, "member")) {
