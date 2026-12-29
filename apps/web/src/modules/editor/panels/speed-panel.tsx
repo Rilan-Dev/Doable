@@ -107,7 +107,7 @@ export function SpeedPanel({ projectId, onClose, onSendMessage }: Props) {
           <button
             onClick={runAudit}
             disabled={isAuditing}
-            className="flex h-7 items-center gap-1.5 rounded-md bg-[#1E52F1] px-3 text-xs font-medium text-[#F0F6FF] hover:brightness-110 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex h-7 items-center gap-1.5 rounded-md bg-brand-600 px-3 text-xs font-medium text-primary-foreground hover:bg-brand-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             style={{
               boxShadow:
                 "rgba(255,255,255,0.2) 0px 0.5px 0px 0px inset, rgba(255,255,255,0.1) 0px 0px 0px 0.5px inset, rgba(0,0,0,0.05) 0px 1px 2px 0px",
@@ -159,7 +159,7 @@ export function SpeedPanel({ projectId, onClose, onSendMessage }: Props) {
             )}
             <button
               onClick={runAudit}
-              className="flex items-center gap-2 rounded-lg bg-[#1E52F1] px-5 py-2.5 text-sm font-medium text-white hover:brightness-110 transition-colors"
+              className="flex items-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-brand-500 transition-colors"
               style={{
                 boxShadow:
                   "rgba(255,255,255,0.2) 0px 0.5px 0px 0px inset, rgba(255,255,255,0.1) 0px 0px 0px 0.5px inset, rgba(0,0,0,0.05) 0px 1px 2px 0px",
@@ -180,14 +180,14 @@ export function SpeedPanel({ projectId, onClose, onSendMessage }: Props) {
                 <div
                   className="h-full w-full rounded-full animate-spin"
                   style={{
-                    background: `conic-gradient(#1E52F1 ${phaseProgress}%, transparent ${phaseProgress}%)`,
+                    background: `conic-gradient(hsl(var(--brand-600)) ${phaseProgress}%, transparent ${phaseProgress}%)`,
                     animationDuration: "2s",
                   }}
                 />
               </div>
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="h-[88px] w-[88px] rounded-full bg-background flex items-center justify-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-[#1E52F1]" />
+                  <Loader2 className="h-8 w-8 animate-spin text-brand-500" />
                 </div>
               </div>
             </div>
@@ -210,7 +210,7 @@ export function SpeedPanel({ projectId, onClose, onSendMessage }: Props) {
                         isDone
                           ? "bg-emerald-400"
                           : isCurrent
-                            ? "bg-[#1E52F1] animate-pulse"
+                            ? "bg-brand-600 animate-pulse"
                             : "bg-border"
                       }`}
                     />
@@ -236,7 +236,7 @@ export function SpeedPanel({ projectId, onClose, onSendMessage }: Props) {
             {/* Progress bar */}
             <div className="w-64 mt-4 h-1 rounded-full bg-muted overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#1E52F1] transition-all duration-500"
+                className="h-full rounded-full bg-brand-600 transition-all duration-500"
                 style={{ width: `${phaseProgress}%` }}
               />
             </div>

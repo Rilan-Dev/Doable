@@ -35,6 +35,35 @@ const config: Config = {
           900: "hsl(var(--brand-900) / <alpha-value>)",
           950: "hsl(var(--brand-950) / <alpha-value>)",
         },
+        // Highlight palette — derived from the administrator's accent color.
+        highlight: {
+          50: "hsl(var(--highlight-50) / <alpha-value>)",
+          100: "hsl(var(--highlight-100) / <alpha-value>)",
+          200: "hsl(var(--highlight-200) / <alpha-value>)",
+          300: "hsl(var(--highlight-300) / <alpha-value>)",
+          400: "hsl(var(--highlight-400) / <alpha-value>)",
+          500: "hsl(var(--highlight-500) / <alpha-value>)",
+          600: "hsl(var(--highlight-600) / <alpha-value>)",
+          700: "hsl(var(--highlight-700) / <alpha-value>)",
+          800: "hsl(var(--highlight-800) / <alpha-value>)",
+          900: "hsl(var(--highlight-900) / <alpha-value>)",
+          950: "hsl(var(--highlight-950) / <alpha-value>)",
+          DEFAULT: "hsl(var(--highlight))",
+          foreground: "hsl(var(--highlight-foreground))",
+        },
+        // Functional status colors — independent of the platform theme on purpose.
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
+        warning: {
+          DEFAULT: "hsl(var(--warning))",
+          foreground: "hsl(var(--warning-foreground))",
+        },
+        info: {
+          DEFAULT: "hsl(var(--info))",
+          foreground: "hsl(var(--info-foreground))",
+        },
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",

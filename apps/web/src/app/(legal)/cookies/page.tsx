@@ -46,10 +46,6 @@ export default function CookiesPage() {
           <code>orbin_theme</code> &mdash; remembers your light/dark theme
           preference (localStorage)
         </li>
-        <li>
-          <code>orbin_brand_theme</code> &mdash; remembers your brand color
-          preference (localStorage)
-        </li>
         <li>OAuth state nonce &mdash; CSRF protection during OAuth login</li>
       </ul>
 

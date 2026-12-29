@@ -98,7 +98,7 @@ export function ChatInput({
 
   return (
     <div className="w-full max-w-2xl mx-auto">
-      <div className="rounded-2xl border border-border bg-card shadow-lg transition-all focus-within:border-ring">
+      <div className="glass-composer rounded-2xl border border-border bg-card shadow-lg transition-all focus-within:border-ring">
         <div className="p-4 pb-2">
           <textarea
             className="w-full resize-none border-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none min-h-[48px]"
@@ -152,7 +152,7 @@ export function ChatInput({
                 onClick={startMode === "plan" ? undefined : onToggleMode}
                 className={`flex items-center gap-1 px-2.5 h-7 text-[11px] font-medium transition-all ${
                   startMode === "plan"
-                    ? "bg-blue-100 dark:bg-blue-600/20 text-blue-700 dark:text-blue-400"
+                    ? "bg-brand-100 dark:bg-brand-600/20 text-brand-700 dark:text-brand-400"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
                 title="Strategize first, then do the work"
@@ -210,7 +210,7 @@ export function ChatInput({
               disabled={!hasContent || isCreating}
               className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
                 hasContent && !isCreating
-                  ? "bg-brand-600 text-white hover:bg-brand-500"
+                  ? "glass-button bg-brand-600 text-white hover:bg-brand-500"
                   : "bg-secondary text-muted-foreground cursor-not-allowed"
               }`}
             >

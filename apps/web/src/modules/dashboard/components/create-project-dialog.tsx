@@ -206,11 +206,11 @@ export function CreateProjectDialog({
               onClick={() => setMode(key)}
               className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 text-center transition-all ${
                 mode === key
-                  ? "border-blue-500 bg-blue-500/10 text-white shadow-lg shadow-blue-500/10"
+                  ? "border-brand-500 bg-brand-500/10 text-white shadow-lg shadow-brand-500/10"
                   : "border-zinc-700/50 text-zinc-400 hover:border-zinc-600 hover:bg-zinc-800/50 hover:text-zinc-200"
               }`}
             >
-              <Icon className={`h-6 w-6 ${mode === key ? "text-blue-400" : ""}`} />
+              <Icon className={`h-6 w-6 ${mode === key ? "text-brand-400" : ""}`} />
               <div>
                 <div className="text-sm font-semibold">{label}</div>
                 <div className="text-[11px] text-zinc-500">{desc}</div>
@@ -234,12 +234,12 @@ export function CreateProjectDialog({
                     onClick={() => setSelectedFramework(fw.id)}
                     className={`flex items-center gap-3 rounded-xl border-2 p-3 text-left transition-all ${
                       selectedFramework === fw.id
-                        ? "border-blue-500 bg-blue-500/10 shadow-md shadow-blue-500/5"
+                        ? "border-brand-500 bg-brand-500/10 shadow-md shadow-brand-500/5"
                         : "border-zinc-700/50 hover:border-zinc-600 hover:bg-zinc-800/50"
                     }`}
                   >
                     <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                      selectedFramework === fw.id ? "bg-blue-500/20" : "bg-zinc-800"
+                      selectedFramework === fw.id ? "bg-brand-500/20" : "bg-zinc-800"
                     }`}>
                       <Icon className={`h-4.5 w-4.5 ${meta.color}`} />
                     </div>

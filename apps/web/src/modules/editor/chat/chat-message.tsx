@@ -87,7 +87,7 @@ function GlowingProgressCard({ progress }: { progress?: AgentProgressState }) {
 
       {/* Orb */}
       <div className="flex flex-col items-center relative z-10">
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-400/20 via-brand-500/20 to-transparent border border-white/10 shadow-[0_0_30px_rgba(168,85,247,0.3)]">
+        <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-400/20 via-brand-500/20 to-transparent border border-white/10 shadow-[0_0_30px_hsl(var(--brand-500)/0.3)]">
           <Sparkles className="h-7 w-7 text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.8)] animate-pulse" />
           {/* subtle rotating dashed border effect */}
           <div className="absolute inset-0 rounded-full border border-dashed border-white/20 animate-[spin_10s_linear_infinite]" />

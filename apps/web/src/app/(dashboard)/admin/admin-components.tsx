@@ -104,7 +104,7 @@ export function AiStatusBadge({ row }: { row: UserAiAllocation }) {
   if (side === "custom" && row.provider_id) {
     const typeName = row.provider_type ? row.provider_type.charAt(0).toUpperCase() + row.provider_type.slice(1) : "Provider";
     return (
-      <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-600/15 text-blue-400">
+      <span className="text-[10px] px-2 py-0.5 rounded-full bg-brand-600/15 text-brand-400">
         {typeName}: {row.provider_label ?? "Unknown"}{activeModel ? ` / ${activeModel}` : ""}
       </span>
     );

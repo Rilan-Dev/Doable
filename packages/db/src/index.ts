@@ -33,3 +33,4 @@ export * from "./queries/design-comments.js";
 export * from "./queries/mfa.js";
 export * from "./queries/signup-approval.js";
 export * from "./queries/platform-settings.js";
+export * from "./queries/platform-themes.js";

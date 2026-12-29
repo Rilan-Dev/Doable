@@ -125,6 +125,47 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  // Platform-wide broadcast — reaches every authenticated socket, including
+  // connections that never joined a project room (dashboard, admin, settings).
+  // Used for configuration changes such as theme publishing.
+  if (req.method === "POST" && req.url === "/internal/broadcast/all") {
+    const secret = req.headers["x-internal-secret"];
+    if (secret !== INTERNAL_SECRET) {
+      res.writeHead(403);
+      res.end("Forbidden");
+      return;
+    }
+
+    const body = await readBody(req);
+    await tracer.startActiveSpan("ws.internal.broadcast_all", async (span) => {
+      try {
+        const { message } = JSON.parse(body) as { message: WsServerMessage };
+        const payload = JSON.stringify(message);
+        const msgType = (message as any)?.type ?? "unknown";
+        let delivered = 0;
+        for (const socket of clients.keys()) {
+          if (socket.readyState === WebSocket.OPEN) {
+            socket.send(payload);
+            delivered++;
+          }
+        }
+        span.setAttribute("ws.broadcast.type", msgType);
+        span.setAttribute("ws.broadcast.delivered", delivered);
+        console.log(`[ws] broadcast-all type=${msgType} delivered=${delivered}`);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, delivered }));
+      } catch (err) {
+        span.recordException(err as Error);
+        span.setStatus({ code: SpanStatusCode.ERROR, message: (err as Error).message });
+        res.writeHead(400);
+        res.end("Invalid JSON");
+      } finally {
+        span.end();
+      }
+    });
+    return;
+  }
+
   // ─── Internal Yjs write endpoint — AI tools write through CRDT ───
   if (req.method === "POST" && req.url === "/internal/yjs/write") {
     const secret = req.headers["x-internal-secret"];

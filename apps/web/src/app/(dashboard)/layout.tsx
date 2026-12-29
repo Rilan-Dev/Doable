@@ -18,7 +18,7 @@ export default function DashboardLayout({
   return (
     <AuthProvider>
       <AuthGuard>
-        <div className="flex h-screen overflow-hidden bg-background">
+        <div className="glass-ambient flex h-screen overflow-hidden bg-background">
           {/* Mobile hamburger */}
           <button
             onClick={() => setMobileSidebarOpen(true)}

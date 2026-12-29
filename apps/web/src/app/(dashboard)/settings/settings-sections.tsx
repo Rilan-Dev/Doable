@@ -31,7 +31,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { BRAND_THEMES, type BrandTheme } from "@/hooks/use-brand-theme";
+import { usePlatformTheme } from "@/providers/platform-theme-provider";
 import { SettingsSection } from "./settings-helpers";
 import { MfaSection } from "./mfa-section";
 
@@ -234,15 +234,15 @@ export function SecuritySection({
 
 export function AppearanceSection({
   theme,
-  brandTheme,
   onThemeChange,
-  onBrandThemeChange,
 }: {
   theme: "dark" | "light" | "system";
-  brandTheme: string;
   onThemeChange: (t: "dark" | "light" | "system") => void;
-  onBrandThemeChange: (v: BrandTheme) => void;
 }) {
+  // Branding is owned by the platform administrator. The published theme is
+  // authoritative for everyone; users keep their light/dark/system preference.
+  const { theme: platformTheme } = usePlatformTheme();
+  const swatches = [platformTheme.primaryColor, platformTheme.secondaryColor, platformTheme.accentColor];
   return (
     <SettingsSection icon={Palette} title="Appearance" description="Customize how Orbin looks">
       <div className="space-y-5">
@@ -276,24 +276,21 @@ export function AppearanceSection({
           </div>
         </div>
         <div className="space-y-3">
-          <Label className="text-foreground">Brand Color</Label>
-          <div className="flex flex-wrap gap-3">
-            {BRAND_THEMES.map((bt) => (
-              <button
-                key={bt.value}
-                type="button"
-                onClick={() => onBrandThemeChange(bt.value)}
-                className={`flex items-center gap-2 rounded-lg border px-3 py-2 transition-colors ${
-                  brandTheme === bt.value
-                    ? "border-brand-600 bg-brand-600/10 text-foreground"
-                    : "border-border bg-secondary text-muted-foreground hover:border-border hover:text-foreground"
-                }`}
-              >
-                <span className="h-4 w-4 rounded-full" style={{ backgroundColor: bt.preview }} />
-                <span className="text-xs font-medium">{bt.label}</span>
-                {brandTheme === bt.value && <Check className="h-3.5 w-3.5 text-brand-600" />}
-              </button>
-            ))}
+          <Label className="text-foreground">Platform theme</Label>
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary px-3 py-2" data-testid="active-platform-theme">
+            <span className="flex items-center -space-x-1.5" aria-hidden="true">
+              {swatches.map((color) => (
+                <span
+                  key={color}
+                  className="h-5 w-5 rounded-full border-2 border-secondary"
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-foreground">{platformTheme.name}</p>
+              <p className="text-[11px] text-muted-foreground">Set by your platform administrator</p>
+            </div>
           </div>
         </div>
       </div>

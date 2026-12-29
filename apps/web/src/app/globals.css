@@ -1,275 +1,24 @@
 @import "tailwindcss";
 @config "../../tailwind.config.ts";
+@import "../styles/default-theme.css";
+@import "../styles/glassmorphism.css";
 
-@layer base {
-  /* ─── Brand color palettes ─────────────────────────── */
-  [data-brand="purple"] {
-    --brand-50: 250 100% 98%;
-    --brand-100: 251 91% 95%;
-    --brand-200: 251 95% 92%;
-    --brand-300: 253 95% 85%;
-    --brand-400: 255 92% 76%;
-    --brand-500: 258 90% 66%;
-    --brand-600: 262 83% 58%;
-    --brand-700: 263 70% 50%;
-    --brand-800: 263 69% 42%;
-    --brand-900: 264 67% 35%;
-    --brand-950: 261 73% 23%;
-  }
-
-  [data-brand="sunset"] {
-    --brand-50: 33 100% 96%;
-    --brand-100: 34 100% 92%;
-    --brand-200: 32 98% 83%;
-    --brand-300: 31 97% 72%;
-    --brand-400: 27 96% 61%;
-    --brand-500: 25 95% 53%;
-    --brand-600: 21 90% 48%;
-    --brand-700: 17 88% 40%;
-    --brand-800: 15 79% 34%;
-    --brand-900: 15 75% 28%;
-    --brand-950: 13 81% 15%;
-  }
-
-  [data-brand="ocean"] {
-    --brand-50: 204 100% 97%;
-    --brand-100: 204 94% 94%;
-    --brand-200: 201 94% 86%;
-    --brand-300: 199 95% 74%;
-    --brand-400: 198 93% 60%;
-    --brand-500: 199 89% 48%;
-    --brand-600: 200 98% 39%;
-    --brand-700: 201 96% 32%;
-    --brand-800: 201 90% 27%;
-    --brand-900: 202 80% 24%;
-    --brand-950: 204 80% 16%;
-  }
-
-  :root:not([data-brand]),
-  [data-brand="emerald"] {
-    --brand-50: 161.15 73.70% 94.08%;
-    --brand-100: 162.01 66.19% 86.59%;
-    --brand-200: 163.07 60.52% 77.41%;
-    --brand-300: 164.50 56.58% 66.18%;
-    --brand-400: 166.38 54.57% 54.02%;
-    --brand-500: 169.21 84.69% 39.10%;
-    --brand-600: 169.01 100.00% 31.12%;
-    --brand-700: 167.81 100.00% 26.86%;
-    --brand-800: 167.62 100.00% 21.55%;
-    --brand-900: 167.01 100.00% 15.91%;
-    --brand-950: 166.85 100.00% 9.82%;
-  }
-
-  [data-brand="rose"] {
-    --brand-50: 356 100% 97%;
-    --brand-100: 356 100% 95%;
-    --brand-200: 353 96% 90%;
-    --brand-300: 353 96% 82%;
-    --brand-400: 351 95% 71%;
-    --brand-500: 349 89% 60%;
-    --brand-600: 346 77% 50%;
-    --brand-700: 345 83% 41%;
-    --brand-800: 343 80% 35%;
-    --brand-900: 342 75% 30%;
-    --brand-950: 343 88% 16%;
-  }
-
-  :root {
-    --background: 149.99 48.35% 98.37%;
-    --foreground: 183.11 53.59% 5.37%;
-    --card: 0.00 0.00% 100.00%;
-    --card-foreground: 183.11 53.59% 5.37%;
-    --popover: 0.00 0.00% 100.00%;
-    --popover-foreground: 183.11 53.59% 5.37%;
-    --primary: var(--brand-700);
-    --primary-foreground: 150.14 80.88% 98.04%;
-    --secondary: 150.32 38.07% 93.78%;
-    --secondary-foreground: 166.42 68.54% 9.26%;
-    --muted: 150.09 24.66% 94.90%;
-    --muted-foreground: 166.40 10.40% 28.71%;
-    --accent: 161.67 56.41% 87.55%;
-    --accent-foreground: 165.12 100.00% 8.32%;
-    --destructive: 352.87 87.15% 47.50%;
-    --border: 160.72 12.29% 86.24%;
-    --input: 160.71 15.20% 88.81%;
-    --ring: 167.81 100.00% 26.86%;
-    --destructive-foreground: 0 0% 98%;
-    --radius: 0.75rem;
-  }
-
-  .dark {
-    --background: 183.18 46.06% 4.23%;
-    --foreground: 150.15 34.43% 95.42%;
-    --card: 179.48 38.31% 7.39%;
-    --card-foreground: 150.15 34.43% 95.42%;
-    --popover: 179.48 38.31% 7.39%;
-    --popover-foreground: 150.15 34.43% 95.42%;
-    --primary: var(--brand-500);
-    --primary-foreground: 168.84 87.28% 4.57%;
-    --secondary: 179.43 29.20% 12.85%;
-    --secondary-foreground: 150.15 34.43% 95.42%;
-    --muted: 179.21 21.67% 13.41%;
-    --muted-foreground: 165.94 7.20% 54.52%;
-    --accent: 168.86 39.24% 16.21%;
-    --accent-foreground: 156.32 57.28% 91.22%;
-    --destructive: 357.92 100.00% 68.39%;
-    --border: 178.92 13.59% 15.80%;
-    --input: 178.86 11.68% 18.73%;
-    --ring: 169.21 84.69% 39.10%;
-    --destructive-foreground: 0 0% 98%;
-  }
-
-  /* Dynamic UI Render dark surfaces for utility colors. */
-  .dark {
-    --color-gray-50: oklch(0.97 0.01 165);
-    --color-gray-100: oklch(0.94 0.012 165);
-    --color-gray-200: oklch(0.87 0.015 175);
-    --color-gray-300: oklch(0.78 0.018 180);
-    --color-gray-400: oklch(0.65 0.02 180);
-    --color-gray-500: oklch(0.52 0.02 185);
-    --color-gray-600: oklch(0.42 0.025 190);
-    --color-gray-700: oklch(0.32 0.04 180);
-    --color-gray-800: oklch(0.27 0.025 195);
-    --color-gray-900: oklch(0.205 0.02 195);
-    --color-gray-950: oklch(0.16 0.015 200);
-    --color-zinc-50: oklch(0.97 0.01 165);
-    --color-zinc-100: oklch(0.94 0.012 165);
-    --color-zinc-200: oklch(0.87 0.015 175);
-    --color-zinc-300: oklch(0.78 0.018 180);
-    --color-zinc-400: oklch(0.65 0.02 180);
-    --color-zinc-500: oklch(0.52 0.02 185);
-    --color-zinc-600: oklch(0.42 0.025 190);
-    --color-zinc-700: oklch(0.32 0.04 180);
-    --color-zinc-800: oklch(0.27 0.025 195);
-    --color-zinc-900: oklch(0.205 0.02 195);
-    --color-zinc-950: oklch(0.16 0.015 200);
-    --color-neutral-50: oklch(0.97 0.01 165);
-    --color-neutral-100: oklch(0.94 0.012 165);
-    --color-neutral-200: oklch(0.87 0.015 175);
-    --color-neutral-300: oklch(0.78 0.018 180);
-    --color-neutral-400: oklch(0.65 0.02 180);
-    --color-neutral-500: oklch(0.52 0.02 185);
-    --color-neutral-600: oklch(0.42 0.025 190);
-    --color-neutral-700: oklch(0.32 0.04 180);
-    --color-neutral-800: oklch(0.27 0.025 195);
-    --color-neutral-900: oklch(0.205 0.02 195);
-    --color-neutral-950: oklch(0.16 0.015 200);
-    --color-slate-50: oklch(0.97 0.01 165);
-    --color-slate-100: oklch(0.94 0.012 165);
-    --color-slate-200: oklch(0.87 0.015 175);
-    --color-slate-300: oklch(0.78 0.018 180);
-    --color-slate-400: oklch(0.65 0.02 180);
-    --color-slate-500: oklch(0.52 0.02 185);
-    --color-slate-600: oklch(0.42 0.025 190);
-    --color-slate-700: oklch(0.32 0.04 180);
-    --color-slate-800: oklch(0.27 0.025 195);
-    --color-slate-900: oklch(0.205 0.02 195);
-    --color-slate-950: oklch(0.16 0.015 200);
-    --color-stone-50: oklch(0.97 0.01 165);
-    --color-stone-100: oklch(0.94 0.012 165);
-    --color-stone-200: oklch(0.87 0.015 175);
-    --color-stone-300: oklch(0.78 0.018 180);
-    --color-stone-400: oklch(0.65 0.02 180);
-    --color-stone-500: oklch(0.52 0.02 185);
-    --color-stone-600: oklch(0.42 0.025 190);
-    --color-stone-700: oklch(0.32 0.04 180);
-    --color-stone-800: oklch(0.27 0.025 195);
-    --color-stone-900: oklch(0.205 0.02 195);
-    --color-stone-950: oklch(0.16 0.015 200);
-  }
-
-  /* ─── Light-mode neutral palette remap ──────────────────
-   * The dashboard chrome was authored for dark mode and uses
-   * `bg-zinc-900`, `text-zinc-400`, `border-zinc-800` etc. in
-   * hundreds of places. Tailwind v4 emits each shade as a CSS
-   * variable (`--color-zinc-*`), so we can flip the entire
-   * palette under `.light` without touching individual files.
-   *
-   * The same approach is applied to gray/slate/neutral/stone
-   * which are used in marketing pages, template previews and
-   * a handful of dashboard surfaces.
-   *
-   * Mapping intent (dark shade → light equivalent):
-   *   bg-*-950/900/800   → near-white surfaces (card-ish)
-   *   bg-*-700           → light border / muted bg
-   *   text-*-50/100      → strong dark text (foreground)
-   *   text-*-200/300     → emphasis dark text
-   *   text-*-400/500     → muted text
-   *   border-*-700/800   → light border
-   * --------------------------------------------------------- */
-  .light {
-    --color-zinc-50: oklch(14.1% .005 285.823);    /* was lightest -> now darkest text */
-    --color-zinc-100: oklch(21% .006 285.885);
-    --color-zinc-200: oklch(27.4% .006 286.033);
-    --color-zinc-300: oklch(37% .013 285.805);
-    --color-zinc-400: oklch(55.2% .016 285.938);   /* muted text */
-    --color-zinc-500: oklch(45% .015 285.9);
-    --color-zinc-600: oklch(55.2% .016 285.938);
-    --color-zinc-700: oklch(87.1% .006 286.286);   /* was border-ish dark -> light border */
-    --color-zinc-800: oklch(92% .004 286.3);       /* nested surface */
-    --color-zinc-900: oklch(97% .002 286.3);       /* card background (near white) */
-    --color-zinc-950: oklch(98.5% .001 286.3);     /* page background */
-
-    /* gray (mirrors zinc but with a touch more warmth) */
-    --color-gray-50: oklch(14% .006 285.823);
-    --color-gray-100: oklch(21% .006 285.885);
-    --color-gray-200: oklch(27% .006 286.033);
-    --color-gray-300: oklch(37% .013 285.805);
-    --color-gray-400: oklch(55% .016 285.938);
-    --color-gray-500: oklch(45% .015 285.9);
-    --color-gray-600: oklch(55% .016 285.938);
-    --color-gray-700: oklch(87% .006 286.286);
-    --color-gray-800: oklch(92% .004 286.3);
-    --color-gray-900: oklch(97% .002 286.3);
-    --color-gray-950: oklch(98.5% .001 286.3);
-
-    /* slate */
-    --color-slate-50: oklch(14% .013 254.6);
-    --color-slate-100: oklch(20.8% .016 254.6);
-    --color-slate-200: oklch(27.9% .025 254.6);
-    --color-slate-300: oklch(37.2% .033 256.65);
-    --color-slate-400: oklch(55.4% .041 257.42);
-    --color-slate-500: oklch(45.4% .037 257.31);
-    --color-slate-600: oklch(55.4% .041 257.42);
-    --color-slate-700: oklch(86.9% .017 256.6);
-    --color-slate-800: oklch(92.1% .013 255.5);
-    --color-slate-900: oklch(96.8% .007 247.9);
-    --color-slate-950: oklch(98.4% .003 247.9);
-
-    /* neutral */
-    --color-neutral-50: oklch(14.5% 0 0);
-    --color-neutral-100: oklch(20.5% 0 0);
-    --color-neutral-200: oklch(26.9% 0 0);
-    --color-neutral-300: oklch(37.1% 0 0);
-    --color-neutral-400: oklch(55.6% 0 0);
-    --color-neutral-500: oklch(43.9% 0 0);
-    --color-neutral-600: oklch(55.6% 0 0);
-    --color-neutral-700: oklch(87% 0 0);
-    --color-neutral-800: oklch(92.2% 0 0);
-    --color-neutral-900: oklch(97% 0 0);
-    --color-neutral-950: oklch(98.5% 0 0);
-
-    /* stone */
-    --color-stone-50: oklch(14.7% .004 49.25);
-    --color-stone-100: oklch(21.6% .006 56.04);
-    --color-stone-200: oklch(26.8% .007 34.3);
-    --color-stone-300: oklch(37.4% .01 67.56);
-    --color-stone-400: oklch(55.3% .013 58.07);
-    --color-stone-500: oklch(44.4% .011 73.64);
-    --color-stone-600: oklch(55.3% .013 58.07);
-    --color-stone-700: oklch(86.9% .005 56.37);
-    --color-stone-800: oklch(92.3% .003 48.72);
-    --color-stone-900: oklch(97% .001 106.42);
-    --color-stone-950: oklch(98.5% .001 106.42);
-
-    /* `text-white` shows up on chrome (where it should flip to dark)
-     * AND on brand/destructive buttons (where it must stay white).
-     * Override globally to foreground, then re-pin to white when the
-     * same/adjacent element has a brand/primary/destructive bg.
-     * (Actual override is in the @layer utilities block below — that
-     * layer wins over Tailwind's color utilities.) */
-  }
-}
+/* ─── Dynamic platform theme ──────────────────────────────────────────
+ * Colors are no longer authored here. The active platform theme is resolved
+ * by the root layout (three administrator-configured colors) and expanded by
+ * the shared theme engine into every CSS variable below, injected as an
+ * inline <style> before first paint. default-theme.css is the static fallback
+ * for the built-in default theme; glassmorphism.css holds the optional
+ * visual-effects layer controlled by <html data-glass="on|off">.
+ *
+ * Variable contract (consumed as hsl(var(--x) / <alpha>)):
+ *   --background --foreground --card --popover --primary --secondary --muted
+ *   --accent --destructive --border --input --ring (+ *-foreground)
+ *   --brand-50…950        interaction palette (primary color)
+ *   --highlight-50…950    highlight palette (accent color)
+ *   --color-zinc|gray|slate|neutral|stone-50…950   surface palette (secondary color)
+ *   --highlight --ai-accent --gradient-* --shadow-* --glass-*
+ * ------------------------------------------------------------------ */
 
 @layer utilities {
   /* ─── `text-white` (and hover/focus variants) override ────────
@@ -376,6 +125,10 @@
 }
 
 @layer base {
+  :root {
+    --radius: 0.75rem;
+  }
+
   * {
     border-color: hsl(var(--border));
   }
@@ -714,8 +467,8 @@
 
 /* Tool call card running border glow */
 @keyframes border-pulse {
-  0%, 100% { border-color: hsl(217 91% 60% / 0.25); }
-  50%       { border-color: hsl(217 91% 60% / 0.55); }
+  0%, 100% { border-color: hsl(var(--brand-500) / 0.25); }
+  50%       { border-color: hsl(var(--brand-500) / 0.55); }
 }
 .animate-border-pulse {
   animation: border-pulse 2s ease-in-out infinite;
@@ -854,19 +607,19 @@
 
 /* ─── Legal pages typography ─────────────────────────────── */
 .legal-article {
-  color: rgb(209, 213, 219); /* gray-300 */
+  color: hsl(var(--muted-foreground));
   font-size: 0.95rem;
   line-height: 1.7;
 }
 .legal-article h1 {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 2rem;
   font-weight: 700;
   letter-spacing: -0.025em;
   margin-bottom: 0.5rem;
 }
 .legal-article h2 {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 1.25rem;
   font-weight: 600;
   margin-top: 2.25rem;
@@ -874,7 +627,7 @@
   letter-spacing: -0.01em;
 }
 .legal-article h3 {
-  color: #fff;
+  color: hsl(var(--foreground));
   font-size: 1rem;
   font-weight: 600;
   margin-top: 1.5rem;
@@ -888,21 +641,21 @@
 .legal-article ul { list-style: disc; }
 .legal-article ol { list-style: decimal; }
 .legal-article li { margin: 0.35rem 0; }
-.legal-article li::marker { color: rgb(107, 114, 128); }
-.legal-article strong { color: #fff; font-weight: 600; }
+.legal-article li::marker { color: hsl(var(--muted-foreground)); }
+.legal-article strong { color: hsl(var(--foreground)); font-weight: 600; }
 .legal-article a {
-  color: hsl(var(--brand-400));
+  color: hsl(var(--brand-500));
   text-decoration: none;
   transition: color 0.15s ease;
 }
 .legal-article a:hover { text-decoration: underline; }
 .legal-article code {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: hsl(var(--foreground) / 0.06);
+  border: 1px solid hsl(var(--foreground) / 0.08);
   border-radius: 0.25rem;
   padding: 0.1rem 0.35rem;
   font-size: 0.85em;
-  color: rgb(229, 231, 235);
+  color: hsl(var(--foreground));
 }
 @layer utilities {
   .dark [class~="bg-[#0a0a0a]"] { background-color: hsl(var(--background)); }

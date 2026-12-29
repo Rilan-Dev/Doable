@@ -182,7 +182,7 @@ export function ChatInput({
       />
 
       <div
-        className={`relative flex flex-col rounded-2xl border shadow-[0_0_20px_rgba(0,0,0,0.05)] backdrop-blur-xl transition-all duration-300 ease-out bg-muted/20 ${
+        className={`glass-composer relative flex flex-col rounded-2xl border shadow-[0_0_20px_rgba(0,0,0,0.05)] backdrop-blur-xl transition-all duration-300 ease-out bg-muted/20 ${
           isDragging
             ? "border-brand-500 bg-brand-500/5 ring-1 ring-brand-400 scale-[1.01]"
             : "border-border/80 hover:border-border"

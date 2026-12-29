@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { TracingInit } from "@/components/tracing-init";
+import { PlatformThemeProvider } from "@/providers/platform-theme-provider";
+import { generateThemeTokens, themeStyleText } from "@orbin/shared/theme/index";
+import { getServerPlatformTheme } from "@/lib/platform-theme-server";
 
 // We DELIBERATELY do NOT use next/font/google here. next/font fetches font
 // files from fonts.googleapis.com at build time, which breaks offline/firewalled
@@ -28,17 +31,36 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+/**
+ * The administrator's published platform theme is resolved on the server for
+ * every document and its CSS variables are inlined into `<head>`. Visitors
+ * therefore receive the active theme in the initial HTML — no flash of a
+ * previous theme, no rebuild and no reload when it changes. The browser's
+ * dark/light/system preference remains a per-user accessibility setting.
+ */
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const theme = await getServerPlatformTheme();
+  const themeCss = themeStyleText(
+    generateThemeTokens({
+      primaryColor: theme.primaryColor,
+      secondaryColor: theme.secondaryColor,
+      accentColor: theme.accentColor,
+      glassmorphismEnabled: theme.glassmorphismEnabled,
+    }),
+  );
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-glass={theme.glassmorphismEnabled ? "on" : "off"} suppressHydrationWarning>
       <head>
+        <style id="orbin-platform-theme" dangerouslySetInnerHTML={{ __html: themeCss }} />
+        <meta name="theme-color" content={theme.secondaryColor} data-orbin-theme="true" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var b=localStorage.getItem("orbin_brand_theme");document.documentElement.setAttribute("data-brand",!b||b==="purple"?"emerald":b);var t=localStorage.getItem("orbin_theme")||"dark";var resolved=t==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;var cl=document.documentElement.classList;cl.remove("dark","light");cl.add(resolved);document.documentElement.style.colorScheme=resolved;}catch(e){document.documentElement.classList.add("dark");}})()`,
+            __html: `(function(){try{var t=localStorage.getItem("orbin_theme")||"dark";var resolved=t==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;var cl=document.documentElement.classList;cl.remove("dark","light");cl.add(resolved);document.documentElement.style.colorScheme=resolved;}catch(e){document.documentElement.classList.add("dark");}})()`,
           }}
         />
       </head>
@@ -46,8 +68,10 @@ export default function RootLayout({
         className="font-sans antialiased"
         style={{ fontFamily: 'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}
       >
-        <TracingInit />
-        {children}
+        <PlatformThemeProvider initialTheme={theme}>
+          <TracingInit />
+          {children}
+        </PlatformThemeProvider>
       </body>
     </html>
   );

@@ -122,7 +122,7 @@ export function ThumbnailsPanel() {
                   <span className="text-foreground font-medium truncate block">{log.current_project_name ?? log.project_name ?? log.project_id.slice(0, 8)}</span>
                   {log.error_message && <span className="text-xs text-red-400 truncate block">{log.error_message}</span>}
                 </div>
-                <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${log.triggered_by === "admin" ? "bg-brand-900/30 text-brand-400" : log.triggered_by === "regenerate" ? "bg-blue-900/30 text-blue-400" : "bg-secondary text-muted-foreground"}`}>{log.triggered_by}</span>
+                <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${log.triggered_by === "admin" ? "bg-brand-900/30 text-brand-400" : log.triggered_by === "regenerate" ? "bg-brand-900/30 text-brand-400" : "bg-secondary text-muted-foreground"}`}>{log.triggered_by}</span>
                 {log.duration_ms != null && <span className="text-xs text-muted-foreground">{log.duration_ms}ms</span>}
                 <span className="text-xs text-muted-foreground whitespace-nowrap">{new Date(log.created_at).toLocaleString()}</span>
               </div>

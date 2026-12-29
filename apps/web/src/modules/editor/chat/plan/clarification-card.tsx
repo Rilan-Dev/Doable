@@ -62,7 +62,7 @@ export const ClarificationCard = memo(function ClarificationCard({
   // Answered state — compact summary with checkmark
   if (answered) {
     return (
-      <div className="rounded-lg border border-blue-500/20 bg-blue-500/[0.03] px-3 py-2">
+      <div className="rounded-lg border border-brand-500/20 bg-brand-500/[0.03] px-3 py-2">
         <div className="flex items-start gap-2">
           <div className="mt-0.5 flex h-4 w-4 flex-none items-center justify-center rounded-full bg-green-500/10">
             <Check className="h-2.5 w-2.5 text-green-500" />
@@ -108,14 +108,14 @@ export const ClarificationCard = memo(function ClarificationCard({
                 disabled={disabled}
                 className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors disabled:opacity-50 ${
                   isSelected
-                    ? "border-blue-500/40 bg-blue-500/[0.06] text-foreground"
-                    : "border-border bg-background text-foreground hover:border-blue-500/30 hover:bg-blue-500/[0.03]"
+                    ? "border-brand-500/40 bg-brand-500/[0.06] text-foreground"
+                    : "border-border bg-background text-foreground hover:border-brand-500/30 hover:bg-brand-500/[0.03]"
                 }`}
               >
                 <span
                   className={`flex h-4 w-4 flex-none items-center justify-center rounded-full border ${
                     isSelected
-                      ? "border-blue-500 bg-blue-500"
+                      ? "border-brand-500 bg-brand-500"
                       : "border-muted-foreground/40"
                   }`}
                 >
@@ -142,14 +142,14 @@ export const ClarificationCard = memo(function ClarificationCard({
                 disabled={disabled}
                 className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors disabled:opacity-50 ${
                   isSelected
-                    ? "border-blue-500/40 bg-blue-500/[0.06] text-foreground"
-                    : "border-border bg-background text-foreground hover:border-blue-500/30 hover:bg-blue-500/[0.03]"
+                    ? "border-brand-500/40 bg-brand-500/[0.06] text-foreground"
+                    : "border-border bg-background text-foreground hover:border-brand-500/30 hover:bg-brand-500/[0.03]"
                 }`}
               >
                 <span
                   className={`flex h-4 w-4 flex-none items-center justify-center rounded-full border ${
                     isSelected
-                      ? "border-blue-500 bg-blue-500"
+                      ? "border-brand-500 bg-brand-500"
                       : "border-muted-foreground/40"
                   }`}
                 >
@@ -175,7 +175,7 @@ export const ClarificationCard = memo(function ClarificationCard({
               onKeyDown={handleFreeTextKeyDown}
               placeholder="Or type your own..."
               disabled={disabled}
-              className="w-full rounded-lg border border-dashed border-blue-500/20 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-blue-500/40 focus:outline-none disabled:opacity-50"
+              className="w-full rounded-lg border border-dashed border-brand-500/20 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-brand-500/40 focus:outline-none disabled:opacity-50"
             />
           </div>
         </div>
@@ -190,7 +190,7 @@ export const ClarificationCard = memo(function ClarificationCard({
           onKeyDown={handleFreeTextKeyDown}
           placeholder={question.default ?? "Type your answer..."}
           disabled={disabled}
-          className="w-full rounded-lg border border-blue-500/20 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-blue-500/40 focus:outline-none disabled:opacity-50"
+          className="w-full rounded-lg border border-brand-500/20 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-brand-500/40 focus:outline-none disabled:opacity-50"
         />
       )}
 
@@ -216,7 +216,7 @@ export const ClarificationCard = memo(function ClarificationCard({
             handleSubmit();
           }}
           disabled={disabled || !hasSelection}
-          className="flex items-center gap-1.5 rounded-md bg-blue-500 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="flex items-center gap-1.5 rounded-md bg-brand-500 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Continue
           <ArrowRight className="h-3 w-3" />

@@ -9,7 +9,7 @@ export default function AuthLayout({
 }) {
   return (
     <AuthProvider>
-      <div className="relative flex min-h-screen items-center justify-center bg-[hsl(var(--background))]">
+      <div className="glass-ambient relative flex min-h-screen items-center justify-center bg-[hsl(var(--background))]">
         {/* Decorative blurred circles */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="animate-float-slow absolute -left-40 -top-40 h-80 w-80 rounded-full bg-brand-400/10 blur-3xl" />

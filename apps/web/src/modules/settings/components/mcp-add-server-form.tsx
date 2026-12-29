@@ -430,15 +430,15 @@ export function AddServerForm({
           <div className="space-y-3">
             {/* OAuth Connect Button — shown when discovery found OAuth metadata */}
             {discoveryResult?.oauthMetadata?.authorizationEndpoint && onStartOAuth && (
-              <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/20 p-3 space-y-2">
+              <div className="rounded-lg border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/20 p-3 space-y-2">
                 <div className="flex items-center gap-2 text-xs">
-                  <Globe className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                  <span className="font-medium text-blue-800 dark:text-blue-300">
+                  <Globe className="h-3.5 w-3.5 text-brand-600 shrink-0" />
+                  <span className="font-medium text-brand-800 dark:text-brand-300">
                     OAuth authorization available
                   </span>
                 </div>
                 {discoveryResult.oauthMetadata.issuer && (
-                  <p className="text-[10px] text-blue-700 dark:text-blue-400">
+                  <p className="text-[10px] text-brand-700 dark:text-brand-400">
                     Authorization server: <span className="font-mono">{discoveryResult.oauthMetadata.issuer}</span>
                   </p>
                 )}
@@ -452,7 +452,7 @@ export function AddServerForm({
                     type="button"
                     onClick={() => void handleOAuthConnect()}
                     disabled={oauthConnecting}
-                    className="flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
+                    className="flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-xs font-medium text-white hover:bg-brand-700 transition-colors disabled:opacity-50"
                   >
                     {oauthConnecting ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -600,7 +600,7 @@ function DiscoveryBanner({ result }: { result: DiscoveryResult }) {
               </span>
             )}
             {result.serverCard.capabilities.resources && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:text-blue-300">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-brand-100 dark:bg-brand-900/40 px-1.5 py-0.5 text-[10px] font-medium text-brand-700 dark:text-brand-300">
                 Resources
               </span>
             )}
@@ -644,7 +644,7 @@ function DiscoveryBanner({ result }: { result: DiscoveryResult }) {
               ⚠ This server requires <span className="font-medium capitalize">{result.authType.replace("_", " ")}</span> authentication
             </p>
             {result.oauthMetadata?.authorizationEndpoint && (
-              <p className="text-[10px] text-blue-600 dark:text-blue-400">
+              <p className="text-[10px] text-brand-600 dark:text-brand-400">
                 🔗 OAuth endpoint discovered — use the &quot;Connect with OAuth&quot; button below to authorize
               </p>
             )}

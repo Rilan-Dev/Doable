@@ -46,7 +46,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
+    <div className="glass-ambient min-h-screen bg-[#0a0a0a] text-white">
       {/* ─── Nav Bar ─────────────────────────────────────────── */}
       <nav className="relative z-50">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">

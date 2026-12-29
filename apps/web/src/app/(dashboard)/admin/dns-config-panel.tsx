@@ -304,7 +304,7 @@ export function DnsConfigPanel() {
   return (
     <div className="rounded-lg border border-border bg-card">
       <div className="flex items-center gap-3 border-b border-border px-4 py-3">
-        <Globe className="h-4 w-4 text-blue-400" />
+        <Globe className="h-4 w-4 text-brand-400" />
         <div className="flex-1">
           <h3 className="text-sm font-semibold text-foreground">DNS for Published Sites</h3>
           <p className="text-[11px] text-muted-foreground">
@@ -371,12 +371,12 @@ export function DnsConfigPanel() {
           disabled={saving || autoSetupRunning}
           className={`text-left rounded-lg border p-3 transition-colors ${
             mode === "per_publish"
-              ? "border-blue-500 bg-blue-500/5"
+              ? "border-brand-500 bg-brand-500/5"
               : "border-border bg-secondary hover:border-border/80"
           }`}
         >
           <div className="flex items-center gap-2 mb-1.5">
-            <input type="radio" checked={mode === "per_publish"} readOnly className="h-3.5 w-3.5 text-blue-500" />
+            <input type="radio" checked={mode === "per_publish"} readOnly className="h-3.5 w-3.5 text-brand-500" />
             <span className="text-sm font-medium text-foreground">Per-publish CNAME</span>
             <span className="ml-auto text-[10px] uppercase tracking-wider text-muted-foreground">Default</span>
           </div>
@@ -391,12 +391,12 @@ export function DnsConfigPanel() {
         <div
           className={`text-left rounded-lg border p-3 transition-colors ${
             mode === "wildcard"
-              ? "border-blue-500 bg-blue-500/5"
+              ? "border-brand-500 bg-brand-500/5"
               : "border-border bg-secondary"
           }`}
         >
           <div className="flex items-center gap-2 mb-1.5">
-            <input type="radio" checked={mode === "wildcard"} readOnly className="h-3.5 w-3.5 text-blue-500" />
+            <input type="radio" checked={mode === "wildcard"} readOnly className="h-3.5 w-3.5 text-brand-500" />
             <span className="text-sm font-medium text-foreground">Wildcard CNAME (auto-configured)</span>
           </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed mb-2">
@@ -427,7 +427,7 @@ export function DnsConfigPanel() {
             onChange={(e) => setWildcardHostname(e.target.value.toLowerCase().trim())}
             placeholder={`*.${zoneName}`}
             disabled={autoSetupRunning}
-            className="mb-1 w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground focus:border-blue-500 focus:outline-none disabled:opacity-50"
+            className="mb-1 w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground focus:border-brand-500 focus:outline-none disabled:opacity-50"
           />
           {hostnameError && (
             <p className="mb-1 text-[10px] text-amber-400">{hostnameError}</p>
@@ -454,7 +454,7 @@ export function DnsConfigPanel() {
             type="button"
             onClick={runAutoWildcard}
             disabled={!buttonEnabled}
-            className="inline-flex items-center gap-1.5 rounded-md border border-blue-500 bg-blue-500/10 px-2.5 py-1 text-[11px] font-medium text-blue-300 hover:bg-blue-500/20 disabled:cursor-not-allowed disabled:border-border disabled:bg-secondary disabled:text-muted-foreground"
+            className="inline-flex items-center gap-1.5 rounded-md border border-brand-500 bg-brand-500/10 px-2.5 py-1 text-[11px] font-medium text-brand-300 hover:bg-brand-500/20 disabled:cursor-not-allowed disabled:border-border disabled:bg-secondary disabled:text-muted-foreground"
           >
             {autoSetupRunning ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
             {autoSetupRunning
@@ -602,7 +602,7 @@ export function DnsConfigPanel() {
                 href="https://dash.cloudflare.com/profile/api-tokens"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-300 underline hover:text-blue-200"
+                className="text-brand-300 underline hover:text-brand-200"
               >
                 Open Cloudflare API Tokens
               </a>
@@ -624,13 +624,13 @@ export function DnsConfigPanel() {
                 onChange={(e) => setPastedToken(e.target.value)}
                 placeholder="Paste a Cloudflare API token…"
                 disabled={tokenSaving}
-                className="flex-1 rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground focus:border-blue-500 focus:outline-none disabled:opacity-50"
+                className="flex-1 rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground focus:border-brand-500 focus:outline-none disabled:opacity-50"
               />
               <button
                 type="button"
                 onClick={saveCfToken}
                 disabled={!pastedToken.trim() || tokenSaving}
-                className="inline-flex items-center gap-1 rounded-md border border-blue-500 bg-blue-500/10 px-2.5 py-1 text-[11px] font-medium text-blue-300 hover:bg-blue-500/20 disabled:cursor-not-allowed disabled:border-border disabled:bg-secondary disabled:text-muted-foreground"
+                className="inline-flex items-center gap-1 rounded-md border border-brand-500 bg-brand-500/10 px-2.5 py-1 text-[11px] font-medium text-brand-300 hover:bg-brand-500/20 disabled:cursor-not-allowed disabled:border-border disabled:bg-secondary disabled:text-muted-foreground"
               >
                 {tokenSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                 Verify & save

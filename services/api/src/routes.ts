@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import { healthRoutes } from "./routes/health.js";
+import { platformThemeRoutes } from "./routes/admin-themes.js";
 import { authRoutes } from "./routes/auth.js";
 import { projectRoutes } from "./routes/projects.js";
 import { workspaceRoutes } from "./routes/workspaces.js";
@@ -75,6 +76,8 @@ export function mountRoutes(app: Hono): void {
 app.route("/__gemini-proxy", geminiProxyRoutes);
 app.route("/__compat-proxy", compatProxyRoutes);
 app.route("/health", healthRoutes);
+// Public: the active published platform theme (read-only, cacheable).
+app.route("/platform/theme", platformThemeRoutes);
 app.route("/artifacts", artifactsRoutes);
 app.route("/internal", internalRoutes);
 app.route("/auth", authRoutes);

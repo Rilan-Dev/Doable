@@ -37,3 +37,6 @@ jobs:
 
       - name: Contract tests
         run: pnpm test:contracts
+
+      - name: Theme color audit (no new hardcoded branding colors)
+        run: pnpm audit:theme-colors

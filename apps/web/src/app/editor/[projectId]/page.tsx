@@ -5324,7 +5324,7 @@ function EditorPageInner() {
                         }}
                         className={`flex-shrink-0 p-1 rounded transition-colors ${
                           isPinned
-                            ? "text-[#4D91FF] hover:text-blue-300"
+                            ? "text-brand-400 hover:text-brand-300"
                             : "text-muted-foreground hover:text-foreground"
                         }`}
                         title={isPinned ? "Unpin from toolbar" : "Pin to toolbar"}
@@ -5391,7 +5391,7 @@ function EditorPageInner() {
         <div className="flex items-center gap-1">
           {isEditingRoute ? (
             <form
-              className="flex items-center gap-1 rounded-full bg-muted border border-[#4D91FF] px-2.5 py-1"
+              className="flex items-center gap-1 rounded-full bg-muted border border-brand-500 px-2.5 py-1"
               onSubmit={(e) => {
                 e.preventDefault();
                 const route = routeInputValue.startsWith("/") ? routeInputValue : `/${routeInputValue}`;
@@ -5409,7 +5409,7 @@ function EditorPageInner() {
                 }
               }}
             >
-              <Globe className="h-3 w-3 text-[#4D91FF]" />
+              <Globe className="h-3 w-3 text-brand-400" />
               <input
                 ref={routeInputRef}
                 type="text"
@@ -5600,7 +5600,7 @@ function EditorPageInner() {
                       </>
                     ) : (
                       <>
-                        <Target className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                        <Target className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
                         <span>Strategize mode — creates plans only</span>
                       </>
                     )}
@@ -5899,7 +5899,7 @@ function EditorPageInner() {
                                 <div className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-brand-500/20 blur-[60px] pointer-events-none rounded-full" />
                                 
                                 <div className="flex flex-col items-center relative z-10 w-full text-center">
-                                  <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-400/20 via-brand-500/20 to-transparent border border-border shadow-[0_0_30px_rgba(168,85,247,0.3)]">
+                                  <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-400/20 via-brand-500/20 to-transparent border border-border shadow-[0_0_30px_hsl(var(--brand-500)/0.3)]">
                                     {msg.isStreaming ? (
                                       <>
                                         <Sparkles className="h-7 w-7 text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.8)] animate-pulse" />
@@ -6504,7 +6504,7 @@ function EditorPageInner() {
                             onClick={() => setChatMode("plan")}
                             className={`flex items-center gap-1 px-2.5 h-6 rounded-full text-[10px] sm:text-[11px] font-medium transition-all ${
                               chatMode === "plan"
-                                ? "bg-brand-500/20 text-brand-700 dark:text-brand-300 shadow-[0_0_10px_rgba(168,85,247,0.1)]"
+                                ? "bg-brand-500/20 text-brand-700 dark:text-brand-300 shadow-[0_0_10px_hsl(var(--brand-500)/0.1)]"
                                 : "text-muted-foreground hover:text-foreground"
                             }`}
                             title="Strategize mode — creates plans only"
@@ -6516,7 +6516,7 @@ function EditorPageInner() {
                             onClick={() => setChatMode("agent")}
                             className={`flex items-center gap-1 px-2.5 h-6 rounded-full text-[10px] sm:text-[11px] font-medium transition-all ${
                               chatMode === "agent"
-                                ? "bg-brand-500/20 text-brand-700 dark:text-brand-300 shadow-[0_0_10px_rgba(168,85,247,0.1)]"
+                                ? "bg-brand-500/20 text-brand-700 dark:text-brand-300 shadow-[0_0_10px_hsl(var(--brand-500)/0.1)]"
                                 : "text-muted-foreground hover:text-foreground"
                             }`}
                             title="Work mode — generates code"
@@ -7266,7 +7266,7 @@ function EditorPageInner() {
         <DialogContent className="bg-card border-border text-foreground max-w-md" onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle className="text-foreground flex items-center gap-2">
-              <Rocket className="h-5 w-5 text-blue-400" />
+              <Rocket className="h-5 w-5 text-brand-400" />
               Deploy Project
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
@@ -7285,7 +7285,7 @@ function EditorPageInner() {
                       onClick={() => setPublishEnv("production")}
                       className={`flex flex-col items-center gap-1.5 rounded-lg border px-4 py-3 text-sm transition-all ${
                         publishEnv === "production"
-                          ? "border-blue-500 bg-blue-500/10 text-blue-300"
+                          ? "border-brand-500 bg-brand-500/10 text-brand-300"
                           : "border-border bg-secondary text-muted-foreground hover:border-border"
                       }`}
                     >
@@ -7297,7 +7297,7 @@ function EditorPageInner() {
                       onClick={() => setPublishEnv("preview")}
                       className={`flex flex-col items-center gap-1.5 rounded-lg border px-4 py-3 text-sm transition-all ${
                         publishEnv === "preview"
-                          ? "border-blue-500 bg-blue-500/10 text-blue-300"
+                          ? "border-brand-500 bg-brand-500/10 text-brand-300"
                           : "border-border bg-secondary text-muted-foreground hover:border-border"
                       }`}
                     >
@@ -7310,7 +7310,7 @@ function EditorPageInner() {
 
                 <button
                   onClick={handlePublish}
-                  className="w-full flex items-center justify-center gap-2 rounded-md bg-[#1E52F1] px-4 py-2.5 text-sm font-medium text-white hover:brightness-110 transition-colors"
+                  className="w-full flex items-center justify-center gap-2 rounded-md bg-brand-600 px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-brand-500 transition-colors"
                 >
                   <Rocket className="h-4 w-4" />
                   Deploy to {publishEnv === "production" ? "Live" : "Test"}
@@ -7321,7 +7321,7 @@ function EditorPageInner() {
             {/* Building / Deploying progress */}
             {(publishStatus === "building" || publishStatus === "deploying") && (
               <div className="flex flex-col items-center py-8 text-center">
-                <Loader2 className="h-10 w-10 animate-spin text-blue-400 mb-4" />
+                <Loader2 className="h-10 w-10 animate-spin text-brand-400 mb-4" />
                 <h3 className="text-sm font-medium text-foreground mb-1">
                   {publishStatus === "building" ? "Building project..." : "Deploying..."}
                 </h3>
@@ -7336,21 +7336,21 @@ function EditorPageInner() {
                   </div>
                   <div className="flex items-center gap-2 text-sm">
                     {publishStatus === "building" ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-blue-400" />
+                      <Loader2 className="h-4 w-4 animate-spin text-brand-400" />
                     ) : (
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                     )}
-                    <span className={publishStatus === "building" ? "text-blue-300" : "text-foreground"}>
+                    <span className={publishStatus === "building" ? "text-brand-300" : "text-foreground"}>
                       Building project
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-sm">
                     {publishStatus === "deploying" ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-blue-400" />
+                      <Loader2 className="h-4 w-4 animate-spin text-brand-400" />
                     ) : (
                       <div className="h-4 w-4 rounded-full border border-border" />
                     )}
-                    <span className={publishStatus === "deploying" ? "text-blue-300" : "text-muted-foreground"}>
+                    <span className={publishStatus === "deploying" ? "text-brand-300" : "text-muted-foreground"}>
                       Deploying to {publishEnv === "production" ? "production" : "preview"}
                     </span>
                   </div>
@@ -7370,7 +7370,7 @@ function EditorPageInner() {
                 </p>
                 {publishedUrl && (
                   <div className="flex items-center gap-2 w-full">
-                    <div className="flex-1 rounded-md bg-secondary border border-border px-3 py-2 text-sm text-blue-400 font-mono truncate">
+                    <div className="flex-1 rounded-md bg-secondary border border-border px-3 py-2 text-sm text-brand-400 font-mono truncate">
                       {publishedUrl}
                     </div>
                     <button

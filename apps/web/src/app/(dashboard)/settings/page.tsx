@@ -4,7 +4,6 @@ import { useState, useMemo, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { Monitor, ArrowLeft } from "lucide-react";
-import { useBrandTheme } from "@/hooks/use-brand-theme";
 import { getPasswordStrength, SettingsSection } from "./settings-helpers";
 import {
   ProfileSection,
@@ -37,7 +36,6 @@ export default function SettingsPage() {
     const stored = localStorage.getItem("orbin_theme") as "dark" | "light" | "system" | null;
     return stored ?? "dark";
   });
-  const { brandTheme, changeBrandTheme } = useBrandTheme();
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
@@ -188,7 +186,7 @@ export default function SettingsPage() {
           </div>
         </SettingsSection>
 
-        <AppearanceSection theme={theme} brandTheme={brandTheme} onThemeChange={handleThemeChange} onBrandThemeChange={changeBrandTheme} />
+        <AppearanceSection theme={theme} onThemeChange={handleThemeChange} />
         <DangerZoneSection onShowDeleteDialog={() => setShowDeleteDialog(true)} />
       </div>
 

@@ -27,6 +27,21 @@ export type WsServerMessage =
   | { type: "connected"; userId: string; resumeToken: string }
   | { type: "error"; code: string; message: string }
   | { type: "heartbeat_ack" }
+  | {
+      /** Platform configuration changed (e.g. an administrator published a theme). */
+      type: "platform:theme-updated";
+      theme: {
+        themeId: string;
+        name: string;
+        primaryColor: string;
+        secondaryColor: string;
+        accentColor: string;
+        glassmorphismEnabled: boolean;
+        version: number;
+        revision: number;
+        publishedAt: string;
+      };
+    }
   | { type: "room:joined"; projectId: string; members: PresenceUser[] }
   | { type: "presence:user_joined"; user: PresenceUser }
   | { type: "presence:user_left"; userId: string }

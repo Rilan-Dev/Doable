@@ -132,10 +132,10 @@ export const ClarificationFlow = memo(function ClarificationFlow({
   // ── Completed state ───────────────────────────────────────
   if (completed) {
     return (
-      <div className="rounded-lg border border-blue-500/20 bg-blue-500/[0.03] p-4">
+      <div className="rounded-lg border border-brand-500/20 bg-brand-500/[0.03] p-4">
         <div className="flex items-center gap-2 mb-3">
-          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500/10">
-            <Check className="h-3.5 w-3.5 text-blue-500" />
+          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500/10">
+            <Check className="h-3.5 w-3.5 text-brand-500" />
           </div>
           <span className="text-sm font-medium text-foreground">Answers submitted</span>
         </div>
@@ -161,11 +161,11 @@ export const ClarificationFlow = memo(function ClarificationFlow({
   const options: string[] | undefined = (currentQuestion as any).options;
 
   return (
-    <div className="rounded-lg border border-blue-500/20 bg-blue-500/[0.03] p-4">
+    <div className="rounded-lg border border-brand-500/20 bg-brand-500/[0.03] p-4">
       {/* Header */}
       <div className="flex items-center gap-2 mb-3">
-        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500/10">
-          <HelpCircle className="h-3.5 w-3.5 text-blue-500" />
+        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500/10">
+          <HelpCircle className="h-3.5 w-3.5 text-brand-500" />
         </div>
         <span className="text-sm font-medium text-foreground">Before we start…</span>
       </div>
@@ -178,9 +178,9 @@ export const ClarificationFlow = memo(function ClarificationFlow({
               key={i}
               className={`block h-1 flex-1 min-w-[14px] rounded-full transition-all duration-300 ${
                 i < currentIndex
-                  ? "bg-blue-500"
+                  ? "bg-brand-500"
                   : i === currentIndex
-                  ? "bg-blue-400 animate-pulse"
+                  ? "bg-brand-400 animate-pulse"
                   : "bg-muted-foreground/20"
               }`}
             />

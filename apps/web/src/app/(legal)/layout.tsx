@@ -7,7 +7,7 @@ export default function LegalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-gray-200">
+    <div className="glass-ambient min-h-screen bg-[#0a0a0a] text-gray-200">
       {/* Top nav */}
       <nav className="sticky top-0 z-50 border-b border-gray-800/50 bg-[#0a0a0a]/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6 lg:px-8">

@@ -118,7 +118,7 @@ function DropdownMenuContent({
       ref={menuRef}
       data-dropdown-portal=""
       className={cn(
-        "fixed z-[9999] min-w-[10rem] rounded-xl border border-zinc-700/80 bg-zinc-900 p-1.5 text-zinc-100 shadow-xl shadow-black/40",
+        "glass-menu fixed z-[9999] min-w-[10rem] rounded-xl border border-zinc-700/80 bg-zinc-900 p-1.5 text-zinc-100 shadow-xl shadow-black/40",
         className
       )}
       style={{ top: 0, left: 0, visibility: "hidden" }}

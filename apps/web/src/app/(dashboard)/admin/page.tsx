@@ -21,6 +21,7 @@ import {
   CreditCard,
   UserCheck,
   Globe,
+  Palette,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ import { FrameworksPanel } from "./frameworks-panel";
 import { AdminMfaPanel } from "./mfa-panel";
 import { SignupsPanel } from "./signups-panel";
 import { DnsConfigPanel } from "./dns-config-panel";
+import { ThemeManagementPanel } from "@/modules/theme-management/theme-management-panel";
 
 // ─── Admin Page ─────────────────────────────────────────────
 
@@ -66,11 +68,11 @@ export default function AdminPage() {
   } = usePlatformAdmin();
 
   const { toasts, addToast, dismissToast } = useToasts();
-  const [activeTab, setActiveTab] = useState<"features" | "users" | "tools" | "plans" | "thumbnails" | "copilot" | "email" | "integrations" | "mfa" | "signups" | "dns">(() => {
+  const [activeTab, setActiveTab] = useState<"features" | "users" | "tools" | "plans" | "thumbnails" | "copilot" | "email" | "integrations" | "mfa" | "signups" | "dns" | "appearance">(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get("tab");
-      if (tab === "email" || tab === "features" || tab === "users" || tab === "tools" || tab === "plans" || tab === "thumbnails" || tab === "copilot" || tab === "integrations" || tab === "mfa" || tab === "signups" || tab === "dns") return tab;
+      if (tab === "email" || tab === "features" || tab === "users" || tab === "tools" || tab === "plans" || tab === "thumbnails" || tab === "copilot" || tab === "integrations" || tab === "mfa" || tab === "signups" || tab === "dns" || tab === "appearance") return tab;
       // Legacy redirects
       if (tab === "planLimits" || tab === "planDefaults") return "plans";
     }
@@ -318,6 +320,7 @@ export default function AdminPage() {
         {([
           { key: "features" as const, label: "Feature Flags", icon: Settings2 },
           { key: "dns" as const, label: "DNS", icon: Globe },
+          { key: "appearance" as const, label: "Appearance", icon: Palette },
           { key: "signups" as const, label: "Signups", icon: UserCheck },
           { key: "users" as const, label: "Users & AI", icon: Users },
           { key: "integrations" as const, label: "Integrations", icon: Plug },
@@ -362,6 +365,9 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
+      {/* Appearance Tab — platform theme management */}
+      {activeTab === "appearance" && <ThemeManagementPanel />}
 
       {/* DNS Tab — wildcard CNAME, custom token, etc. */}
       {activeTab === "dns" && (

@@ -107,7 +107,7 @@ export function CodePanel({
           {/* Upgrade button */}
           {readOnly && (
             // TODO: replace with brand token
-            <button className="ml-2 flex h-7 items-center gap-1.5 rounded-md bg-[#5337CD] px-3 text-[11px] font-medium text-white hover:bg-[#5337CD]/90 transition-colors">
+            <button className="ml-2 flex h-7 items-center gap-1.5 rounded-md bg-brand-600 px-3 text-[11px] font-medium text-primary-foreground hover:bg-brand-500 transition-colors">
               <Zap className="h-3 w-3" />
               Upgrade
             </button>
@@ -209,7 +209,7 @@ export function CodePanel({
                     className={`group flex h-full cursor-pointer items-center gap-1.5 border-r border-border px-3 text-xs transition-colors ${
                       isActive
                         // TODO: replace with brand token
-                        ? "bg-secondary text-foreground border-t-2 border-t-[#5337CD]"
+                        ? "bg-secondary text-foreground border-t-2 border-t-brand-600"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground border-t-2 border-t-transparent"
                     }`}
                   >
@@ -221,7 +221,7 @@ export function CodePanel({
                     <span className="truncate max-w-[120px]">{tab.name}</span>
                     {tab.isDirty && (
                       // TODO: replace with brand token
-                      <Circle className="h-2 w-2 flex-none fill-current text-[#5337CD]" />
+                      <Circle className="h-2 w-2 flex-none fill-current text-brand-500" />
                     )}
                     <button
                       onClick={(e) => {
