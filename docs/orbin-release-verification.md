@@ -1,5 +1,18 @@
 # Orbin agent release verification
 
+## Editor and preview release
+
+The production application runs the verified images from `e95ddf6d7d602c1ab210b0336ac4dc1d5f7ee56f`. The [Compose release checks](https://github.com/Rilan-Dev/Doable/actions/runs/52392792639) passed on a clean build. The preview gateway configuration correction is recorded in `ecd01ac` and was applied to the isolated preview stack.
+
+- The editor streams ordered text and tool activity, restores the saved timeline, and supports mobile viewing and cancellation. Chromium exercised these paths against the built editor with a controlled API stream.
+- New and imported projects retain a loading state until the preview renders. Source-related failures can trigger up to six distinct repair attempts. Repeated errors, configuration failures and network noise stop automatic repair.
+- Production passed public health checks, authenticated creation and rendering of a disposable project, desktop and mobile preview navigation, and reload. The production database was backed up and a restored copy passed migration before promotion. Existing persistent volumes were retained.
+- The [Vercel preview](https://orbin-agent-preview-ostechnologies.vercel.app) passed authenticated new-project rendering, mobile and reload checks against the separate persistent preview backend. The previous preview database and workspace state were backed up. SDK session files were copied and checked against their original checksums.
+- A live model request reached the configured provider and was rejected with `api_key_spend_limit_exceeded`. Live AI editing on this release remains unverified until the key's spend limit is raised or a funded key is configured. No additional paid retries were made.
+- The preview tunnel is currently running as a background process. Its persistent user-service setup did not complete, so restart after a host reboot remains unverified.
+
+The sections below describe earlier releases and their historical verification results.
+
 ## Scope
 
 The native Orbin runtime is the production runtime. The OpenCode and OpenHands adapters remain unavailable for customer selection until a trusted service can provision isolated workspaces and credentials per tenant and project. A selector alone cannot provide that isolation. No Dynamic Streaming UI Engine or Babel code from DUR is included.
