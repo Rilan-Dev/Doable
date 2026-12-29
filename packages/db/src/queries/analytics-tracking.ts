@@ -209,5 +209,19 @@ export function analyticsTrackingQueries(sql: postgres.Sql) {
       return row!;
     },
 
+    /** Connect (id) or disconnect (null) Google Analytics for a project. */
+    async updateGoogleAnalyticsId(
+      projectId: string,
+      googleAnalyticsId: string | null
+    ): Promise<AnalyticsSettingsRow> {
+      const [row] = await sql<AnalyticsSettingsRow[]>`
+        INSERT INTO analytics_settings (project_id, enabled, google_analytics_id, updated_at)
+        VALUES (${projectId}, false, ${googleAnalyticsId}, NOW())
+        ON CONFLICT (project_id) DO UPDATE SET google_analytics_id = ${googleAnalyticsId}, updated_at = NOW()
+        RETURNING *
+      `;
+      return row!;
+    },
+
   };
 }

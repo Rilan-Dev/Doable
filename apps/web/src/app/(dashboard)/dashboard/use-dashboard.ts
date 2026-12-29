@@ -8,7 +8,7 @@ import { useAttachments } from "@/hooks/use-attachments";
 import {
   apiListProjects, apiListSharedProjects, apiListRecentlyViewed,
   apiRecordProjectView, apiCreateProject, apiToggleStarProject,
-  apiDeleteProject, apiDuplicateProject, apiUpdateProject,
+  apiDeleteProject, apiDuplicateProject, apiRemixSharedProject, apiUpdateProject,
   apiListTemplates, apiFetch, getStoredTokens, apiListWorkspaces,
   type ApiProject, type ApiTemplate,
 } from "@/lib/api";
@@ -67,7 +67,7 @@ export function useDashboard() {
   // default → vite-react). Picked explicitly via the ChatInput dropdown.
   const [frameworkId, setFrameworkId] = useState<string | null>(null);
   const [startMode, setStartMode] = useState<"agent" | "plan">("agent");
-  const [activeTab, setActiveTab] = useState<"recent" | "projects" | "templates">("recent");
+  const [activeTab, setActiveTab] = useState<"recent" | "projects" | "templates">("projects");
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     if (typeof window !== "undefined") return (localStorage.getItem(VIEW_MODE_KEY) as ViewMode) ?? "grid";
     return "grid";
@@ -136,7 +136,10 @@ export function useDashboard() {
       if (!append) setError(null);
       if (page > 1) setIsLoadingMore(true);
       const activeWsId = typeof window !== "undefined" ? localStorage.getItem(WS_KEY) : null;
-      const res = await apiListProjects({ page, pageSize: PAGE_SIZE, status: statusFilter !== "all" ? statusFilter : undefined, search: debouncedSearch.trim() || undefined, folderId: activeFolderId ?? undefined, workspaceId: activeWsId ?? undefined });
+      // With no filters, also surface projects shared with this user so they
+      // land on the main grid instead of being visible only under "Shared with me".
+      const unfiltered = statusFilter === "all" && !debouncedSearch.trim() && !activeFolderId;
+      const res = await apiListProjects({ page, pageSize: PAGE_SIZE, status: statusFilter !== "all" ? statusFilter : undefined, search: debouncedSearch.trim() || undefined, folderId: activeFolderId ?? undefined, workspaceId: activeWsId ?? undefined, includeShared: unfiltered });
       setProjects((prev) => (append ? [...prev, ...res.data] : res.data));
       setCurrentPage(page);
       setTotalProjects(res.pagination.total);
@@ -319,6 +322,18 @@ export function useDashboard() {
     try { const res = await apiDuplicateProject(id); setProjects((prev) => [res.data, ...prev]); setTotalProjects((t) => t + 1); emitDashboardEvent(DASHBOARD_EVENTS.PROJECTS_CHANGED); } catch {}
   };
 
+  // Remix: copy a project that was shared with me (or is public) into my own
+  // workspace, then open the copy — Lovable's "remix" for shared projects.
+  const handleRemix = async (id: string) => {
+    try {
+      const res = await apiRemixSharedProject(id);
+      setProjects((prev) => [res.data, ...prev]);
+      setTotalProjects((t) => t + 1);
+      emitDashboardEvent(DASHBOARD_EVENTS.PROJECTS_CHANGED);
+      navigateToProject(res.data.id);
+    } catch {}
+  };
+
   const handleRename = async () => {
     if (!renamingProject || !renameValue.trim()) return;
     try { const res = await apiUpdateProject(renamingProject.id, { name: renameValue.trim() }); updateBothArrays((prev) => prev.map((p) => (p.id === renamingProject.id ? { ...p, ...res.data } : p))); setRenamingProject(null); setRenameValue(""); emitDashboardEvent(DASHBOARD_EVENTS.PROJECTS_CHANGED); } catch {}
@@ -410,7 +425,7 @@ export function useDashboard() {
     speechRecognition, imageAttachments, toasts, addToast, dismissToast,
     // Actions
     handleSubmit, toggleStar, handleDelete, handleBulkDelete,
-    handleDuplicate, handleRename, handleMoveToFolder, handleBulkMoveToFolder,
+    handleDuplicate, handleRemix, handleRename, handleMoveToFolder, handleBulkMoveToFolder,
     navigateToProject, handleSelect, handleSort, loadMore,
     fetchProjects, fetchRecentlyViewed, setError,
     emitDashboardEvent,

@@ -19,6 +19,28 @@ import { finalSaveAssistantMessage } from "./message-persistence.js";
 import { setAgentTurnStatus } from "./message-timeline.js";
 import type { AgentTurnStatus } from "./agent-lifecycle.js";
 
+/**
+ * Turn a failed chat turn into an actionable message. Only provider and
+ * authentication failures are about Copilot/BYOK; database or internal errors
+ * used to be misreported as "Copilot SDK error", which sent users to fix a
+ * subscription that was never the problem.
+ */
+export function describeChatFailure(err: unknown, errMsg: string): string {
+  const raw = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
+  const code = typeof raw === "string" ? raw : "";
+  const text = `${code} ${errMsg}`.toLowerCase();
+  const providerLike = /(copilot|byok|provider|unauthori[sz]ed|forbidden|\b401\b|\b403\b|\b429\b|subscription|quota|rate.?limit|token expired|api.?key|no .*provider|ai provider)/i.test(text);
+  if (providerLike) {
+    return `AI provider error: ${errMsg}. Ensure you have a GitHub Copilot subscription or configure your own provider in Settings.`;
+  }
+  const isDatabase = /^[0-9A-Z]{5}$/.test(code) || /postgres|database|relation |enum |invalid input value/i.test(text);
+  if (isDatabase) {
+    return `The AI turn could not be saved because of a server database error (${code || "unknown"}). Nothing was changed in your project. If this keeps happening, contact your platform administrator.`;
+  }
+  return `The AI turn was interrupted by a server error: ${errMsg}. Nothing was changed in your project.`;
+}
+
+
 const ctxManager = contextManager(sql);
 
 /** Auto-detect and fix preview errors after tool calls. */
@@ -235,10 +257,11 @@ export async function handleStreamError(
       totalTokens: state.usageCollector.getAccumulatedUsage().totalTokens,
     } : undefined).catch(() => {});
   }
-  console.error("[Chat] Copilot SDK error:", errMsg);
+  console.error("[Chat] Chat turn failed:", errMsg);
   if (err instanceof Error && err.stack) {
     console.error("[Chat] Stack trace:", err.stack);
   }
+  const userMessage = describeChatFailure(err, errMsg);
 
   // Save partial assistant message
   await finalSaveAssistantMessage(
@@ -255,7 +278,7 @@ export async function handleStreamError(
   await stream.writeSSE({
     data: JSON.stringify({
       type: "error",
-      data: `Copilot SDK error: ${errMsg}. Ensure you have a GitHub Copilot subscription or configure BYOK in settings.`,
+      data: userMessage,
     }),
   });
   await stream.writeSSE({ data: "[DONE]" });

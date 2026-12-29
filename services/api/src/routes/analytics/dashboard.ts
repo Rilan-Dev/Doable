@@ -324,6 +324,7 @@ dashboardRoutes.get("/projects/:id/settings", async (c) => {
       data: {
         enabled: settings?.enabled ?? false,
         trackingSnippet: getTrackingSnippet(apiUrl, projectId),
+        googleAnalyticsId: settings?.google_analytics_id ?? null,
       },
     });
   } catch (err) {
@@ -334,8 +335,12 @@ dashboardRoutes.get("/projects/:id/settings", async (c) => {
 
 // ─── PUT /projects/:id/settings — Update analytics settings ──
 
+// GA4 Measurement IDs look like "G-XXXXXXXXXX" (uppercase letters/digits).
+const GA_ID_RE = /^[A-Z]{1,2}-[A-Z0-9]{4,20}$/i;
 const settingsSchema = z.object({
   enabled: z.boolean(),
+  /** Omit to leave Google Analytics unchanged; "" or null disconnects it. */
+  googleAnalyticsId: z.union([z.string().trim().max(32), z.null()]).optional(),
 });
 
 dashboardRoutes.put("/projects/:id/settings", async (c) => {
@@ -358,10 +363,20 @@ dashboardRoutes.put("/projects/:id/settings", async (c) => {
       projectId,
       parsed.data.enabled
     );
+    let googleAnalyticsId = settings.google_analytics_id ?? null;
+    if (parsed.data.googleAnalyticsId !== undefined) {
+      const requested = (parsed.data.googleAnalyticsId ?? "").trim().toUpperCase();
+      if (requested && !GA_ID_RE.test(requested)) {
+        return c.json({ error: "Enter a valid Google Analytics Measurement ID (for example G-1A2B3C4D5E)" }, 400);
+      }
+      const updated = await analytics.updateGoogleAnalyticsId(projectId, requested || null);
+      googleAnalyticsId = updated.google_analytics_id ?? null;
+    }
     return c.json({
       data: {
         enabled: settings.enabled,
         updatedAt: settings.updated_at.toISOString(),
+        googleAnalyticsId,
       },
     });
   } catch (err) {

@@ -8,6 +8,8 @@ interface UseVisualEditOptions {
   projectId: string;
   onSendMessage: (message: string) => void;
   onSaveComplete?: () => void;
+  /** Invoked once if the preview never reports its bridge, so the host can reload it. */
+  reloadFallback?: () => void;
 }
 
 interface PendingChange {
@@ -39,12 +41,17 @@ interface UseVisualEditReturn {
   isSaving: boolean;
 }
 
-export function useVisualEdit({ iframeRef, projectId, onSendMessage, onSaveComplete }: UseVisualEditOptions): UseVisualEditReturn {
+/** How long to wait for the preview bridge before falling back to a reload. */
+const BRIDGE_READY_TIMEOUT_MS = 1_500;
+
+export function useVisualEdit({ iframeRef, projectId, onSendMessage, onSaveComplete, reloadFallback }: UseVisualEditOptions): UseVisualEditReturn {
   const [mode, setMode] = useState<VisualEditMode>("idle");
   const [selectedElement, setSelectedElement] = useState<SelectedElement | null>(null);
   const [hoveredElement, setHoveredElement] = useState<SelectedElement | null>(null);
   const [bridgeReady, setBridgeReady] = useState(false);
+  const bridgeReadyRef = useRef(false);
   const enablePendingRef = useRef(false);
+  const reloadFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ─── Listen for messages from iframe ───────────────────────
   useEffect(() => {
@@ -54,6 +61,7 @@ export function useVisualEdit({ iframeRef, projectId, onSendMessage, onSaveCompl
 
       switch (msg.type) {
         case "visual-edit:ready":
+          bridgeReadyRef.current = true;
           setBridgeReady(true);
           // If we were waiting to enable selection, do it now
           if (enablePendingRef.current) {
@@ -102,20 +110,22 @@ export function useVisualEdit({ iframeRef, projectId, onSendMessage, onSaveCompl
     setHoveredElement(null);
     enablePendingRef.current = true;
 
-    // Send enable-selection immediately (works if bridge is already listening)
+    // Enable selection on the live document. The bridge registers its
+    // message listener when the preview loads and keeps announcing `ready`
+    // until the parent answers, so no reload is needed: the page the user
+    // navigated to inside the preview is preserved.
     sendToIframe({ type: "visual-edit:enable-selection" });
 
-    // Also force-refresh the iframe to ensure a fresh bridge load.
-    // This guarantees the bridge sends new `ready` messages that our
-    // hook listener will catch, fixing the timing issue where the
-    // initial `ready` fired before the hook was mounted.
-    const iframe = iframeRef.current;
-    if (iframe) {
-      const url = new URL(iframe.src);
-      url.searchParams.set("_ve", Date.now().toString());
-      iframe.src = url.toString();
-    }
-  }, [sendToIframe, iframeRef]);
+    // Only if the bridge never reports in (preview served without the bridge
+    // script) fall back to a single reload, which the host performs while
+    // preserving the current preview route.
+    if (bridgeReadyRef.current) return;
+    if (reloadFallbackTimerRef.current) clearTimeout(reloadFallbackTimerRef.current);
+    reloadFallbackTimerRef.current = setTimeout(() => {
+      reloadFallbackTimerRef.current = null;
+      if (!bridgeReadyRef.current) reloadFallback?.();
+    }, BRIDGE_READY_TIMEOUT_MS);
+  }, [sendToIframe, iframeRef, reloadFallback]);
 
   // ─── Deactivate visual edit mode ───────────────────────────
   const deactivateVisualEdit = useCallback(() => {
@@ -303,12 +313,8 @@ export function useVisualEdit({ iframeRef, projectId, onSendMessage, onSaveCompl
       setPendingChanges([]);
       setPendingText(null);
 
-      // HMR will auto-refresh, but force a refresh after a small delay as fallback
-      const iframe = iframeRef.current;
-      if (iframe) {
-        setTimeout(() => { iframe.src = iframe.src; }, 1000);
-      }
-
+      // The bridge already applied the change live and HMR reflects the saved
+      // source; no forced reload here, so the preview keeps its current route.
       // Notify collaborators to refresh their preview
       onSaveComplete?.();
 
@@ -327,6 +333,7 @@ export function useVisualEdit({ iframeRef, projectId, onSendMessage, onSaveCompl
     if (!iframe) return;
 
     const handleLoad = () => {
+      bridgeReadyRef.current = false;
       setBridgeReady(false);
       if (mode !== "idle") {
         // Bridge will re-initialize via the <script> tag in the HTML

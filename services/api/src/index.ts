@@ -105,8 +105,11 @@ process.on("uncaughtException", (err: NodeJS.ErrnoException) => {
   // Spawn errors from MCP connectors (e.g. bad command path, missing binary)
   // should never kill the API. They are logged and surfaced to the user via
   // connector status, not as fatal crashes.
-  if (err.code === "ENOENT" && err.syscall?.startsWith("spawn")) {
-    console.error(`[api] swallowed spawn ENOENT (bad MCP command?): ${err.message} — path: ${err.path}`);
+  if ((err.code === "ENOENT" || err.code === "EAGAIN" || err.code === "EMFILE" || err.code === "ENOMEM") && err.syscall?.startsWith("spawn")) {
+    // EAGAIN/EMFILE/ENOMEM are transient resource pressure (a fork failing
+    // while the machine is busy); ENOENT is a missing command. Neither means
+    // the API itself is broken, so log and keep serving.
+    console.error(`[api] swallowed spawn ${err.code}: ${err.message} — path: ${err.path}`);
     return;
   }
   // Any other uncaught exception is a real bug — rethrow so the process

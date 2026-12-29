@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback, useEffect, memo, Suspense } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import { getStoredTokens, apiFetch, apiUpdateProject, apiDeleteProject, apiDuplicateProject, apiGetProject, apiGetEffectiveAiConfig, apiRecordProjectView, apiListAiProviders, apiGetShareStats, apiListCollaborators, apiRemoveCollaborator, type ApiEffectiveAiConfig, type ApiAiProvider, type ApiCollaborator } from "@/lib/api";
+import { getStoredTokens, apiFetch, apiUpdateProject, apiDeleteProject, apiDuplicateProject, apiGetProject, apiGetEffectiveAiConfig, apiRecordProjectView, apiListAiProviders, apiGetShareStats, apiListCollaborators, apiRemoveCollaborator, apiInviteToProject, apiListProjectInvites, apiRevokeProjectInvite, type ApiProjectInvite, type ApiProjectInviteResult, type ProjectInviteRole, type ApiEffectiveAiConfig, type ApiAiProvider, type ApiCollaborator } from "@/lib/api";
 import { consumeBridge, hasBridge, type BridgeSSEEvent } from "@/lib/prompt-bridge";
 import { cn } from "@/lib/utils";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
@@ -37,6 +37,7 @@ import {
   Monitor,
   ExternalLink,
   Globe,
+  MousePointerClick,
   MessageSquare,
   Code2,
   UserPlus,
@@ -106,6 +107,8 @@ import {
   Boxes,
   Hammer,
   Target,
+  Mail,
+  Send,
 } from "lucide-react";
 import {
   Dialog,
@@ -2053,6 +2056,13 @@ function EditorPageInner() {
   const [shareCopied, setShareCopied] = useState<string | null>(null);
   const [collaborators, setCollaborators] = useState<ApiCollaborator[]>([]);
   const [removingCollabId, setRemovingCollabId] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<ProjectInviteRole>("editor");
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteNotice, setInviteNotice] = useState<{ kind: "added" | "invited" | "error"; text: string; acceptUrl?: string } | null>(null);
+  const [pendingInvites, setPendingInvites] = useState<ApiProjectInvite[]>([]);
+  const [canManageInvites, setCanManageInvites] = useState(true);
+  const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null);
 
   // Publish modal state
   const [publishStatus, setPublishStatus] = useState<"idle" | "building" | "deploying" | "success" | "error">("idle");
@@ -2229,7 +2239,71 @@ function EditorPageInner() {
     apiListCollaborators(resolvedProjectId)
       .then((res) => setCollaborators(res.data))
       .catch(() => setCollaborators([]));
+    refreshPendingInvites();
   }, [shareDialogOpen, resolvedProjectId]);
+
+  // Pending email invitations (people without an account yet). Only workspace
+  // members may manage them; a project collaborator gets a 403 and simply
+  // doesn't see the section.
+  const refreshPendingInvites = () => {
+    if (!resolvedProjectId) return;
+    apiListProjectInvites(resolvedProjectId)
+      .then((res) => {
+        setCanManageInvites(true);
+        setPendingInvites(res.data);
+      })
+      .catch(() => {
+        setCanManageInvites(false);
+        setPendingInvites([]);
+      });
+  };
+
+  const handleInvite = async () => {
+    const email = inviteEmail.trim();
+    if (!email || !resolvedProjectId || inviteBusy) return;
+    setInviteBusy(true);
+    setInviteNotice(null);
+    try {
+      const res: { data: ApiProjectInviteResult } = await apiInviteToProject(resolvedProjectId, { email, role: inviteRole });
+      if (res.data.mode === "added") {
+        setInviteNotice({
+          kind: "added",
+          text: `${res.data.displayName || res.data.email} now has access as ${res.data.role}.`,
+        });
+        setInviteEmail("");
+        apiListCollaborators(resolvedProjectId)
+          .then((r) => setCollaborators(r.data))
+          .catch(() => {});
+      } else {
+        setInviteNotice({
+          kind: "invited",
+          text: `Invitation sent to ${res.data.email}. They'll get an email — or share the link directly.`,
+          acceptUrl: res.data.acceptUrl,
+        });
+        setInviteEmail("");
+        refreshPendingInvites();
+      }
+    } catch (err) {
+      const body = (err as { body?: { error?: string } }).body;
+      setInviteNotice({ kind: "error", text: body?.error ?? "Couldn't send the invitation. Please try again." });
+    } finally {
+      setInviteBusy(false);
+    }
+  };
+
+  const handleRevokeInvite = async (inviteId: string) => {
+    if (!resolvedProjectId) return;
+    setRevokingInviteId(inviteId);
+    try {
+      await apiRevokeProjectInvite(resolvedProjectId, inviteId);
+      setPendingInvites((prev) => prev.filter((i) => i.id !== inviteId));
+    } catch {
+      // Invitation may already have been accepted
+      refreshPendingInvites();
+    } finally {
+      setRevokingInviteId(null);
+    }
+  };
 
   // ─── Fetch effective AI config for enforcement + user prefs ─
   useEffect(() => {
@@ -4307,26 +4381,51 @@ function EditorPageInner() {
 
   // ─── Visual Edit Hook ─────────────────────────────────────
   const isDesignMode = activeTab === "design";
-  const visualEdit = useVisualEdit({ iframeRef, projectId: resolvedProjectId, onSendMessage: sendMessage, onSaveComplete: () => {
-    window.dispatchEvent(new CustomEvent("orbin:preview-refresh"));
-  }});
+  const visualEdit = useVisualEdit({
+    iframeRef,
+    projectId: resolvedProjectId,
+    onSendMessage: sendMessage,
+    onSaveComplete: () => {
+      window.dispatchEvent(new CustomEvent("orbin:preview-refresh"));
+    },
+    // Rare fallback when the preview never loads its bridge: reload once, keeping the route.
+    reloadFallback: () => {
+      if (iframeRef.current && previewUrl) {
+        iframeRef.current.src = `${previewUrl}${previewUrl.includes("?") ? "&" : "?"}t=${Date.now()}`;
+      }
+    },
+  });
+  // Selection can be toggled from the preview itself (no Design tab needed); the
+  // toolbar and property panel follow the active selection wherever it started.
+  const isSelecting = visualEdit.mode !== "idle";
+  const selectionUiActive = isDesignMode || isSelecting;
 
   // Auto-activate visual edit when entering design mode
   const prevActiveTabRef = useRef(activeTab);
+  // True when the Design tab itself switched selection on. If the user had
+  // already selected an element from the preview toolbar, opening the Design
+  // tab (its "advanced" options) keeps that selection instead of resetting it.
+  const designStartedSelectionRef = useRef(false);
   useEffect(() => {
     if (activeTab === "design" && prevActiveTabRef.current !== "design") {
-      visualEdit.activateVisualEdit();
+      if (visualEdit.mode === "idle") {
+        designStartedSelectionRef.current = true;
+        visualEdit.activateVisualEdit();
+      }
     }
     if (activeTab !== "design" && prevActiveTabRef.current === "design") {
-      visualEdit.deactivateVisualEdit();
+      if (designStartedSelectionRef.current) {
+        designStartedSelectionRef.current = false;
+        visualEdit.deactivateVisualEdit();
+      }
     }
     prevActiveTabRef.current = activeTab;
-  }, [activeTab, visualEdit.activateVisualEdit, visualEdit.deactivateVisualEdit]);
+  }, [activeTab, visualEdit.mode, visualEdit.activateVisualEdit, visualEdit.deactivateVisualEdit]);
 
   // Get iframe rect for floating toolbar positioning
   const [iframeRect, setIframeRect] = useState<DOMRect | null>(null);
   useEffect(() => {
-    if (!isDesignMode || !iframeRef.current) {
+    if (!selectionUiActive || !iframeRef.current) {
       setIframeRect(null);
       return;
     }
@@ -4342,7 +4441,7 @@ function EditorPageInner() {
       clearInterval(interval);
       window.removeEventListener("resize", updateRect);
     };
-  }, [isDesignMode]);
+  }, [selectionUiActive]);
 
   // Stop streaming handler
   const handleStopStreaming = useCallback(() => {
@@ -5441,6 +5540,20 @@ function EditorPageInner() {
               <span className="text-[11px] text-muted-foreground font-mono">{previewRoute}</span>
             </button>
           )}
+          <button
+            onClick={() => (isSelecting ? visualEdit.deactivateVisualEdit() : visualEdit.activateVisualEdit())}
+            className={`flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors ${
+              isSelecting
+                ? "border-brand-500 bg-brand-600/15 text-brand-500"
+                : "border-border bg-muted text-muted-foreground hover:text-foreground"
+            }`}
+            title={isSelecting ? "Stop selecting elements" : "Select an element in the preview to edit it"}
+            aria-pressed={isSelecting}
+            data-testid="visual-edit-toggle"
+          >
+            <MousePointerClick className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{isSelecting ? "Selecting" : "Select"}</span>
+          </button>
           <div className="flex items-center rounded-full bg-muted border border-border p-0.5">
             {([
               { mode: "desktop" as DeviceMode, Icon: Monitor, label: "Desktop" },
@@ -6965,7 +7078,7 @@ function EditorPageInner() {
               )}
               {/* First generation watermark is now merged into the building overlay above */}
               {/* ─── Visual Edit Floating Toolbar ────────────── */}
-              {isDesignMode && visualEdit.selectedElement && (
+              {selectionUiActive && visualEdit.selectedElement && (
                 <VisualEditToolbar
                   elementRect={visualEdit.selectedElement.boundingRect}
                   iframeRect={iframeRect}
@@ -6975,6 +7088,7 @@ function EditorPageInner() {
                     // Switch to chat so user sees the AI working
                     setActiveTab("chat");
                   }}
+                  onOpenAdvanced={() => setActiveTab("design")}
                   onSelectParent={visualEdit.selectParent}
                   onViewCode={() => {
                     setActiveTab("code");
@@ -7035,6 +7149,85 @@ function EditorPageInner() {
           </DialogHeader>
 
           <div className="mt-4 space-y-4">
+            {/* Invite by email — adds registered teammates immediately, emails an
+                invitation link to everyone else (Lovable-style). */}
+            {canManageInvites && (
+              <div className="rounded-lg bg-secondary border border-border p-3" data-testid="share-invite-panel">
+                <label className="text-sm font-medium text-foreground mb-1.5 block">Invite by email</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void handleInvite();
+                      }
+                    }}
+                    placeholder="teammate@company.com"
+                    disabled={inviteBusy}
+                    className="flex-1 min-w-0 rounded-md bg-background border border-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand-500/50 disabled:opacity-50"
+                  />
+                  <select
+                    value={inviteRole}
+                    onChange={(e) => setInviteRole(e.target.value as ProjectInviteRole)}
+                    disabled={inviteBusy}
+                    aria-label="Role"
+                    className="rounded-md bg-background border border-border px-2 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand-500/50 disabled:opacity-50"
+                  >
+                    <option value="editor">Can edit</option>
+                    <option value="viewer">Can view</option>
+                    <option value="admin">Can manage</option>
+                  </select>
+                  <button
+                    onClick={() => void handleInvite()}
+                    disabled={inviteBusy || !inviteEmail.trim()}
+                    data-testid="share-invite-submit"
+                    className="flex h-9 items-center rounded-md bg-brand-600 hover:bg-brand-500 px-3 text-sm font-medium text-white transition-colors disabled:opacity-50"
+                  >
+                    {inviteBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  </button>
+                </div>
+                {inviteNotice && (
+                  <div
+                    role="status"
+                    data-testid="share-invite-notice"
+                    className={`mt-2 flex items-center justify-between gap-2 rounded-md px-3 py-2 text-xs ${
+                      inviteNotice.kind === "error"
+                        ? "bg-destructive/10 text-destructive"
+                        : inviteNotice.kind === "added"
+                          ? "bg-success/10 text-success"
+                          : "bg-secondary text-muted-foreground"
+                    }`}
+                  >
+                    <span className="flex-1">{inviteNotice.text}</span>
+                    {inviteNotice.acceptUrl && (
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(inviteNotice.acceptUrl ?? "").then(() => setShareCopied("invite"));
+                          setTimeout(() => setShareCopied(null), 2000);
+                        }}
+                        className="shrink-0 font-medium text-brand-500 hover:text-brand-400"
+                      >
+                        {shareCopied === "invite" ? "Copied!" : "Copy invite link"}
+                      </button>
+                    )}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShareDialogOpen(false);
+                    router.push("/workspace-settings");
+                  }}
+                  className="mt-2 inline-block text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Invite your whole team to this workspace →
+                </button>
+              </div>
+            )}
+
             {/* Link Sharing Toggle — controls whether anyone with the link can collaborate */}
             <div className="flex items-center justify-between rounded-lg bg-secondary border border-border px-4 py-3">
               <div className="flex items-center gap-3">
@@ -7206,6 +7399,40 @@ function EditorPageInner() {
                 </div>
               )}
             </div>
+
+            {/* Pending invitations — sent to addresses without an Orbin account yet */}
+            {canManageInvites && pendingInvites.length > 0 && (
+              <div className="rounded-lg bg-secondary border border-border overflow-hidden" data-testid="share-pending-invites">
+                <div className="px-4 py-2.5 border-b border-border">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    Pending invitations ({pendingInvites.length})
+                  </p>
+                </div>
+                <div className="divide-y divide-border">
+                  {pendingInvites.map((invite) => (
+                    <div key={invite.id} className="flex items-center justify-between px-4 py-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-sm text-foreground truncate">{invite.email}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Invited as {invite.role} · expires {new Date(invite.expiresAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => void handleRevokeInvite(invite.id)}
+                        disabled={revokingInviteId === invite.id}
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
+                        title="Revoke invitation"
+                      >
+                        {revokingInviteId === invite.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="border-t border-border" />
 

@@ -19,6 +19,66 @@ export interface ApiProject {
   created_at: string;
   updated_at: string;
   starred: boolean;
+  /** True when the project comes from another workspace via an invitation or share. */
+  sharedWithMe?: boolean;
+}
+
+// ─── Project invitations (share by email with people who may not have an account) ──
+
+export type ProjectInviteRole = "admin" | "editor" | "viewer";
+
+export interface ApiProjectInvite {
+  id: string;
+  email: string;
+  role: ProjectInviteRole;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface ApiProjectInviteResult {
+  mode: "added" | "invited";
+  email: string;
+  role: ProjectInviteRole;
+  /** Only for mode === "invited": link the invitee opens to accept. */
+  acceptUrl?: string;
+  inviteId?: string;
+  expiresAt?: string;
+  displayName?: string | null;
+}
+
+export async function apiInviteToProject(
+  projectId: string,
+  data: { email: string; role?: ProjectInviteRole }
+): Promise<{ data: ApiProjectInviteResult }> {
+  return apiFetch(`/projects/${projectId}/invites`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function apiListProjectInvites(projectId: string): Promise<{ data: ApiProjectInvite[] }> {
+  return apiFetch(`/projects/${projectId}/invites`);
+}
+
+export async function apiRevokeProjectInvite(projectId: string, inviteId: string): Promise<{ ok: true }> {
+  return apiFetch(`/projects/${projectId}/invites/${inviteId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function apiGetProjectInvite(token: string): Promise<{
+  data: { projectName: string; role: ProjectInviteRole; email: string; inviterName: string | null; expiresAt: string };
+}> {
+  return apiFetch(`/invites/project/${encodeURIComponent(token)}`);
+}
+
+export async function apiAcceptProjectInvite(token: string): Promise<{
+  data: { projectId: string; projectName: string; role: ProjectInviteRole };
+}> {
+  return apiFetch(`/invites/project/accept`, {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
 }
 
 // ─── Project API Methods ──────────────────────────────────
@@ -30,9 +90,12 @@ export async function apiListProjects(opts?: {
   folderId?: string;
   page?: number;
   pageSize?: number;
+  /** Also include projects other people shared with the current user (unfiltered first page). */
+  includeShared?: boolean;
 }): Promise<{ data: ApiProject[]; pagination: { total: number; page: number; pageSize: number; totalPages: number } }> {
   const params = new URLSearchParams();
   if (opts?.workspaceId) params.set("workspaceId", opts.workspaceId);
+  if (opts?.includeShared) params.set("includeShared", "true");
   if (opts?.search) params.set("search", opts.search);
   if (opts?.status) params.set("status", opts.status);
   if (opts?.folderId) params.set("folderId", opts.folderId);
@@ -134,6 +197,12 @@ export async function apiUpdateProject(
 export async function apiDeleteProject(id: string): Promise<{ data: { id: string; deleted: boolean } }> {
   return apiFetch(`/projects/${id}`, {
     method: "DELETE",
+  });
+}
+
+export async function apiRemixSharedProject(id: string): Promise<{ data: ApiProject & { sourceProjectId: string; filesCopied: number; assetsCopied: number } }> {
+  return apiFetch(`/projects/${id}/remix`, {
+    method: "POST",
   });
 }
 

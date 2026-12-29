@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { ArrowUp, CornerRightUp, Code2, Trash2 } from "lucide-react";
+import { ArrowUp, CornerRightUp, Code2, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { ElementRect } from "./types";
 
 // ─── Types ──────────────────────────────────────────────────
@@ -10,6 +10,7 @@ interface VisualEditToolbarProps {
   elementRect: ElementRect | null;
   iframeRect: DOMRect | null;
   onSubmitPrompt: (prompt: string) => void;
+  onOpenAdvanced: () => void;
   onSelectParent: () => void;
   onViewCode: () => void;
   onDelete: () => void;
@@ -19,7 +20,7 @@ interface VisualEditToolbarProps {
 // ─── Constants ──────────────────────────────────────────────
 
 const TOOLBAR_HEIGHT = 40;
-const TOOLBAR_WIDTH = 360;
+const TOOLBAR_WIDTH = 400;
 const GAP = 8;
 const VIEWPORT_PADDING = 12;
 
@@ -29,6 +30,7 @@ export function VisualEditToolbar({
   elementRect,
   iframeRect,
   onSubmitPrompt,
+  onOpenAdvanced,
   onSelectParent,
   onViewCode,
   onDelete,
@@ -142,6 +144,20 @@ export function VisualEditToolbar({
 
       {/* Divider */}
       <div className="h-5 w-px shrink-0 bg-border" />
+
+      {/* Advanced styling: opens the full property editor (colors, layout,
+          spacing, typography, text) for this element — shown on demand so the
+          toolbar stays minimal until the user wants more control. */}
+      <button
+        type="button"
+        onClick={onOpenAdvanced}
+        title="Edit styles, layout and text"
+        aria-label="Edit styles"
+        data-testid="visual-edit-advanced"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      >
+        <SlidersHorizontal className="h-4 w-4" />
+      </button>
 
       {/* Select Parent Button */}
       <button

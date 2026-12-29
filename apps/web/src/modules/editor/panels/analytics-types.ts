@@ -69,6 +69,8 @@ export interface RealtimeData {
 
 export interface AnalyticsSettings {
   enabled: boolean;
+  /** GA4 Measurement ID (G-…); null when Google Analytics isn't connected. */
+  googleAnalyticsId?: string | null;
 }
 
 // ─── Helpers ────────────────────────────────────────────────

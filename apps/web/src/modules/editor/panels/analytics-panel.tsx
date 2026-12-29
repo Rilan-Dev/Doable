@@ -62,6 +62,9 @@ export function AnalyticsPanel({ projectId, onClose }: AnalyticsPanelProps) {
   const [settings, setSettings] = useState<AnalyticsSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [togglingEnabled, setTogglingEnabled] = useState(false);
+  const [gaInput, setGaInput] = useState("");
+  const [gaSaving, setGaSaving] = useState(false);
+  const [gaStatus, setGaStatus] = useState<{ kind: "saved" | "error"; text: string } | null>(null);
 
   const [realtime, setRealtime] = useState<RealtimeData | null>(null);
   const [realtimeLoading, setRealtimeLoading] = useState(true);
@@ -97,13 +100,43 @@ export function AnalyticsPanel({ projectId, onClose }: AnalyticsPanelProps) {
         `/analytics/projects/${projectId}/settings`,
         { method: "PUT", body: JSON.stringify({ enabled: newEnabled }) }
       );
-      setSettings({ enabled: newEnabled });
+      setSettings((prev) => ({ enabled: newEnabled, googleAnalyticsId: prev?.googleAnalyticsId ?? null }));
     } catch (err) {
       console.error("Failed to toggle analytics:", err);
     } finally {
       setTogglingEnabled(false);
     }
   }, [projectId, settings, togglingEnabled]);
+
+  // Google Analytics connector (Lovable-style): paste a GA4 Measurement ID and
+  // the standard gtag.js snippet is injected into the site. Empty = disconnect.
+  useEffect(() => {
+    if (settings && gaInput === "" && settings.googleAnalyticsId) setGaInput(settings.googleAnalyticsId);
+  }, [settings, gaInput]);
+
+  const handleSaveGoogleAnalytics = useCallback(async () => {
+    if (!settings || gaSaving) return;
+    const value = gaInput.trim().toUpperCase();
+    if (value && !/^[A-Z]{1,2}-[A-Z0-9]{4,20}$/.test(value)) {
+      setGaStatus({ kind: "error", text: "Enter a valid Measurement ID, for example G-1A2B3C4D5E." });
+      return;
+    }
+    try {
+      setGaSaving(true);
+      setGaStatus(null);
+      const res = await apiFetch<{ data: { enabled: boolean; googleAnalyticsId: string | null } }>(
+        `/analytics/projects/${projectId}/settings`,
+        { method: "PUT", body: JSON.stringify({ enabled: settings.enabled, googleAnalyticsId: value }) }
+      );
+      setSettings({ enabled: res.data.enabled, googleAnalyticsId: res.data.googleAnalyticsId });
+      setGaStatus({ kind: "saved", text: res.data.googleAnalyticsId ? "Google Analytics connected." : "Google Analytics disconnected." });
+    } catch (err) {
+      const body = (err as { body?: { error?: string } }).body;
+      setGaStatus({ kind: "error", text: body?.error ?? "Couldn't save the Google Analytics setting." });
+    } finally {
+      setGaSaving(false);
+    }
+  }, [projectId, settings, gaInput, gaSaving]);
 
   // Fetch helper
   const fetchAllData = useCallback(async () => {
@@ -258,6 +291,39 @@ export function AnalyticsPanel({ projectId, onClose }: AnalyticsPanelProps) {
             >
               <span className={cn("absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200", settings?.enabled && "translate-x-5")} />
             </button>
+          </div>
+
+          {/* Google Analytics connector */}
+          <div className="rounded-lg border border-border bg-card px-4 py-3" data-testid="google-analytics-card">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="flex-1">
+                <p className="text-sm font-medium text-foreground">Google Analytics</p>
+                <p className="text-xs text-muted-foreground">
+                  Paste your GA4 Measurement ID and the gtag.js snippet is added to every page of this project.
+                </p>
+                <input
+                  value={gaInput}
+                  onChange={(e) => { setGaInput(e.target.value); setGaStatus(null); }}
+                  placeholder="G-XXXXXXXXXX"
+                  aria-label="Google Analytics Measurement ID"
+                  disabled={gaSaving || settingsLoading}
+                  onKeyDown={(e) => { if (e.key === "Enter") void handleSaveGoogleAnalytics(); }}
+                  className="mt-2 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand-500/50 disabled:opacity-50"
+                />
+              </div>
+              <button
+                onClick={() => void handleSaveGoogleAnalytics()}
+                disabled={gaSaving || settingsLoading || gaInput.trim() === (settings?.googleAnalyticsId ?? "")}
+                className="rounded-md bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 transition-colors disabled:opacity-50"
+              >
+                {gaSaving ? "Saving…" : gaInput.trim() ? "Connect" : "Disconnect"}
+              </button>
+            </div>
+            {gaStatus && (
+              <p role="status" className={cn("mt-2 text-xs", gaStatus.kind === "error" ? "text-destructive" : "text-success")}>
+                {gaStatus.text}
+              </p>
+            )}
           </div>
 
           {/* Disabled state */}

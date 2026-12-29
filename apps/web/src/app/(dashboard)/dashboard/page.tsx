@@ -175,6 +175,7 @@ export default function DashboardPage() {
                 onDelete={() => d.setDeleteConfirmId(project.id)}
                 onDuplicate={() => d.handleDuplicate(project.id)}
                 onRename={() => { d.setRenamingProject(project); d.setRenameValue(project.name); }}
+                onRemix={() => d.handleRemix(project.id)}
                 onContextMenu={(e) => d.showContextMenu(e, project.id)}
                 isShared={shared.sharedIds.has(project.id)}
                 onSharedChanged={shared.refresh}
@@ -221,6 +222,7 @@ export default function DashboardPage() {
                     onDelete={() => d.setDeleteConfirmId(project.id)}
                     onDuplicate={() => d.handleDuplicate(project.id)}
                     onRename={() => { d.setRenamingProject(project); d.setRenameValue(project.name); }}
+                    onRemix={() => d.handleRemix(project.id)}
                     onContextMenu={(e) => d.showContextMenu(e, project.id)}
                     isShared={shared.sharedIds.has(project.id)}
                     onSharedChanged={shared.refresh}

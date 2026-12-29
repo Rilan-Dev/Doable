@@ -42,6 +42,39 @@ const publicApiUrl =
   process.env.CORS_ORIGINS?.split(",")[0]?.replace(/\/$/, "") ??
   `http://localhost:${process.env.API_PORT ?? "4000"}`;
 
+// ─── Google Analytics connector ─────────────────────────────
+// Lovable-style: the owner pastes a GA4 Measurement ID under Analytics
+// settings and every HTML page served for the project (preview and published
+// site) gets the standard gtag.js snippet. Looked up per project with a short
+// cache so the hot proxy path stays cheap.
+const googleAnalyticsCache = new Map<string, { id: string | null; at: number }>();
+const GOOGLE_ANALYTICS_CACHE_MS = 5_000;
+
+async function getGoogleAnalyticsId(projectId: string): Promise<string | null> {
+  const hit = googleAnalyticsCache.get(projectId);
+  if (hit && Date.now() - hit.at < GOOGLE_ANALYTICS_CACHE_MS) return hit.id;
+  let id: string | null = null;
+  try {
+    const [row] = await sql<{ google_analytics_id: string | null }[]>`
+      SELECT google_analytics_id FROM analytics_settings WHERE project_id = ${projectId}
+    `;
+    id = row?.google_analytics_id ?? null;
+  } catch {
+    id = null;
+  }
+  googleAnalyticsCache.set(projectId, { id, at: Date.now() });
+  return id;
+}
+
+function getGoogleAnalyticsSnippet(measurementId: string): string {
+  // Defence in depth: only GA-id characters may reach the markup.
+  const id = measurementId.replace(/[^A-Za-z0-9-]/g, "");
+  return (
+    `<script async src="https://www.googletagmanager.com/gtag/js?id=${id}"></script>` +
+    `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${id}');</script>`
+  );
+}
+
 export const previewRoutes = new Hono({ strict: false });
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -806,9 +839,11 @@ previewRoutes.all("/preview/:projectId/*", async (c) => {
         (previewAdapter.id === "tanstack-start" ? getTanstackPreviewLocationSnippet(projectId) : "") +
         (getBuiltPreviewStatus(projectId) || ["vite-js", "static-html"].includes(previewAdapter.id) ? "" : getReactRefreshPreambleSnippet(projectId)) +
         getStorageNamespaceSnippet(projectId) + getPreviewAssetBridge(projectId) + getPreviewNavigationBridge(projectId);
+      const googleAnalyticsId = await getGoogleAnalyticsId(projectId);
       const headSnippet =
         `<meta name="orbin-project-id" content="${projectId}">` +
         `<script>${getTrackingScript(publicApiUrl)}</script>` +
+        (googleAnalyticsId ? getGoogleAnalyticsSnippet(googleAnalyticsId) : "") +
         (getBuiltPreviewStatus(projectId) ? builtPreviewReloadScript(projectId, getBuiltPreviewStatus(projectId)!.version) : "");
       // The bridge needs document.body. Defer it until parsing finishes.
       const visualBridge = `<script>

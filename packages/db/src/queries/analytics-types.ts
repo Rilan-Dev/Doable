@@ -42,6 +42,8 @@ export interface AnalyticsSettingsRow {
   project_id: string;
   enabled: boolean;
   updated_at: Date;
+  /** GA4 Measurement ID (G-…). Null when Google Analytics is not connected. */
+  google_analytics_id?: string | null;
 }
 
 export interface AnalyticsDailyStatsRow {
@@ -112,4 +114,4 @@ export interface AnalyticsCustomEvent {
   session_id: string;
   created_at: Date;
 }
-
+

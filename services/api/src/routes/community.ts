@@ -11,6 +11,7 @@ import { getKVStore } from "@orbin/shared/kv-store";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { getProjectPath } from "../ai/project-files.js";
+import { copyProjectTree } from "../projects/copy-project.js";
 
 const featured = marketplaceFeaturedQueries(sql);
 const kv = getKVStore();
@@ -380,7 +381,7 @@ communityRoutes.post(
       slug = `${slug.slice(0, 38)}-${Date.now().toString(36)}`;
     }
 
-    const newProjectId = await sql.begin(async (tx) => {
+    const remixed = await sql.begin(async (tx) => {
       const txn = tx as unknown as typeof sql;
 
       const [newProject] = await txn<{ id: string }[]>`
@@ -393,32 +394,28 @@ communityRoutes.post(
         throw new Error("Failed to create remixed project");
       }
 
-      // Copy all files to the new project.
-      for (const file of sourceFiles) {
-        await txn`
-          INSERT INTO project_files (project_id, file_path, content)
-          VALUES (${newProject.id}, ${file.file_path}, ${file.content})
-          ON CONFLICT (project_id, file_path)
-          DO UPDATE SET content = ${file.content}, updated_at = now()
-        `;
-      }
+      // Copy the source tree: text files into project_files (templates, export)
+      // and the on-disk tree including images/fonts so the remix runs standalone.
+      // Secrets (.env*) and build output are never copied.
+      const copied = await copyProjectTree(sourceProjectId!, newProject.id, txn);
 
-      // Record the remix and increment counts in the same transaction.
+      // Record the remix in the same transaction.
       await communityQueries(txn).createRemix({
         sourceProjectId: sourceProjectId!,
         forkedProjectId: newProject.id,
         forkedBy: userId,
       });
 
-      return newProject.id;
+      return { id: newProject.id, copied };
     });
 
     return c.json({
       data: {
-        projectId: newProjectId,
+        projectId: remixed.id,
         sourceProjectId: sourceProjectId,
         name,
-        filesCopied: sourceFiles.length,
+        filesCopied: remixed.copied.filesCopied,
+        assetsCopied: remixed.copied.assetsCopied,
       },
     }, 201);
   }

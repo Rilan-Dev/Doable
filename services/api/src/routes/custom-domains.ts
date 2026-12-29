@@ -136,6 +136,25 @@ customDomainRoutes.delete("/:domainId", async (c) => {
 // Trigger a verification check (polls Cloudflare)
 customDomainRoutes.post("/:domainId/verify", async (c) => {
   const domainId = c.req.param("domainId");
+  const userId = c.get("userId");
+
+  // Same gate as DELETE: the caller must admin the workspace that owns the
+  // project. This endpoint previously had no authorization check at all, so
+  // any signed-in user could trigger verification for anyone's domain.
+  const domain = await domains.findById(domainId);
+  if (!domain) {
+    return c.json({ error: "Domain not found" }, 404);
+  }
+  const project = await projects.findById(domain.project_id);
+  if (!project) {
+    return c.json({ error: "Project not found" }, 404);
+  }
+  const [member] = await sql<{ role: string }[]>`
+    SELECT role FROM workspace_members WHERE workspace_id = ${project.workspace_id} AND user_id = ${userId}
+  `;
+  if (!member || !['admin', 'owner'].includes(member.role)) {
+    return c.json({ error: "Not authorized — admin or owner role required" }, 403);
+  }
 
   try {
     const updated = await checkDomainStatus(domainId);

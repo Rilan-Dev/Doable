@@ -11,6 +11,8 @@ import {
   CheckSquare,
   Square,
   Compass,
+  Users,
+  GitFork,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -39,6 +41,7 @@ export function ProjectCard({
   onDelete,
   onDuplicate,
   onRename,
+  onRemix,
   onContextMenu,
   isShared = false,
   onSharedChanged,
@@ -51,6 +54,7 @@ export function ProjectCard({
   onDelete: () => void;
   onDuplicate: () => void;
   onRename: () => void;
+  onRemix?: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
   isShared?: boolean;
   onSharedChanged?: () => void;
@@ -146,9 +150,15 @@ export function ProjectCard({
               <DropdownMenuItem onClick={onClick}>
                 <ExternalLink className="mr-2 h-3.5 w-3.5" /> Open in editor
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={onRename}>
-                <Pencil className="mr-2 h-3.5 w-3.5" /> Rename
-              </DropdownMenuItem>
+              {project.sharedWithMe && onRemix ? (
+                <DropdownMenuItem onClick={onRemix}>
+                  <GitFork className="mr-2 h-3.5 w-3.5" /> Remix to my workspace
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={onRename}>
+                  <Pencil className="mr-2 h-3.5 w-3.5" /> Rename
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={onDuplicate}>
                 <Copy className="mr-2 h-3.5 w-3.5" /> Duplicate
               </DropdownMenuItem>
@@ -187,6 +197,16 @@ export function ProjectCard({
               >
                 <Compass className="h-2.5 w-2.5" />
                 Discover
+              </span>
+            )}
+            {project.sharedWithMe && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded-full border border-brand-500/40 px-1.5 py-0 text-[10px] font-medium text-brand-400"
+                title="Shared with you by another workspace"
+                data-testid="shared-with-me-badge"
+              >
+                <Users className="h-2.5 w-2.5" />
+                Shared with me
               </span>
             )}
           </div>

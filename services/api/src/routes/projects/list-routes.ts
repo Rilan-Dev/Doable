@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { sql } from "../../db/index.js";
 import { starQueries } from "@orbin/db";
+import type { ProjectRow } from "@orbin/db";
 import { projectViewQueries } from "@orbin/db";
 import { shareTrackingQueries } from "@orbin/db";
 import type { AuthEnv } from "../../middleware/auth.js";
@@ -145,21 +146,46 @@ projectListRoutes.get("/", async (c) => {
     folderId,
   });
 
+  // Projects shared with this user as a collaborator (outside their own
+  // workspace) appear in the main list too, the way shared projects show up
+  // next to your own — previously they were only reachable through the
+  // "Shared with me" filter, so invitees thought the share had not worked.
+  let sharedRows: ProjectRow[] = [];
+  // Projects shared with the caller are merged into the unfiltered first page.
+  // The dashboard scopes its list to a workspace, so it opts in explicitly with
+  // `includeShared=true`; any search/status/folder filter keeps the list scoped.
+  const includeShared = c.req.query("includeShared") === "true";
+  if ((!explicitWorkspaceId || includeShared) && page === 1 && !status && !search && !folderId) {
+    try {
+      sharedRows = (await shareTracking.listSharedWithUser(userId, { page: 1, pageSize })).rows;
+    } catch {
+      sharedRows = []; // the shared view stays available on its own route
+    }
+  }
+  const ownIds = new Set(rows.map((p) => p.id));
+  const merged = [
+    ...sharedRows.filter((p) => !ownIds.has(p.id)).map((p) => ({ ...p, sharedWithMe: true })),
+    ...rows,
+  ];
+
   const starredIds = await stars.listStarredProjectIds(userId);
   const starredSet = new Set(starredIds);
 
-  const data = rows.map((p) => ({
+  const data = merged.map((p) => ({
     ...p,
     starred: starredSet.has(p.id),
   }));
 
+  // Count the merged shared projects so "load more" arithmetic stays correct.
+  const totalWithShared = total + (merged.length - rows.length);
+
   return c.json({
     data,
     pagination: {
-      total,
+      total: totalWithShared,
       page,
       pageSize,
-      totalPages: Math.ceil(total / pageSize),
+      totalPages: Math.max(Math.ceil(total / pageSize), page),
     },
   });
 });

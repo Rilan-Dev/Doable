@@ -69,6 +69,7 @@ import { workspaceAiExtrasRoutes } from "./routes/workspaces/ai-extras.js";
 import { ORBIN_APP_AI_ENABLED } from "./ai/runtime-config.js";
 import { geminiProxyRoutes } from "./routes/gemini-proxy.js";
 import { compatProxyRoutes } from "./routes/compat-proxy.js";
+import { projectInviteManageRoutes, projectInvitePublicRoutes } from "./routes/project-invites.js";
 
 export function mountRoutes(app: Hono): void {
 // Gemini OpenAI-compat proxy — strips unsupported params from copilot SDK
@@ -154,6 +155,9 @@ if (ORBIN_APP_AI_ENABLED) {
   app.route("/workspaces", workspaceAiExtrasRoutes);
 }
 app.route("/projects", projectRoutes);
+// Project invitations (email invites for people without an account yet).
+app.route("/projects", projectInviteManageRoutes);
+app.route("/invites/project", projectInvitePublicRoutes);
 app.route("/workspaces", workspaceRoutes);
 app.route("/workspaces", aiSettingsRoutes);
 app.route("/workspaces", sandboxRoutes);

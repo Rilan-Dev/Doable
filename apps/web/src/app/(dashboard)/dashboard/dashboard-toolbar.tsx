@@ -33,9 +33,13 @@ interface DashboardToolbarProps {
   onBulkDeleteConfirm: () => void;
 }
 
+// "All projects" opens first (Lovable-style): it is the only tab that lists
+// everything, including projects other people shared with you. A new invitee
+// has no "recently viewed" history, so opening there made the shared project
+// look like it had never arrived.
 const TABS = [
+  { key: "projects" as const, label: "All projects" },
   { key: "recent" as const, label: "Recently viewed" },
-  { key: "projects" as const, label: "My projects" },
   { key: "templates" as const, label: "Templates" },
 ];
 

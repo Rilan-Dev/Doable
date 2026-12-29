@@ -12,6 +12,7 @@ import { getProjectPath } from "../../ai/project-files.js";
 import { getThumbnailPath } from "../../thumbnails/capture.js";
 import { stopDevServer, getDevServerInternalUrl } from "../../projects/dev-server.js";
 import { projects, workspacesQ, requireProjectAccess, isRoleAtLeast, validateProjectIdParam } from "./helpers.js";
+import { copyProjectTree } from "../../projects/copy-project.js";
 import { signProjectJwt } from "../../auth/project-jwt.js";
 import { PROJECT_JWT_SECRET } from "../../lib/secrets.js";
 
@@ -374,7 +375,65 @@ projectItemRoutes.post("/:id/duplicate", async (c) => {
     folderId: original.folder_id ?? undefined,
   });
 
-  return c.json({ data: duplicate }, 201);
+  // A duplicate without its files opens as an empty project. Copy the source
+  // tree (and mirror text files into project_files) so the copy is immediately
+  // runnable. Secrets (.env*) and build output are never copied.
+  let copied = { filesCopied: 0, assetsCopied: 0 };
+  try {
+    copied = await sql.begin((tx) => copyProjectTree(id, duplicate.id, tx));
+  } catch (err) {
+    console.error("[Projects] Duplicate: file copy failed", err);
+  }
+
+  return c.json({ data: { ...duplicate, filesCopied: copied.filesCopied, assetsCopied: copied.assetsCopied } }, 201);
+});
+
+// ─── Remix Project ─────────────────────────────────────────
+// Lovable-style remix: make your own copy of a project that was shared with
+// you (or is public) inside YOUR workspace, so you can build on it without
+// touching the original. Duplicate (above) stays in the source workspace.
+projectItemRoutes.post("/:id/remix", async (c) => {
+  const id = c.req.param("id");
+  const userId = c.get("userId");
+
+  const access = await requireProjectAccess(userId, id);
+  if (!access) return c.json({ error: "Project not found" }, 404);
+  if (!isRoleAtLeast(access.role, "member")) {
+    return c.json({ error: "Viewers cannot remix projects" }, 403);
+  }
+  const original = access.project;
+
+  // Target: the caller's own (first) workspace — never the source workspace
+  // when the caller only reached the project through a share.
+  const [own] = await sql<{ workspace_id: string }[]>`
+    SELECT workspace_id FROM workspace_members
+    WHERE user_id = ${userId}
+    ORDER BY joined_at ASC
+    LIMIT 1
+  `;
+  const targetWorkspaceId = own?.workspace_id ?? (isRoleAtLeast(access.role, "admin") ? original.workspace_id : null);
+  if (!targetWorkspaceId) return c.json({ error: "No workspace found" }, 400);
+
+  const name = `Remix of ${original.name}`;
+  const slug = `${original.slug.slice(0, 40)}-remix-${Date.now().toString(36)}`;
+  const remixed = await projects.create({
+    workspaceId: targetWorkspaceId,
+    name,
+    slug,
+    description: original.description ?? undefined,
+    templateId: original.template_id ?? undefined,
+  });
+  let copied = { filesCopied: 0, assetsCopied: 0 };
+  try {
+    copied = await sql.begin((tx) => copyProjectTree(id, remixed.id, tx));
+  } catch (err) {
+    console.error("[Projects] Remix: file copy failed", err);
+  }
+
+  return c.json(
+    { data: { ...remixed, sourceProjectId: id, filesCopied: copied.filesCopied, assetsCopied: copied.assetsCopied } },
+    201,
+  );
 });
 
 // ─── Toggle Star ────────────────────────────────────────────

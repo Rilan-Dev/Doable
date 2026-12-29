@@ -282,6 +282,26 @@ async function doCreateProject(
     console.warn(`[FileManager] Failed to link @orbin/sdk for project ${projectId}:`, err);
   }
 
+  // Search engines: every site gets a robots.txt that allows crawling
+  // (Lovable ships one with each project; without it crawlers may still index,
+  // but the file is the standard place to confirm it). Never overwrite a
+  // template's or the user's own robots.txt.
+  try {
+    const robotsPath = path.join(projectPath, "public", "robots.txt");
+    const isWebProject =
+      existsSync(path.join(projectPath, "index.html")) || existsSync(path.join(projectPath, "public"));
+    if (isWebProject && !existsSync(robotsPath)) {
+      await fsMkdir(path.dirname(robotsPath), { recursive: true });
+      await fsWriteFile(
+        robotsPath,
+        "# Search engines may crawl this site. Edit or replace this file to change that.\nUser-agent: *\nAllow: /\n",
+        "utf-8",
+      );
+    }
+  } catch {
+    // Non-critical: the site works without robots.txt
+  }
+
   // Initialize git repo for the new project
   try {
     await initRepo(projectPath);
