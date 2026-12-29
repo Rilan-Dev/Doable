@@ -65,7 +65,11 @@ test("chat timeline pairs tools and preserves text order with accessible disclos
       ["text", "6", null], ["tool_call", "7", "8"], ["text", "9", null],
     ]);
     assert.equal(await page.$eval('[data-agent-group="tools"]', e => e.open), false, "completed tool groups start collapsed");
-    assert.match(await page.$eval('[data-agent-group="tools"] > summary', e => e.textContent), /1 file read.*1 search.*1 failed/);
+    assert.match(await page.$eval('[data-agent-group="tools"] > summary', e => e.textContent), /Read 1 file.*used docs.*1 failed/);
+    await page.click('[data-agent-group="tools"] > summary');
+    assert.equal(await page.$eval('[data-agent-group="tools"]', e => e.open), true);
+    await page.click('[data-agent-group="tools"] > summary');
+    assert.equal(await page.$eval('[data-agent-group="tools"]', e => e.open), false);
     await page.click('[data-agent-group="tools"] > summary');
     await page.click('[data-agent-seq="3"] > summary');
     assert.equal(await page.$eval('[data-agent-seq="3"]', e => e.open), true);
@@ -90,5 +94,21 @@ test("chat timeline pairs tools and preserves text order with accessible disclos
     assert.deepEqual(await page.$$eval('[data-agent-part]', es => es.map(e => e.getAttribute('data-agent-part'))),
       ["tool_call", "text", "tool_result"]);
     assert.deepEqual(errors, []);
+    // Markdown is semantic and safe in both streamed and restored text.
+    await page.evaluate(() => window.renderTimeline([{ seq: 1, at: 1, type: "text", data: [
+      "# Release notes", "", "A **bold** word and `inline` code.", "",
+      "- [x] Verified", "- [ ] Pending", "", "| Name | Status |", "| --- | --- |", "| Web | Ready |", "",
+      "> A quoted note", "", "```json", '{"ready":true}', "```", "",
+      "[Docs](https://example.com) [unsafe](javascript:alert(1))", "<script>window.injected = true</script>",
+    ].join("\n") }], false));
+    await page.waitForSelector(".prose-chat h1");
+    assert.equal(await page.$eval(".prose-chat h1", e => e.textContent), "Release notes");
+    assert.equal(await page.$eval(".prose-chat strong", e => e.textContent), "bold");
+    assert.equal(await page.$eval(".prose-chat table td", e => e.textContent), "Web");
+    assert.equal(await page.$$eval(".prose-chat input[type=checkbox]", es => es.length), 2);
+    assert.equal(await page.$eval(".prose-chat blockquote", e => e.textContent.trim()), "A quoted note");
+    assert.equal(await page.$eval(".prose-chat pre code", e => e.textContent), '{"ready":true}');
+    assert.equal(await page.$eval('.prose-chat a[href="https://example.com"]', e => e.getAttribute("rel")), "noopener noreferrer");
+    assert.equal(await page.evaluate(() => !!window.injected || !!document.querySelector('.prose-chat a[href^="javascript:"]')), false);
   } finally { await browser.close(); }
 });

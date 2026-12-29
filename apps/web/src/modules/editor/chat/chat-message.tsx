@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useState, useMemo, useRef, useEffect } from "react";
+import { memo, useCallback, useState, useRef, useEffect } from "react";
 import {
   Bot, User, Copy, Check, Loader2, Brain, Wrench, Sparkles,
   ListChecks, Undo2, AlertCircle, Terminal, Package, Search,
@@ -11,10 +11,10 @@ import { useEditorStore } from "../hooks/use-editor-store";
 import { MessageAttachments } from "./attachment-preview";
 import { TokenCounter } from "./token-counter";
 import { apiFetch } from "@/lib/api";
-import { ToolCallCard } from "./tool-call-card";
 import { ErrorRecoveryCard } from "./error-recovery-card";
 import { McpUiResourceCard } from "./mcp-ui-resource";
-import { renderMarkdown, CodeBlockCopyButton, ToolActivitySummary } from "./chat-message-helpers";
+import { ChatMarkdown } from "./chat-markdown";
+import { legacyToolParts } from "./agent-timeline-view";
 import type { AgentPhase, AgentProgressState } from "../hooks/use-agent-progress";
 import { PHASE_LABELS } from "../hooks/use-agent-progress";
 import { InlineClarificationCard } from "./plan/inline-clarification";
@@ -312,16 +312,6 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
     }
   }, [projectId, message.versionSha, message.id, undoing, updateMessageFields]);
 
-  // Memoize rendered markdown
-  const renderedHtml = useMemo(() => {
-    if (!message.content) return "";
-    const content =
-      isActivelyStreaming
-        ? message.content.replace(/:\s*$/, "")
-        : message.content;
-    return renderMarkdown(content);
-  }, [message.content, isActivelyStreaming]);
-
   // Live tool call cards (from liveToolCalls array)
   const liveToolCalls = message.liveToolCalls ?? [];
   // Show cards only during streaming or if they recently completed (< 30s)
@@ -401,13 +391,10 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
           <ProgressBar percent={progressPercent} />
         )}
 
-        {/* Live tool call cards */}
+        {/* Older streams may have tool events without ordered timeline parts. */}
         {!showTimeline && visibleToolCalls.length > 0 && (
-          <div className="mb-1.5 space-y-0.5">
-            {visibleToolCalls.map((tc) => (
-              <ToolCallCard key={tc.id} {...tc} />
-            ))}
-          </div>
+          <AgentTimeline projectId={projectId} streaming={message.isStreaming}
+            parts={legacyToolParts(visibleToolCalls.map(tc => ({ ...tc, name: tc.toolName, path: tc.filePath })))} />
         )}
 
         {/* Inline status (only when content is also streaming — not waiting state) */}
@@ -436,7 +423,7 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
             {/* Collapse long user messages (>500 chars) to avoid overwhelming the chat */}
             {isUser && message.content.length > 500 && !userMsgExpanded ? (
               <>
-                <div dangerouslySetInnerHTML={{ __html: renderMarkdown(message.content.slice(0, 500) + "…") }} />
+                <ChatMarkdown text={message.content.slice(0, 500) + "…"} />
                 <button
                   onClick={() => setUserMsgExpanded(true)}
                   className="mt-1 text-xs text-brand-500 hover:text-brand-400 font-medium flex items-center gap-1"
@@ -447,7 +434,7 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
               </>
             ) : (
               <>
-                <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+                <ChatMarkdown text={isActivelyStreaming ? message.content.replace(/:\s*$/, "") : message.content} />
                 {isUser && message.content.length > 500 && userMsgExpanded && (
                   <button
                     onClick={() => setUserMsgExpanded(false)}
@@ -537,13 +524,10 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
           </div>
         )}
 
-        {/* Tool activity summary — shown for history messages with tool calls */}
-        {!showTimeline && !isUser && !message.isStreaming && !message.content && message.hadToolCalls && message.toolCallDetails && (
-          <ToolActivitySummary toolCalls={message.toolCallDetails} />
-        )}
-        {!showTimeline && !isUser && !message.isStreaming && message.content && message.hadToolCalls && message.toolCallDetails && (
+        {/* Preserve available tool details in older histories without an ordered timeline. */}
+        {!showTimeline && !isUser && !message.isStreaming && visibleToolCalls.length === 0 && message.hadToolCalls && !!message.toolCallDetails?.length && (
           <div className="mt-1.5">
-            <ToolActivitySummary toolCalls={message.toolCallDetails} />
+            <AgentTimeline projectId={projectId} parts={legacyToolParts(message.toolCallDetails)} />
           </div>
         )}
 

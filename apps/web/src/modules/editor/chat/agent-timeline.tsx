@@ -1,14 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ChevronRight, Clipboard, FileCode2, Loader2, Plug, Search, Terminal, Wrench, XCircle } from "lucide-react";
+import { ChevronRight, FileCode2, Loader2, Plug, Search, Terminal, Wrench, XCircle } from "lucide-react";
 import type { AgentTimelinePart, AgentApproval } from "@orbin/shared/types/agent-timeline";
 import { apiFetch } from "@/lib/api";
 import { useEditorStore } from "../hooks/use-editor-store";
-import { renderMarkdown } from "./chat-message-helpers";
+import { ChatMarkdown } from "./chat-markdown";
+import { ChatCodeBlock } from "./chat-code-block";
 import { ApprovalCard } from "./approval-card";
 import { UserInputCard } from "./user-input-card";
-import { buildAgentTimelineView, summarizeToolActivities, type ToolActivity } from "./agent-timeline-view";
+import { buildAgentTimelineView, describeToolActivity, summarizeToolActivities, type ToolActivity } from "./agent-timeline-view";
 
 function ToolIcon({ name, server }: { name: string; server?: string }) {
   const n = name.toLowerCase();
@@ -17,26 +18,6 @@ function ToolIcon({ name, server }: { name: string; server?: string }) {
   if (/search|grep|find|list/.test(n)) return <Search className="h-4 w-4" />;
   if (/file|edit|write|create|patch/.test(n)) return <FileCode2 className="h-4 w-4" />;
   return <Wrench className="h-4 w-4" />;
-}
-
-function CodeBlock({ text, diff = false }: { text: string; diff?: boolean }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch { setCopied(false); }
-  }
-  return <div className="relative min-w-0 rounded-md bg-muted/50">
-    <button type="button" onClick={() => void copy()} aria-label={copied ? "Copied" : "Copy code"}
-      className="absolute right-2 top-2 rounded border border-border bg-background p-1 text-muted-foreground hover:text-foreground">
-      {copied ? <Check className="h-3.5 w-3.5" /> : <Clipboard className="h-3.5 w-3.5" />}
-    </button>
-    <pre className="max-h-72 overflow-auto whitespace-pre p-3 pr-10 text-xs leading-relaxed">
-      {diff ? text.split("\n").map((line, i) => <span key={i} className={line.startsWith("+") ? "text-green-600 dark:text-green-400" : line.startsWith("-") ? "text-red-600 dark:text-red-400" : ""}>{line}{"\n"}</span>) : text}
-    </pre>
-  </div>;
 }
 
 function FileLink({ path, projectId, onOpen }: { path: string; projectId: string; onOpen?: (path: string) => void }) {
@@ -69,6 +50,10 @@ function toolInputText(input: Record<string, unknown>): { text: string; diff: bo
   return { text: JSON.stringify(input, null, 2), diff: false };
 }
 
+function isJson(text: string): boolean {
+  try { JSON.parse(text); return true; } catch { return false; }
+}
+
 const disclosureClass = "min-w-0 text-xs text-muted-foreground";
 const summaryClass = "flex min-w-0 cursor-pointer list-none items-center gap-2 rounded-sm py-1.5 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden";
 
@@ -92,12 +77,12 @@ function ToolRow({ activity, projectId, streaming, onOpenFile }: {
   return <details data-agent-part={part.type} data-agent-seq={part.seq} data-agent-result-seq={result?.seq} className={"group/tool " + disclosureClass}>
     <summary className={summaryClass}>
       <span className="shrink-0"><ToolIcon name={part.data.name} server={part.data.serverName} /></span>
-      <span className="shrink-0 font-medium text-foreground/85">{!call && "Result · "}{part.data.name}</span>
+      <span className="min-w-0 truncate font-medium text-foreground/85">{!call && "Result · "}{describeToolActivity(activity)}</span>
       {path && <span className="min-w-0 truncate" title={path}>{path}</span>}
       {running && <Loader2 aria-hidden className="h-3.5 w-3.5 shrink-0 animate-spin" />}
       {failed && <XCircle aria-hidden className="h-3.5 w-3.5 shrink-0 text-red-500" />}
       {(running || failed || !outcome) && <span className={"shrink-0 " + (failed ? "text-red-500" : "")}>{status}</span>}
-      <ChevronRight aria-hidden className="ml-auto h-3.5 w-3.5 shrink-0 transition-transform group-open/tool:rotate-90" />
+      <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 transition-transform group-open/tool:rotate-90" />
     </summary>
     <div className="ml-2 space-y-2 border-l border-border pl-3 pb-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -107,8 +92,8 @@ function ToolRow({ activity, projectId, streaming, onOpenFile }: {
         {path && (projectId && safePath ? <FileLink path={path} projectId={projectId} onOpen={onOpenFile} /> : <span className="break-all">{path}</span>)}
       </div>
       {outcome?.data.friendlyMessage && <p>{outcome.data.friendlyMessage}</p>}
-      {code && <div className="space-y-1"><p>{code.diff ? "Changes" : "Input"}</p><CodeBlock text={code.text} diff={code.diff} /></div>}
-      {output && <div className="space-y-1"><p>Output</p><CodeBlock text={output} /></div>}
+      {code && <div className="space-y-1"><p>{code.diff ? "Changes" : "Input"}</p><ChatCodeBlock text={code.text} language={code.diff ? "diff" : "json"} diff={code.diff} /></div>}
+      {output && <div className="space-y-1"><p>Output</p><ChatCodeBlock text={output} language={isJson(output) ? "json" : "plaintext"} /></div>}
     </div>
   </details>;
 }
@@ -120,13 +105,19 @@ function ToolActivityGroup({ activities, projectId, streaming, onOpenFile }: {
   if (rows.length === 1) return rows[0];
   const failed = activities.filter(a => (a.result ?? (a.part.type === "tool_result" ? a.part : undefined))?.data.success === false).length;
   const running = streaming && activities.some(a => a.part.type === "tool_call" && !a.result && !a.resultLater);
+  const names = activities.map(a => a.part.data.name.toLowerCase());
+  const GroupIcon = activities.every(a => !!a.part.data.serverName) ? Plug
+    : names.every(n => /shell|bash|command|terminal|execute|test|build/.test(n)) ? Terminal
+    : names.every(n => /search|grep|find|list/.test(n)) ? Search
+    : names.every(n => /file|read|edit|write|create|patch/.test(n)) ? FileCode2 : Wrench;
+  const summary = summarizeToolActivities(activities);
   return <details className={"group/tools " + disclosureClass} data-agent-group="tools">
-    <summary className={summaryClass}>
-      <Wrench aria-hidden className="h-4 w-4 shrink-0" />
-      <span className="min-w-0 truncate">{summarizeToolActivities(activities)}</span>
+    <summary className={summaryClass} aria-label={summary + (failed ? ", " + failed + " failed" : "")}>
+      <GroupIcon aria-hidden className="h-4 w-4 shrink-0" />
+      <span className="min-w-0 truncate">{summary}</span>
       {running && <Loader2 aria-hidden className="h-3.5 w-3.5 shrink-0 animate-spin" />}
       {failed > 0 && <span className="shrink-0 text-red-500">{failed} failed</span>}
-      <ChevronRight aria-hidden className="ml-auto h-3.5 w-3.5 shrink-0 transition-transform group-open/tools:rotate-90" />
+      <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 transition-transform group-open/tools:rotate-90" />
     </summary>
     <div className="ml-2 border-l border-border pl-3">{rows}</div>
   </details>;
@@ -142,8 +133,9 @@ export function AgentTimeline({ parts, approvals, projectId, onResume, streaming
     {items.map(item => {
       if (item.kind === "activity") return <ToolActivityGroup key={item.seq} activities={item.activities} projectId={projectId} streaming={streaming} onOpenFile={onOpenFile} />;
       const part = item.part;
-      if (part.type === "text") return <div key={part.seq} data-agent-part="text" data-agent-seq={part.seq} className="prose-editor text-sm leading-relaxed text-foreground"
-        dangerouslySetInnerHTML={{ __html: renderMarkdown(part.data) }} />;
+      if (part.type === "text") return <div key={part.seq} data-agent-part="text" data-agent-seq={part.seq} className="text-sm leading-relaxed text-foreground">
+        <ChatMarkdown text={part.data} />
+      </div>;
       if (part.type === "user_input_request") return projectId
         ? <UserInputCard key={part.seq} projectId={projectId} {...part.data} onAnswered={() => {}} />
         : <p key={part.seq} className="text-xs text-muted-foreground">Input requested · {part.data.prompt}</p>;

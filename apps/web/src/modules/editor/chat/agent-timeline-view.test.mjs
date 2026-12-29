@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 const viewModule = await import("./agent-timeline-view.ts");
-const { buildAgentTimelineView, summarizeToolActivities } = viewModule.default ?? viewModule;
+const { buildAgentTimelineView, describeToolActivity, legacyToolParts, summarizeToolActivities } = viewModule.default ?? viewModule;
 
 const text = (seq, data) => ({ seq, at: seq, type: "text", data });
 const tool = (seq, type, id, name = "read_file", extra = {}) => ({
@@ -17,7 +17,8 @@ test("pairs parallel calls by id and keeps text between activity runs", () => {
   assert.deepEqual(view.map(item => item.kind), ["part", "activity", "part", "activity"]);
   assert.equal(view[0].part.data, "Before tools.");
   assert.deepEqual(view[1].activities.map(a => [a.part.seq, a.result.seq]), [[3, 6], [4, 5]]);
-  assert.equal(summarizeToolActivities(view[1].activities), "1 file read · 1 file change");
+  assert.equal(summarizeToolActivities(view[1].activities), "Read 1 file, 1 file edit");
+  assert.equal(describeToolActivity(view[1].activities[1]), "Edit file");
   assert.equal(view[3].activities[0].result.seq, 9);
 });
 
@@ -44,5 +45,28 @@ test("counts searches and unrecognized tools without implying success", () => {
     tool(1, "tool_call", "a", "search"), tool(2, "tool_call", "b", "grep"),
     tool(3, "tool_call", "c", "custom_tool"), tool(4, "tool_result", "orphan", "other"),
   ]);
-  assert.equal(summarizeToolActivities(item.activities), "2 searches · 1 tool action · 1 result");
+  assert.equal(summarizeToolActivities(item.activities), "2 searches, 1 tool action, 1 result");
+});
+
+test("summarizes successful commands and file changes in conversation order", () => {
+  const [item] = buildAgentTimelineView([
+    tool(1, "tool_call", "a", "edit_file"), tool(2, "tool_result", "a", "edit_file", { success: true }),
+    tool(3, "tool_call", "b", "run_terminal_command"), tool(4, "tool_result", "b", "run_terminal_command", { success: true }),
+    tool(5, "tool_call", "c", "run_terminal_command"), tool(6, "tool_result", "c", "run_terminal_command", { success: true }),
+  ]);
+  assert.equal(summarizeToolActivities(item.activities), "Edited 1 file, ran 2 commands");
+  assert.equal(describeToolActivity(item.activities[0]), "Edited file");
+});
+
+test("older histories keep available tool details without inventing results", () => {
+  const parts = legacyToolParts([
+    { name: "readFile", arguments: { path: "app.ts" } },
+    { name: "runCommand", status: "failed", startedAt: 10, completedAt: 20 },
+  ]);
+  const [group] = buildAgentTimelineView(parts);
+  assert.equal(group.activities.length, 2);
+  assert.equal(group.activities[0].result, undefined);
+  assert.deepEqual(group.activities[0].part.data.input, { path: "app.ts" });
+  assert.equal(group.activities[1].result.data.success, false);
+  assert.equal(summarizeToolActivities(group.activities), "1 file read, 1 command");
 });

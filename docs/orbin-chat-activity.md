@@ -2,6 +2,8 @@
 
 The editor renders the saved timeline in sequence during streaming and after a reload. Adjacent tool events are shown as a compact disclosure. A call and its result share one row when they occur in the same activity run. Results that arrive after a message or approval remain at their recorded position. Expanding a row reveals the available input, changes, output and file link. Failed actions remain visible in the collapsed summary.
 
+Assistant and user messages support CommonMark and GitHub-flavored Markdown, including headings, emphasis, lists, task lists, tables, links, block quotes, and fenced code. Code blocks have a language label and copy control. Raw HTML is not executed. Tool input, JSON output, and diffs use the same copyable block presentation. Older histories without ordered parts retain their available tool details in expandable rows.
+
 ## Source review
 
 The following upstream revisions informed the design. Orbin retains its own event types and renderer.
