@@ -126,6 +126,13 @@ services:
       - sites:/srv/sites:ro
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
     depends_on:
       api: { condition: service_healthy }
 
