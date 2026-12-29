@@ -6,6 +6,7 @@ const api = fileURLToPath(new URL("../", import.meta.url));
 const root = resolve(api, "../..");
 const files = [
   resolve(root, "packages/shared/src/agent-timeline-projection.test.mjs"),
+  resolve(root, "apps/web/src/modules/editor/chat/agent-timeline-view.test.mjs"),
   resolve(root, "apps/web/src/modules/editor/__tests__/import-preview-recovery.test.ts"),
   ...[
     "routes/chat/__tests__/timeline-live.test.mjs",

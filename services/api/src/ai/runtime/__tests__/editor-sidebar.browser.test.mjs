@@ -168,9 +168,9 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
     await page.keyboard.press("Enter");
     const checkRows = () => {
       const rows = [...document.querySelectorAll("[data-agent-part]")];
-      return rows.length === 7 && rows.map(el => el.getAttribute("data-agent-part")).join(",") ===
-        "text,tool_call,tool_result,text,tool_call,tool_result,text" &&
-        ["Inspecting the project", "read_file", "read_file", "Checking navigation", "search", "search", "Navigation is ready"]
+      return rows.length === 5 && rows.map(el => el.getAttribute("data-agent-part")).join(",") ===
+        "text,tool_call,text,tool_call,text" &&
+        ["Inspecting the project", "read_file", "Checking navigation", "search", "Navigation is ready"]
           .every((value, index) => rows[index].textContent.includes(value));
     };
     await page.waitForFunction(checkRows, { timeout: 30_000 });
@@ -181,7 +181,7 @@ test("editor streams, restores, repairs imports and stops cancelled repairs", {
       await page.screenshot({ path: resolve(evidence, "agent-sidebar-desktop.png") });
     }
     await page.evaluate(() => {
-      const summary = [...document.querySelectorAll("summary")].find(el => el.textContent.includes("View input"));
+      const summary = document.querySelector('details[data-agent-part="tool_call"] > summary');
       if (!summary) throw new Error("Tool input disclosure is missing");
       summary.focus();
     });

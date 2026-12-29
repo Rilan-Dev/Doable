@@ -65,7 +65,7 @@ jobs:
           "${compose[@]}" exec -T api pnpm --filter @orbin/data test
       - name: Verify the editor sidebar and initial preview recovery in Chromium
         working-directory: deployment/docker
-        run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T -e ORBIN_EDITOR_SMOKE=1 -e ORBIN_CHROMIUM=/usr/bin/chromium api node --import tsx --test services/api/src/ai/runtime/__tests__/editor-sidebar.browser.test.mjs
+        run: docker compose --env-file "$RUNNER_TEMP/orbin-compose.env" exec -T -e ORBIN_EDITOR_SMOKE=1 -e ORBIN_CHROMIUM=/usr/bin/chromium api node --import tsx --test apps/web/src/modules/editor/chat/agent-timeline-view.test.mjs services/api/src/ai/runtime/__tests__/agent-timeline.browser.test.mjs services/api/src/ai/runtime/__tests__/editor-sidebar.browser.test.mjs
       - name: Exercise web image promotion and rollback
         working-directory: deployment/docker
         run: bash verify-compose-web-rollback.sh "$RUNNER_TEMP/orbin-compose.env"

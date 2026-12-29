@@ -1,15 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, CheckCircle2, ChevronDown, Clipboard, FileCode2, Loader2, Plug, Search, Terminal, Wrench, XCircle } from "lucide-react";
+import { Check, ChevronRight, Clipboard, FileCode2, Loader2, Plug, Search, Terminal, Wrench, XCircle } from "lucide-react";
 import type { AgentTimelinePart, AgentApproval } from "@orbin/shared/types/agent-timeline";
 import { apiFetch } from "@/lib/api";
 import { useEditorStore } from "../hooks/use-editor-store";
 import { renderMarkdown } from "./chat-message-helpers";
 import { ApprovalCard } from "./approval-card";
 import { UserInputCard } from "./user-input-card";
-
-type ToolPart = Extract<AgentTimelinePart, { type: "tool_call" | "tool_result" }>;
+import { buildAgentTimelineView, summarizeToolActivities, type ToolActivity } from "./agent-timeline-view";
 
 function ToolIcon({ name, server }: { name: string; server?: string }) {
   const n = name.toLowerCase();
@@ -70,43 +69,67 @@ function toolInputText(input: Record<string, unknown>): { text: string; diff: bo
   return { text: JSON.stringify(input, null, 2), diff: false };
 }
 
-function ToolRow({ part, related, projectId, streaming, onOpenFile }: {
-  part: ToolPart; related?: ToolPart; projectId?: string | null; streaming?: boolean; onOpenFile?: (path: string) => void;
+const disclosureClass = "min-w-0 text-xs text-muted-foreground";
+const summaryClass = "flex min-w-0 cursor-pointer list-none items-center gap-2 rounded-sm py-1.5 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden";
+
+function ToolRow({ activity, projectId, streaming, onOpenFile }: {
+  activity: ToolActivity; projectId?: string | null; streaming?: boolean; onOpenFile?: (path: string) => void;
 }) {
+  const { part, result, resultLater } = activity;
   const call = part.type === "tool_call";
-  const result = call ? related : part;
-  const failed = result?.data.success === false;
-  const duration = result && related && call ? Math.max(0, result.at - part.at) : undefined;
-  const status = result ? (failed ? "Failed" : result.data.success === true ? "Finished" : "Result received") : streaming ? "Running" : "No result recorded";
+  const outcome = call ? result : part;
+  const failed = outcome?.data.success === false;
+  const running = call && !outcome && !resultLater && streaming;
+  const status = failed ? "Failed" : running ? "Running" : resultLater ? "Result below" : outcome
+    ? outcome.data.success === true ? "Finished" : "Result received" : "No result recorded";
+  const duration = result ? Math.max(0, result.at - part.at) : undefined;
   const input = part.data.input;
-  const output = part.data.output;
   const code = input ? toolInputText(input) : undefined;
-  const path = part.data.path;
+  const output = outcome?.data.output;
+  const pathValue = part.data.path ?? input?.path ?? input?.file_path ?? input?.filePath;
+  const path = typeof pathValue === "string" ? pathValue : undefined;
   const safePath = path && !path.startsWith("/") && !path.split(/[\\/]/).includes("..") && !/^[a-z]:/i.test(path);
-  return <div data-agent-part={part.type} data-agent-seq={part.seq} className="min-w-0 rounded-lg border border-border/70 bg-muted/15 px-3 py-2 text-xs">
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-muted-foreground"><ToolIcon name={part.data.name} server={part.data.serverName} /></span>
-      <span className="min-w-0 break-all font-medium text-foreground">{part.data.name}</span>
-      {part.data.serverName && <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">MCP · {part.data.serverName}</span>}
-      <span className={"inline-flex items-center gap-1 text-muted-foreground " + (failed ? "text-red-500" : "")}>
-        {result ? failed ? <XCircle className="h-3.5 w-3.5" /> : result.data.success === true ? <CheckCircle2 className="h-3.5 w-3.5" /> : null :
-          streaming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-        {call ? status : failed ? "Result failed" : "Result"}
-      </span>
-      {duration !== undefined && <span className="text-muted-foreground">{duration < 1000 ? duration + " ms" : (duration / 1000).toFixed(1) + " s"}</span>}
-    </div>
-    {path && <div className="mt-1 text-muted-foreground">{projectId && safePath ? <FileLink path={path} projectId={projectId} onOpen={onOpenFile} /> : path}</div>}
-    {part.data.friendlyMessage && !call && <p className="mt-1 text-muted-foreground">{part.data.friendlyMessage}</p>}
-    {(code || output) && <details className="mt-2">
-      <summary className="flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground">
-        <ChevronDown className="h-3.5 w-3.5" /> {code ? code.diff ? "View changes" : "View input" : "View output"}
-      </summary>
-      <div className="mt-2 space-y-2">
-        {code && <CodeBlock text={code.text} diff={code.diff} />}
-        {output && <CodeBlock text={output} />}
+  return <details data-agent-part={part.type} data-agent-seq={part.seq} data-agent-result-seq={result?.seq} className={"group/tool " + disclosureClass}>
+    <summary className={summaryClass}>
+      <span className="shrink-0"><ToolIcon name={part.data.name} server={part.data.serverName} /></span>
+      <span className="shrink-0 font-medium text-foreground/85">{!call && "Result · "}{part.data.name}</span>
+      {path && <span className="min-w-0 truncate" title={path}>{path}</span>}
+      {running && <Loader2 aria-hidden className="h-3.5 w-3.5 shrink-0 animate-spin" />}
+      {failed && <XCircle aria-hidden className="h-3.5 w-3.5 shrink-0 text-red-500" />}
+      {(running || failed || !outcome) && <span className={"shrink-0 " + (failed ? "text-red-500" : "")}>{status}</span>}
+      <ChevronRight aria-hidden className="ml-auto h-3.5 w-3.5 shrink-0 transition-transform group-open/tool:rotate-90" />
+    </summary>
+    <div className="ml-2 space-y-2 border-l border-border pl-3 pb-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={failed ? "text-red-500" : ""}>{status}</span>
+        {duration !== undefined && <span>{duration < 1000 ? duration + " ms" : (duration / 1000).toFixed(1) + " s"}</span>}
+        {part.data.serverName && <span>MCP · {part.data.serverName}</span>}
+        {path && (projectId && safePath ? <FileLink path={path} projectId={projectId} onOpen={onOpenFile} /> : <span className="break-all">{path}</span>)}
       </div>
-    </details>}
-  </div>;
+      {outcome?.data.friendlyMessage && <p>{outcome.data.friendlyMessage}</p>}
+      {code && <div className="space-y-1"><p>{code.diff ? "Changes" : "Input"}</p><CodeBlock text={code.text} diff={code.diff} /></div>}
+      {output && <div className="space-y-1"><p>Output</p><CodeBlock text={output} /></div>}
+    </div>
+  </details>;
+}
+
+function ToolActivityGroup({ activities, projectId, streaming, onOpenFile }: {
+  activities: ToolActivity[]; projectId?: string | null; streaming?: boolean; onOpenFile?: (path: string) => void;
+}) {
+  const rows = activities.map(activity => <ToolRow key={activity.part.seq} activity={activity} projectId={projectId} streaming={streaming} onOpenFile={onOpenFile} />);
+  if (rows.length === 1) return rows[0];
+  const failed = activities.filter(a => (a.result ?? (a.part.type === "tool_result" ? a.part : undefined))?.data.success === false).length;
+  const running = streaming && activities.some(a => a.part.type === "tool_call" && !a.result && !a.resultLater);
+  return <details className={"group/tools " + disclosureClass} data-agent-group="tools">
+    <summary className={summaryClass}>
+      <Wrench aria-hidden className="h-4 w-4 shrink-0" />
+      <span className="min-w-0 truncate">{summarizeToolActivities(activities)}</span>
+      {running && <Loader2 aria-hidden className="h-3.5 w-3.5 shrink-0 animate-spin" />}
+      {failed > 0 && <span className="shrink-0 text-red-500">{failed} failed</span>}
+      <ChevronRight aria-hidden className="ml-auto h-3.5 w-3.5 shrink-0 transition-transform group-open/tools:rotate-90" />
+    </summary>
+    <div className="ml-2 border-l border-border pl-3">{rows}</div>
+  </details>;
 }
 
 /** Project the same ordered parts during streaming and after history reload. */
@@ -114,17 +137,11 @@ export function AgentTimeline({ parts, approvals, projectId, onResume, streaming
   parts: AgentTimelinePart[]; approvals?: AgentApproval[]; projectId?: string | null;
   onResume?: (id: string) => void; streaming?: boolean; onOpenFile?: (path: string) => void;
 }) {
-  const tools = useMemo(() => {
-    const calls = new Map<string, ToolPart>(), results = new Map<string, ToolPart>();
-    for (const part of parts) {
-      if ((part.type === "tool_call" || part.type === "tool_result") && part.data.toolCallId) {
-        (part.type === "tool_call" ? calls : results).set(part.data.toolCallId, part);
-      }
-    }
-    return { calls, results };
-  }, [parts]);
+  const items = useMemo(() => buildAgentTimelineView(parts), [parts]);
   return <div className="min-w-0 space-y-2">
-    {parts.map(part => {
+    {items.map(item => {
+      if (item.kind === "activity") return <ToolActivityGroup key={item.seq} activities={item.activities} projectId={projectId} streaming={streaming} onOpenFile={onOpenFile} />;
+      const part = item.part;
       if (part.type === "text") return <div key={part.seq} data-agent-part="text" data-agent-seq={part.seq} className="prose-editor text-sm leading-relaxed text-foreground"
         dangerouslySetInnerHTML={{ __html: renderMarkdown(part.data) }} />;
       if (part.type === "user_input_request") return projectId
@@ -134,9 +151,6 @@ export function AgentTimeline({ parts, approvals, projectId, onResume, streaming
         const approval = approvals?.find(a => a.id === part.data.id) ?? part.data;
         return projectId ? <ApprovalCard key={part.seq} projectId={projectId} approval={approval} onResume={onResume} /> : null;
       }
-      const id = part.data.toolCallId;
-      const related = id ? (part.type === "tool_call" ? tools.results.get(id) : tools.calls.get(id)) : undefined;
-      return <ToolRow key={part.seq} part={part} related={related} projectId={projectId} streaming={streaming} onOpenFile={onOpenFile} />;
     })}
   </div>;
 }

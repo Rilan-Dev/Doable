@@ -10,7 +10,7 @@ const chromium = process.env.ORBIN_CHROMIUM;
 
 // Exercise the actual React timeline in a browser with a synthetic event stream.
 // A live provider run is a separate integration gate.
-test("chat timeline renders interleaved tools, results and accessible disclosures", {
+test("chat timeline pairs tools and preserves text order with accessible disclosures", {
   skip: !chromium ? "Set ORBIN_CHROMIUM to a Chromium executable" : false,
   timeout: 60_000,
 }, async () => {
@@ -46,7 +46,7 @@ test("chat timeline renders interleaved tools, results and accessible disclosure
       { seq: 3, at: 3, type: "tool_call", data: { name: "search", toolCallId: "b", serverName: "docs", input: { query: "navigation" } } },
     ];
     await page.evaluate(parts => window.renderTimeline(parts, true), initial);
-    await page.waitForFunction(() => document.body.innerText.includes("Running"));
+    await page.waitForFunction(() => document.querySelector('[data-agent-group="tools"]') && document.querySelector('svg.animate-spin'));
     const complete = [...initial,
       { seq: 4, at: 4, type: "tool_result", data: { name: "search", toolCallId: "b", success: false, output: "Search failed" } },
       { seq: 5, at: 5, type: "tool_result", data: { name: "read_file", toolCallId: "a", success: true, output: "x".repeat(20000) } },
@@ -57,25 +57,38 @@ test("chat timeline renders interleaved tools, results and accessible disclosure
     ];
     await page.evaluate(parts => window.renderTimeline(parts, false), complete);
     await page.waitForFunction(() => document.body.innerText.includes("Navigation is ready."));
-    const rows = await page.$$eval("#root > div > div", elements => elements.map(e => e.textContent));
-    assert.equal(rows.length, 9);
-    assert.match(rows[0], /Inspecting/);
-    assert.match(rows[1], /read_file.*Finished/);
-    assert.match(rows[2], /search.*MCP.*Failed/);
-    assert.match(rows[3], /search.*Result failed/);
-    assert.match(rows[4], /read_file.*Result/);
-    assert.match(rows[5], /Updating navigation/);
-    assert.match(rows[8], /Navigation is ready/);
+    const rows = await page.$$eval("[data-agent-part]", elements => elements.map(e => ({
+      type: e.getAttribute("data-agent-part"), seq: e.getAttribute("data-agent-seq"), result: e.getAttribute("data-agent-result-seq"),
+    })));
+    assert.deepEqual(rows.map(r => [r.type, r.seq, r.result]), [
+      ["text", "1", null], ["tool_call", "2", "5"], ["tool_call", "3", "4"],
+      ["text", "6", null], ["tool_call", "7", "8"], ["text", "9", null],
+    ]);
+    assert.equal(await page.$eval('[data-agent-group="tools"]', e => e.open), false, "completed tool groups start collapsed");
+    assert.match(await page.$eval('[data-agent-group="tools"] > summary', e => e.textContent), /1 file read.*1 search.*1 failed/);
+    await page.click('[data-agent-group="tools"] > summary');
+    await page.click('[data-agent-seq="3"] > summary');
+    assert.equal(await page.$eval('[data-agent-seq="3"]', e => e.open), true);
+    assert.equal(await page.$eval('[data-agent-seq="3"]', e => [...e.querySelectorAll("pre")].some(p => p.textContent.includes("Search failed"))), true);
     await page.setViewport({ width: 390, height: 844 });
-    const summaries = await page.$$eval("summary", elements => elements.map(e => e.textContent));
-    assert.ok(summaries.some(t => t.includes("View changes")));
+    await page.waitForFunction(() => document.querySelector('[data-agent-seq="7"] > summary'));
     await page.evaluate(() => {
-      const summary = [...document.querySelectorAll("summary")].find(e => e.textContent.includes("View changes"));
+      const summary = document.querySelector('[data-agent-seq="7"] > summary');
       summary.focus();
     });
     await page.keyboard.press("Enter");
-    assert.equal(await page.$eval("details[open] pre", e => e.textContent.includes("+Home and Help")), true);
-    assert.equal(await page.$eval("details[open] button", e => e.getAttribute("aria-label")), "Copy code");
+    assert.equal(await page.$eval('[data-agent-seq="7"] pre', e => e.textContent.includes("+Home and Help")), true);
+    assert.equal(await page.$eval('[data-agent-seq="7"] button', e => e.getAttribute("aria-label")), "Copy code");
+    // A result arriving after text stays at the point it was received.
+    await page.evaluate(() => window.renderTimeline([
+      { seq: 1, at: 1, type: "tool_call", data: { name: "read_file", toolCallId: "late" } },
+      { seq: 2, at: 2, type: "text", data: "Waiting for " },
+      { seq: 3, at: 3, type: "text", data: "the result." },
+      { seq: 4, at: 4, type: "tool_result", data: { name: "read_file", toolCallId: "late", success: true, output: "done" } },
+    ], false));
+    await page.waitForFunction(() => document.body.innerText.includes("Waiting for the result."));
+    assert.deepEqual(await page.$$eval('[data-agent-part]', es => es.map(e => e.getAttribute('data-agent-part'))),
+      ["tool_call", "text", "tool_result"]);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
