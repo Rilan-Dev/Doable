@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { computeProviderFingerprint, canResumeProviderSession } from "../provider-continuation.js";
 import { canTransitionAgentTurn } from "../agent-lifecycle.js";
 import { publicTimelinePart, TimelineWriter, type TimelineBatch } from "../timeline-parts.js";
+import { createProcessEvent } from "../event-processor.js";
+import { ChannelTokenRouter } from "../../../ai/sse-mapper.js";
+import type { ChatStreamState } from "../types.js";
 
 describe("provider continuation", () => {
   it("binds all provider settings and credentials without exposing them", () => {
@@ -37,6 +40,8 @@ describe("agent lifecycle", () => {
 describe("public timeline", () => {
   it("omits reasoning, tool arguments and arbitrary result data", () => {
     assert.equal(publicTimelinePart("thinking", "private", 1, 1), undefined);
+    assert.equal(publicTimelinePart("tool_call", { name: "run", timelineProgressOnly: true }, 1, 1), undefined);
+    assert.equal(publicTimelinePart("tool_result", { name: "run", timelineProgressOnly: true }, 1, 1), undefined);
     const part = publicTimelinePart("tool_call", { name: "run", path: "a.ts", arguments: { secret: "x" } }, 2, 3);
     assert.deepEqual(part, { seq: 2, at: 3, type: "tool_call", data: { name: "run", path: "a.ts" } });
   });
@@ -66,5 +71,33 @@ describe("public timeline", () => {
     assert.equal(await writer.finish(), false);
     await pending;
     assert.equal(await writer.finish(), false);
+  });
+});
+
+describe("ordered public stream", () => {
+  it("keeps text around tools and separates explicit reasoning", (t) => {
+    t.mock.method(globalThis, "fetch", async () => new Response("{}"));
+    const frames: Array<{ type: string; data?: unknown }> = [];
+    const stream = { writeSSE: async ({ data }: { data: string }) => { frames.push(JSON.parse(data)); } };
+    const state = {
+      assistantContent: "", assistantThinking: "", pendingToolNames: [],
+      toolCallIdMap: new Map(), pendingArtifacts: new Map(), assistantToolCalls: [],
+      leadingTextBuffer: "", leadingTextFlushed: false, usageCollector: null, traceCollector: null,
+    } as unknown as ChatStreamState;
+    const processEvent = createProcessEvent(
+      stream as unknown as Parameters<typeof createProcessEvent>[0], state, new ChannelTokenRouter(),
+      "project-test", "user-test", "message-test", "agent", () => {}, () => {}, () => undefined,
+    );
+    const event = (type: string, data: Record<string, unknown>) =>
+      processEvent({ type, data } as unknown as Parameters<typeof processEvent>[0]);
+    event("assistant.message_delta", { deltaContent: "Before" });
+    event("tool.execution_start", { toolName: "read_file", toolCallId: "one", arguments: { path: "a.ts" } });
+    event("tool.execution_complete", { toolName: "read_file", toolCallId: "one", success: true });
+    event("assistant.message_delta", { deltaContent: "After" });
+    event("assistant.message_delta", { deltaContent: "<think>Private</think>" });
+    assert.deepEqual(frames.filter(f => ["text_delta", "tool_call", "tool_result"].includes(f.type))
+      .map(f => f.type), ["text_delta", "tool_call", "tool_result", "text_delta"]);
+    assert.equal(state.assistantContent, "BeforeAfter");
+    assert.equal(state.assistantThinking, "Private");
   });
 });
