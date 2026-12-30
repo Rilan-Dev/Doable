@@ -94,10 +94,37 @@ describe("ordered public stream", () => {
     event("tool.execution_start", { toolName: "read_file", toolCallId: "one", arguments: { path: "a.ts" } });
     event("tool.execution_complete", { toolName: "read_file", toolCallId: "one", success: true });
     event("assistant.message_delta", { deltaContent: "After" });
-    event("assistant.message_delta", { deltaContent: "<think>Private</think>" });
+    event("assistant.message_delta", { deltaContent: "<thi" });
+    event("assistant.message_delta", { deltaContent: "nk>Private</think>" });
     assert.deepEqual(frames.filter(f => ["text_delta", "tool_call", "tool_result"].includes(f.type))
       .map(f => f.type), ["text_delta", "tool_call", "tool_result", "text_delta"]);
     assert.equal(state.assistantContent, "BeforeAfter");
     assert.equal(state.assistantThinking, "Private");
+  });
+});
+
+describe("untagged reasoning guard", () => {
+  it("keeps MiniMax pre-tool text out of public content", (t) => {
+    t.mock.method(globalThis, "fetch", async () => new Response("{}"));
+    const frames: Array<{ type: string; data?: unknown }> = [];
+    const stream = { writeSSE: async ({ data }: { data: string }) => { frames.push(JSON.parse(data)); } };
+    const state = {
+      assistantContent: "", assistantThinking: "", pendingToolNames: [],
+      toolCallIdMap: new Map(), pendingArtifacts: new Map(), assistantToolCalls: [],
+      leadingTextBuffer: "", leadingTextFlushed: false, bufferUntaggedReasoning: true,
+      usageCollector: null, traceCollector: null,
+    } as unknown as ChatStreamState;
+    const processEvent = createProcessEvent(
+      stream as unknown as Parameters<typeof createProcessEvent>[0], state, new ChannelTokenRouter(),
+      "project-test", "user-test", "message-test", "agent", () => {}, () => {}, () => undefined,
+    );
+    const event = (type: string, data: Record<string, unknown>) =>
+      processEvent({ type, data } as unknown as Parameters<typeof processEvent>[0]);
+    event("assistant.message_delta", { deltaContent: "Unclassified" });
+    event("tool.execution_start", { toolName: "read_file", toolCallId: "one" });
+    assert.equal(state.assistantContent, "");
+    assert.equal(state.assistantThinking, "Unclassified");
+    assert.equal(state.leadingTextBuffer, "");
+    assert.equal(frames.some(f => f.type === "text_delta"), false);
   });
 });
