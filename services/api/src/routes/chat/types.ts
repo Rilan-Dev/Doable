@@ -60,6 +60,7 @@ export interface ChatStreamState {
   /** Artifacts produced by a tool, keyed by toolName, awaiting attachment to the next tool_result for that tool. */
   pendingArtifacts: Map<string, Array<{ url: string; fileName: string; mimeType: string; sizeBytes: number }>>;
   /** Buffer for detecting untagged reasoning at the start of model output. */
+  bufferUntaggedReasoning?: boolean;
   leadingTextBuffer: string;
   /** Whether the leading-text reasoning check has completed (tool call seen or clear text emitted). */
   leadingTextFlushed: boolean;

@@ -597,6 +597,8 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
           // case regardless of any incidental github token state.
           assertModelHasProvider(resolvedModel, resolvedProvider, modelSource, resolvedGithubToken);
 
+          // MiniMax can send untagged reasoning as text before a tool call.
+          state.bufferUntaggedReasoning = /minimax/i.test(resolvedModel ?? "");
           state.usageCollector = workspaceId ? createUsageCollector({ userId, workspaceId, projectId, provider: resolvedProvider ? "byok" : "copilot", providerLabel: resolvedProvider?.type ?? "GitHub Copilot", byokProviderId: providerId, mode }) : null;
           state.traceCollector = workspaceId ? createTraceCollector({ projectId, userId, workspaceId, provider: resolvedProvider ? "byok" : "copilot", providerLabel: resolvedProvider?.type ?? "GitHub Copilot", model: resolvedModel }) : null;
           state.traceCollector?.onRequestStart(augmentedContent?.length ?? null, mode ?? "agent", !!(attachments?.length));
@@ -780,7 +782,7 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             // the buffer is the actual response (e.g. simple chat greeting).
             if (state.leadingTextBuffer) {
               const bufLen = state.leadingTextBuffer.length;
-              if (!state.hadToolCalls && state.assistantContent.length === 0) {
+              if (state.bufferUntaggedReasoning || (!state.hadToolCalls && state.assistantContent.length === 0)) {
                 // No tool calls, no content — this IS the response, not reasoning
                 const buffered = state.leadingTextBuffer;
                 state.leadingTextBuffer = "";
