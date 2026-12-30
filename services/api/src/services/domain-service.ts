@@ -56,7 +56,20 @@ export async function addDomain(opts: {
     throw new DomainError("This domain is already in use by another project", 409);
   }
 
-  const cnameTarget = getTunnelCnameTarget();
+  let cnameTarget: string;
+  try {
+    cnameTarget = getTunnelCnameTarget();
+  } catch {
+    // CLOUDFLARE_TUNNEL_ID missing — previously this escaped as a raw 500
+    // ("Internal server error"). Tell the user/admin what to configure
+    // instead of failing opaquely.
+    throw new DomainError(
+      "Custom domains are not configured on this deployment yet. " +
+        "The administrator must set CLOUDFLARE_TUNNEL_ID (the Cloudflare Tunnel ID) " +
+        "in the API server environment and restart it.",
+      503,
+    );
+  }
 
   const row = await domains.create({
     projectId,

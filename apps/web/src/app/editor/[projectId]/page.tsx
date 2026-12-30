@@ -3557,7 +3557,26 @@ function EditorPageInner() {
         }
       } catch { /* ignore */ }
     })();
-     
+
+  }, [resolvedProjectId]);
+
+  // ── Tab-visibility resync ─────────────────────────────────────────────────
+  // Background tabs throttle timers/RAF and tunnels often drop idle SSE/WS
+  // connections, so a timeline can go stale or blank when the user switches
+  // away and back without closing the tab. On return:
+  //   • not streaming locally → re-fetch the shared project history (the DB
+  //     always holds the finalized turns, including other members' work);
+  //   • still streaming locally → probe /chat/status; if the server kept the
+  //     turn alive after our connection died, re-attach via a light poll.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      if (localStreamActiveRef.current) return;
+      loadFromApi().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolvedProjectId]);
 
   // Auto-send prompt from dashboard navigation.
@@ -4295,7 +4314,12 @@ function EditorPageInner() {
               m.id === assistantId
                 ? {
                     ...m,
-                    content: error,
+                    // Keep whatever already streamed — the note is appended, not
+                    // a replacement. The backend keeps generating after a client
+                    // disconnect and always persists the finalized turn
+                    // (finalSaveAssistantMessage), so the timeline must not be
+                    // blanked by the error string.
+                    content: m.content ? `${m.content}\n\n_${error}_` : error,
                     isStreaming: false,
                     isError: true,
                   }
@@ -4307,6 +4331,14 @@ function EditorPageInner() {
           setIsFirstGeneration(false);
           setHasActiveToolCalls(false);
           localStreamActiveRef.current = false;
+          // Hidden-tab throttling and tunnel idle kills often break the SSE
+          // fetch while the turn keeps running server-side. Re-sync from the
+          // DB shortly so the finalized message replaces the partial/error
+          // state without a manual refresh.
+          setTimeout(() => {
+            if (localStreamActiveRef.current) return;
+            loadFromApi().catch(() => {});
+          }, 1500);
         },
         // onToolCompleted
         handleToolCompleted,

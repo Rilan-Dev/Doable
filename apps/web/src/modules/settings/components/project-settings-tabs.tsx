@@ -52,18 +52,22 @@ export function EnvironmentsTab({ project }: { project: ApiProject }) {
     red: "bg-red-500", teal: "bg-teal-500",
   };
 
+  // Published hostnames come from the stable per-project subdomain (assigned
+  // on first deploy) — NOT the name-derived slug, which changes on every
+  // rename and desyncs from the live deployment URL.
+  const publishSlug = project.subdomain ?? project.slug;
   const deployEnvs = [
     {
       name: "Production",
       status: "active" as const,
-      url: projectHostname(project.slug),
+      url: projectHostname(publishSlug),
       description: "Live site accessible to all visitors",
       lastDeployed: project.updated_at,
     },
     {
       name: "Preview",
       status: "active" as const,
-      url: previewHostname(project.slug),
+      url: previewHostname(publishSlug),
       description: "Test changes before publishing to production",
       lastDeployed: null,
     },

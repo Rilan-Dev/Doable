@@ -195,7 +195,10 @@ export function useChatLifecycle(opts: {
       hasMoreRef.current = pageHasMore;
 
       if (Array.isArray(data.data)) {
-        clearMessages();
+        // Never wipe an existing timeline with an empty page — a transient
+        // API hiccup (or a stream mid-finalize) must not blank the chat until
+        // the user manually refreshes.
+        if (data.data.length > 0) clearMessages();
         for (const msg of data.data) {
           const toolCalls = msg.tool_calls ?? msg.toolCalls;
           const hadTools =

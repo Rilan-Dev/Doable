@@ -251,18 +251,21 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
     const limit = Math.min(Math.max(parseInt(c.req.query("limit") ?? "50", 10) || 50, 1), 200);
 
     try {
-      const [dbSession] = await sql`SELECT id FROM ai_sessions WHERE project_id = ${projectId}
-        AND user_id = ${c.get("userId")!} ORDER BY updated_at DESC LIMIT 1`;
-      if (!dbSession) return c.json({ data: [], hasMore: false });
-
+      // Project-scoped transcript: every workspace member sees the full chat
+      // history for the project (shared team chat, Lovable-style). Access is
+      // already gated by checkChatProjectAccess on all chat routes; messages
+      // from other members carry sent_by_user_id / display_name / user_color
+      // (migration 021) and the editor renders them with sender badges.
       if (returnAll) {
         const messages = await sql<HistoryMessage[]>`
-          SELECT id, role, ${selectMessageContent(sql)} AS content,
-                 tool_calls, suggestions, tool_actions, attachments,
-                 sent_by_user_id, display_name, user_color, created_at,
-                 version_sha, had_tool_calls, thinking_content, agent_status, timeline_complete
-          FROM ai_messages WHERE session_id = ${dbSession.id}
-          ORDER BY created_at ASC
+          SELECT m.id, m.role, ${selectMessageContent(sql)} AS content,
+                 m.tool_calls, m.suggestions, m.tool_actions, m.attachments,
+                 m.sent_by_user_id, m.display_name, m.user_color, m.created_at,
+                 m.version_sha, m.had_tool_calls, m.thinking_content, m.agent_status, m.timeline_complete
+          FROM ai_messages m
+          JOIN ai_sessions s ON s.id = m.session_id
+          WHERE s.project_id = ${projectId}
+          ORDER BY m.created_at ASC
         `;
         return c.json({ data: await attachTimelines(messages, projectId, c.get("userId")!), hasMore: false });
       }
@@ -271,14 +274,17 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
       let messages;
       if (beforeCursor) {
         messages = await sql<HistoryMessage[]>`
-          SELECT id, role, ${selectMessageContent(sql)} AS content,
-                 tool_calls, suggestions, tool_actions, attachments,
-                 sent_by_user_id, display_name, user_color, created_at,
-                 version_sha, had_tool_calls, thinking_content, agent_status, timeline_complete
-          FROM ai_messages
-          WHERE session_id = ${dbSession.id}
-            AND created_at < (SELECT created_at FROM ai_messages WHERE id = ${beforeCursor} AND session_id = ${dbSession.id})
-          ORDER BY created_at DESC
+          SELECT m.id, m.role, ${selectMessageContent(sql)} AS content,
+                 m.tool_calls, m.suggestions, m.tool_actions, m.attachments,
+                 m.sent_by_user_id, m.display_name, m.user_color, m.created_at,
+                 m.version_sha, m.had_tool_calls, m.thinking_content, m.agent_status, m.timeline_complete
+          FROM ai_messages m
+          JOIN ai_sessions s ON s.id = m.session_id
+          WHERE s.project_id = ${projectId}
+            AND m.created_at < (SELECT m2.created_at FROM ai_messages m2
+                                JOIN ai_sessions s2 ON s2.id = m2.session_id
+                                WHERE m2.id = ${beforeCursor} AND s2.project_id = ${projectId})
+          ORDER BY m.created_at DESC
           LIMIT ${limit}
         `;
         // Reverse so oldest-first within the page
@@ -286,13 +292,14 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
       } else {
         // Get the latest N messages
         messages = await sql<HistoryMessage[]>`
-          SELECT id, role, ${selectMessageContent(sql)} AS content,
-                 tool_calls, suggestions, tool_actions, attachments,
-                 sent_by_user_id, display_name, user_color, created_at,
-                 version_sha, had_tool_calls, thinking_content, agent_status, timeline_complete
-          FROM ai_messages
-          WHERE session_id = ${dbSession.id}
-          ORDER BY created_at DESC
+          SELECT m.id, m.role, ${selectMessageContent(sql)} AS content,
+                 m.tool_calls, m.suggestions, m.tool_actions, m.attachments,
+                 m.sent_by_user_id, m.display_name, m.user_color, m.created_at,
+                 m.version_sha, m.had_tool_calls, m.thinking_content, m.agent_status, m.timeline_complete
+          FROM ai_messages m
+          JOIN ai_sessions s ON s.id = m.session_id
+          WHERE s.project_id = ${projectId}
+          ORDER BY m.created_at DESC
           LIMIT ${limit}
         `;
         messages = messages.reverse();
@@ -303,9 +310,10 @@ export function registerMiscRoutes(app: Hono<AuthEnv>) {
       let hasMore = false;
       if (oldestInPage) {
         const [older] = await sql`
-          SELECT 1 FROM ai_messages
-          WHERE session_id = ${dbSession.id}
-            AND created_at < ${oldestInPage.created_at}
+          SELECT 1 FROM ai_messages m
+          JOIN ai_sessions s ON s.id = m.session_id
+          WHERE s.project_id = ${projectId}
+            AND m.created_at < ${oldestInPage.created_at}
           LIMIT 1
         `;
         hasMore = !!older;

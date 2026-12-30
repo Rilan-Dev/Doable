@@ -180,11 +180,11 @@ export function DomainTab({
           <div>
             <p className="text-sm font-medium">Default URL</p>
             <p className="mt-0.5 font-mono text-sm text-muted-foreground">
-              {projectHostname(project.slug)}
+              {projectHostname(project.subdomain ?? project.slug)}
             </p>
           </div>
           <a
-            href={`https://${projectHostname(project.slug)}`}
+            href={`https://${projectHostname(project.subdomain ?? project.slug)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

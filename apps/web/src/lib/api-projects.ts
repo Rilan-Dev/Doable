@@ -7,6 +7,10 @@ export interface ApiProject {
   workspace_id: string;
   name: string;
   slug: string;
+  /** Stable publish subdomain assigned on first deploy (e.g. "menu-20261227-u7hty").
+   *  Unlike `slug` it never changes when the project is renamed, so URLs built
+   *  from it keep working. Falls back to `slug` for never-published projects. */
+  subdomain?: string | null;
   description: string | null;
   status: string;
   visibility: string;
