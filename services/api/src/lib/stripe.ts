@@ -48,7 +48,10 @@ export const PLANS: PlanDefinition[] = [
     dailyCredits: 5,
     monthlyCredits: 0,
     maxProjects: 3,
-    maxMembers: 1,
+    // Lovable lets every plan invite collaborators (up to 10 per project); a limit of 1
+    // made workspace sharing unusable on the free plan. Admins can override this in
+    // Platform admin -> Plan limits.
+    maxMembers: 10,
   },
   {
     id: "pro",

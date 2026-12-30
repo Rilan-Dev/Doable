@@ -50,7 +50,16 @@ setInterval(() => {
 }, 60_000).unref();
 
 // ─── Helpers ───────────────────────────────────────────────
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A share link opens the project when it is public, or when it is protected by a share
+ *  password — a private project with a password can be shared without being listed in Discover. */
+function isShareable(row: { visibility: string; share_password_hash: string | null } | undefined) {
+  return !!row && (row.visibility === "public" || row.share_password_hash !== null);
+}
+
 async function getSharingColumns(projectId: string) {
+  if (!UUID_RE.test(projectId)) return undefined; // malformed id: "not found", never a cast error
   const [row] = await sql<{ visibility: string; share_password_hash: string | null; remix_enabled: boolean }[]>`
     SELECT visibility, share_password_hash, remix_enabled FROM projects WHERE id = ${projectId}::uuid AND deleted_at IS NULL
   `;
@@ -59,6 +68,7 @@ async function getSharingColumns(projectId: string) {
 
 /** Admin-level access to the project (workspace admin/owner or project owner/admin collaborator). */
 async function requireAdmin(c: { get: (k: "userId") => string; req: { param: (n: string) => string }; json: (b: unknown, s?: 200 | 400 | 403 | 404 | 409) => unknown }, projectId: string) {
+  if (!UUID_RE.test(projectId)) return { error: "Project not found", status: 404 as const };
   const access = await requireProjectAccess(c.get("userId"), projectId);
   if (!access) return { error: "Project not found", status: 404 as const };
   if (!isRoleAtLeast(access.role, "admin")) return { error: "Only project owners and admins can change sharing settings", status: 403 as const };
@@ -69,7 +79,7 @@ async function requireAdmin(c: { get: (k: "userId") => string; req: { param: (n:
 projectSharingRoutes.get("/:id/share-info", async (c) => {
   const id = c.req.param("id");
   const row = await getSharingColumns(id);
-  if (!row || row.visibility !== "public") return c.json({ error: "Project not found" }, 404);
+  if (!row || !isShareable(row)) return c.json({ error: "Project not found" }, 404);
   return c.json({ data: { passwordRequired: !!row.share_password_hash, remixEnabled: row.remix_enabled } });
 });
 
@@ -102,7 +112,7 @@ projectSharingRoutes.post("/:id/share-access", authMiddlewareWithRls, async (c) 
   const key = `${id}:${userId}`;
 
   const row = await getSharingColumns(id);
-  if (!row || row.visibility !== "public") return c.json({ error: "Project not found" }, 404);
+  if (!row || !isShareable(row)) return c.json({ error: "Project not found" }, 404);
 
   if (row.share_password_hash) {
     if (isLocked(key)) return c.json({ error: "Too many attempts. Try again in a few minutes." }, 429);

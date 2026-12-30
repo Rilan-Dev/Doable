@@ -61,7 +61,10 @@ export interface PlanLimits {
 export const PLAN_LIMITS: Record<WorkspacePlan, PlanLimits> = {
   free: {
     maxProjects: 3,
-    maxMembers: 1,
+    // Lovable lets every plan invite collaborators (up to 10 people per project).
+    // A limit of 1 made workspace sharing unusable on the free plan; platform admins
+    // can override it under Plan limits.
+    maxMembers: 10,
     dailyCredits: 5,
     monthlyCredits: 0,
     maxFileSize: 5 * 1024 * 1024, // 5 MB

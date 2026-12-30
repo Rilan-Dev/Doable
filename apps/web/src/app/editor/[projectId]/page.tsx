@@ -7325,8 +7325,9 @@ function EditorPageInner() {
               </button>
             </div>
 
-            {/* Collaborate Link — only shown when link sharing is enabled */}
-            {projectVisibility === "public" && (
+            {/* Collaborate Link — shown when link sharing is enabled, or when the project is
+                private but protected by a share password (shared by link without being listed in Discover) */}
+            {(projectVisibility === "public" || sharePasswordSet) && (
               <div>
                 <label className="text-sm font-medium text-foreground mb-1.5 block">Collaboration Link</label>
                 <div className="flex items-center gap-2">
@@ -7351,11 +7352,17 @@ function EditorPageInner() {
             )}
 
             {/* Share-link controls: optional password (Lovable-style protected link) and
-                "public remixing" — only while link sharing is enabled and for workspace members */}
-            {projectVisibility === "public" && canManageInvites && (
+                "public remixing" — for workspace members; a password also makes a private
+                project shareable by link */}
+            {canManageInvites && (
               <div className="space-y-2" data-testid="share-link-controls">
                 <div className="rounded-lg bg-secondary border border-border p-3">
                   <label className="text-sm font-medium text-foreground mb-1.5 block" htmlFor="share-password">Require a password</label>
+                  {projectVisibility !== "public" && !sharePasswordSet && (
+                    <p className="text-xs text-muted-foreground mb-1.5">
+                      This project is private. With a password, the link below lets anyone signed in with the password open it — it stays out of Discover.
+                    </p>
+                  )}
                   <div className="flex items-center gap-2">
                     <input
                       id="share-password"
