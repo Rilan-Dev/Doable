@@ -16,6 +16,10 @@ import { CollabPreviewSync } from "@/modules/collaboration/components/collab-pre
 import { ChatPopout } from "@/modules/collaboration/components/chat-popout";
 import { ChatMessageToasts } from "@/modules/collaboration/components/chat-message-toast";
 import { UserInputCard } from "@/modules/editor/chat/user-input-card";
+import { AgentTimeline, legacyToolParts } from "@/modules/editor/chat/agent-timeline";
+import { ChatMarkdown } from "@/modules/editor/chat/chat-message-helpers";
+import { appendPublicTimelinePart } from "@/modules/editor/hooks/use-chat-sse";
+import type { AgentApproval, AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
 import { CollabTeamChatWrapper } from "@/modules/collaboration/components/collab-team-chat-wrapper";
 import { CollabPresenceSync } from "@/modules/collaboration/components/collab-presence-sync";
 import { FileTabPresenceDots } from "@/modules/collaboration/components/file-tab-presence-dots";
@@ -206,6 +210,8 @@ interface ChatMsg {
   isStreaming?: boolean;
   isError?: boolean;
   toolActions?: ToolAction[];
+  timeline?: AgentTimelinePart[];
+  approvals?: AgentApproval[];
   feedbackGiven?: "up" | "down" | null;
   suggestions?: string[];  // AI-generated next-step suggestions
   attachments?: { type: string; data: string; name: string; preview?: string; fileType?: string }[];
@@ -458,6 +464,8 @@ async function streamChat(
   onReclassify?: (text: string) => void,
   onUserInputRequest?: (req: UserInputRequestPayload) => void,
   onIntegrationRequired?: (req: { integrationId: string; displayName: string; logoUrl?: string; reason: string }) => void,
+  onTimelineEvent?: (event: { type: string; data?: unknown }) => void,
+  resumeApprovalId?: string,
 ) {
   let currentToken = getStoredTokens().accessToken;
 
@@ -471,6 +479,7 @@ async function streamChat(
       body: JSON.stringify({
         content: message,
         ...(displayContent ? { displayContent } : {}),
+        ...(resumeApprovalId ? { resumeApprovalId } : {}),
         mode,
         ...(attachments?.length ? { attachments } : {}),
         ...(modelOverride ? { model: modelOverride } : {}),
@@ -576,6 +585,7 @@ async function streamChat(
             args?: Record<string, unknown>;
           };
 
+          if (parsed.type) onTimelineEvent?.({ type: parsed.type, data: parsed.data });
           if (parsed.type === "keep_alive") {
             lastMeaningfulEvent = Date.now();
             continue;
@@ -905,6 +915,7 @@ interface UserInputRequestPayload {
 }
 
 interface BridgeCallbacks {
+  onTimelineEvent?: (event: { type: string; data?: unknown }) => void;
   onChunk: (text: string) => void;
   onDone: () => void;
   onError: (error: string) => void;
@@ -942,6 +953,7 @@ function processOneSSEPayload(
       args?: Record<string, unknown>;
     };
 
+    if (parsed.type) cb.onTimelineEvent?.({ type: parsed.type, data: parsed.data });
     if (parsed.type === "tool_call" && cb.onToolStarted) {
       const d = parsed.data as Record<string, unknown> | undefined;
       const toolName = (d?.name as string) ?? (d?.toolName as string) ?? "";
@@ -1983,6 +1995,16 @@ function EditorPageInner() {
     }
     return [];
   });
+  const appendTimelineEvent = useCallback((id: string, event: { type: string; data?: unknown }) => {
+    setMessages(prev => prev.map(message => {
+      if (message.id !== id) return message;
+      const parts = message.timeline ?? [];
+      const next = appendPublicTimelinePart(parts, event);
+      if (next === parts) return message;
+      const approval = event.type === "approval_request" ? event.data as AgentApproval | undefined : undefined;
+      return { ...message, timeline: next, ...(approval?.id ? { approvals: [...(message.approvals ?? []).filter(a => a.id !== approval.id), approval] } : {}) };
+    }));
+  }, []);
   const [inputValue, setInputValue] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [keystrokeSignal, setKeystrokeSignal] = useState(0);
@@ -2008,7 +2030,7 @@ function EditorPageInner() {
   // Tracks which messages have their older tool-call rows expanded.
   // When a message has >4 tool actions, only the last 4 are shown by default;
   // clicking the "Show N earlier steps" pill adds the msg.id to this set.
-  const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(new Set());
+  // Tool disclosures retain their own open state in the timeline.
   const [taskCardTabs, setTaskCardTabs] = useState<Record<string, TaskCardTab>>({});
   const [collapsedTaskCards, setCollapsedTaskCards] = useState<Set<string>>(new Set());
   const [splitPos, setSplitPos] = useState(35); // percentage
@@ -3164,6 +3186,8 @@ function EditorPageInner() {
                 ...(isHiddenMsg ? { hidden: true } : {}),
                 ...(persistedAttachments ? { attachments: persistedAttachments } : {}),
                 thinkingContent,
+                timeline: Array.isArray(m.timeline) ? m.timeline : undefined,
+                approvals: Array.isArray(m.approvals) ? m.approvals : undefined,
                 toolActions: m.tool_actions || (Array.isArray(m.tool_calls) && m.tool_calls.length > 0
                   ? m.tool_calls.map((tc: { name?: string; arguments?: Record<string, unknown> }, i: number) => {
                       // Some legacy rows store args double-wrapped under .arguments.arguments.
@@ -3465,6 +3489,7 @@ function EditorPageInner() {
         // message captured above. Tool callbacks reuse the same handlers as
         // the live /chat/send path so visual behavior is identical.
         const cb: BridgeCallbacks = {
+          onTimelineEvent: event => { if (streamingAssistantId) appendTimelineEvent(streamingAssistantId, event); },
           onChunk: (chunk: string) => {
             if (!streamingAssistantId) return;
             setLiveStatus("Writing response...");
@@ -3645,6 +3670,7 @@ function EditorPageInner() {
           bridge.error,
           controller.signal,
           {
+            onTimelineEvent: event => appendTimelineEvent(assistantId, event),
             onChunk: (chunk: string) => {
               if (!chunkBufferRef.current && rafIdRef.current === null) {
                 setLiveStatus("Writing response...");
@@ -4095,7 +4121,7 @@ function EditorPageInner() {
 
   // ─── Send message to real API ──────────────────────────────
   const sendMessage = useCallback(
-    (text: string, msgAttachments?: Attachment[], modeOverride?: ChatMode, displayOverride?: string) => {
+    (text: string, msgAttachments?: Attachment[], modeOverride?: ChatMode, displayOverride?: string, resumeApprovalId?: string) => {
       const trimmed = text.trim();
       if (!trimmed || isStreaming) {
         if (isStreaming) console.log(`[Chat][Trace] sendMessage blocked — isStreaming=true (${trimmed.slice(0, 50)}…)`);
@@ -4131,7 +4157,7 @@ function EditorPageInner() {
         if (prev.length === 0) {
           setIsFirstGeneration(true);
         }
-        return [...prev, userMsg, assistantMsg];
+        return resumeApprovalId ? [...prev, assistantMsg] : [...prev, userMsg, assistantMsg];
       });
       setInputValue("");
       setIsStreaming(true);
@@ -4456,9 +4482,11 @@ function EditorPageInner() {
         (req) => {
           setPendingIntegrationRequest(req);
         },
+        event => appendTimelineEvent(assistantId, event),
+        resumeApprovalId,
       );
     },
-    [isStreaming, resolvedProjectId, chatMode, handleToolCompleted, handleToolStarted, loadFileTree, selectedFile, loadFileContent, previewUrl, selectedModelId, selectedProviderId, selectedCopilotAccountId]
+    [isStreaming, resolvedProjectId, chatMode, handleToolCompleted, handleToolStarted, loadFileTree, selectedFile, loadFileContent, previewUrl, selectedModelId, selectedProviderId, selectedCopilotAccountId, appendTimelineEvent]
   );
 
   // ─── MCP-Apps note ────────────────────────────────────────
@@ -6034,7 +6062,11 @@ function EditorPageInner() {
                             </>
                           )}
                           <div className={msg.isError ? "flex-1 min-w-0 font-medium text-[13px]" : ""}>
-                            {msg.content && /AI is not configured/i.test(msg.content) ? (
+                            {msg.timeline?.length && !msg.isError ? (
+                              <AgentTimeline parts={msg.timeline} approvals={msg.approvals} projectId={resolvedProjectId}
+                                streaming={msg.isStreaming} onOpenFile={openFileInTab}
+                                onResume={id => sendMessage("Resume the interrupted agent task.", undefined, "agent", undefined, id)} />
+                            ) : msg.content && /AI is not configured/i.test(msg.content) ? (
                               // Friendly CTA replaces the raw "Copilot SDK error: AI is not configured…"
                               // string from the SSE stream. See BUG-WEB-AI-001.
                               // NOTE: Match runs regardless of msg.isError because in some
@@ -6070,118 +6102,19 @@ function EditorPageInner() {
                             ) : msg.content && (
                               extractFunctionSteps(msg.content).length > 0 && stripFunctionMarkup(msg.content).length === 0
                                 ? renderFunctionStepList(msg.content)
-                                : <MemoizedMessageContent content={stripFunctionMarkup(msg.content)} />
+                                : <ChatMarkdown text={stripFunctionMarkup(msg.content)} />
                             )}
                             
-                            {/* Live Streaming Glowing Orb - visible while streaming, and
-                                afterwards as a summary when there are tool actions.
-                                NOTE: bg uses `bg-card/70 backdrop-blur-md` (not
-                                `bg-foreground/30`) so this card adapts to the
-                                active theme — `--foreground` is white in dark
-                                mode, which produced an ugly translucent-white
-                                overlay during presentation creation. `--card`
-                                is a slightly elevated panel color that reads
-                                as a subtle lift in both dark + light modes. */}
-                            {!msg.isError && (msg.isStreaming || (msg.toolActions && msg.toolActions.length > 0)) && (() => {
-                              const allActions = msg.toolActions ?? [];
-                              // Reformat MCP tool descriptions and sanitize paths/PII at display time
-                              const formatDescription = (action: ToolAction) => {
-                                if (action.toolName?.startsWith("mcp_")) {
-                                  const parts = action.toolName.slice(4).split("_");
-                                  const verbIdx = parts.findIndex(p => ["get", "list", "search", "create", "update", "delete", "query", "manage", "run", "download", "cancel", "save", "new"].includes(p));
-                                  if (verbIdx > 0) {
-                                    return parts.slice(verbIdx).map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
-                                  }
-                                }
-                                // Sanitize: strip absolute paths, UUIDs, emails
-                                let desc = action.description;
-                                desc = desc.replace(/\/[\w.\-/]+\/([\w.\-]+)/g, "$1"); // /abs/path/file → file
-                                desc = desc.replace(/[A-Za-z]:\\[\w.\\-]+\\([\w.\-]+)/g, "$1"); // C:\path\file → file
-                                desc = desc.replace(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/gi, "***"); // UUIDs
-                                desc = desc.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "***@***"); // emails
-                                return desc;
-                              };
-                              if (!msg.isStreaming && allActions.length === 0) return null;
-                              return (
-                              <div data-testid="streaming-orb-card" className="relative mt-4 mb-4 overflow-hidden rounded-2xl border border-border bg-card/70 backdrop-blur-md p-5 shadow-[0_0_40px_rgba(0,0,0,0.5)] max-w-sm ml-auto mr-auto">
-                                <div className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-brand-600/10 to-transparent pointer-events-none" />
-                                <div className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-brand-500/20 blur-[60px] pointer-events-none rounded-full" />
-                                
-                                <div className="flex flex-col items-center relative z-10 w-full text-center">
-                                  <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-400/20 via-brand-500/20 to-transparent border border-border shadow-[0_0_30px_hsl(var(--brand-500)/0.3)]">
-                                    {msg.isStreaming ? (
-                                      <>
-                                        <Sparkles className="h-7 w-7 text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.8)] animate-pulse" />
-                                        <div className="absolute inset-0 rounded-full border border-dashed border-border animate-[spin_10s_linear_infinite]" />
-                                      </>
-                                    ) : (
-                                      <Check className="h-7 w-7 text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.8)]" />
-                                    )}
-                                  </div>
-                                  <h3 className="mt-4 mb-3 text-sm font-semibold text-foreground tracking-wide">
-                                    {msg.isStreaming
-                                      ? (liveStatus || "Building...")
-                                      : `${allActions.length} ${(allActions.length === 1) ? "change" : "changes"} applied`}
-                                  </h3>
-                                  
-                                  {allActions.length > 0 && (() => {
-                                    const isExpanded = expandedToolCalls.has(msg.id);
-                                    const COLLAPSE_THRESHOLD = 4;
-                                    const shouldCollapse = allActions.length > COLLAPSE_THRESHOLD && !isExpanded;
-                                    const visibleActions = shouldCollapse ? allActions.slice(-COLLAPSE_THRESHOLD) : allActions;
-                                    const hiddenCount = allActions.length - COLLAPSE_THRESHOLD;
-                                    return (
-                                    <div className="w-full flex flex-col gap-2 relative mt-1">
-                                      {allActions.length > COLLAPSE_THRESHOLD && (
-                                        <button
-                                          type="button"
-                                          data-testid="toolcalls-collapse-toggle"
-                                          onClick={() => {
-                                            setExpandedToolCalls((prev) => {
-                                              const next = new Set(prev);
-                                              if (next.has(msg.id)) next.delete(msg.id);
-                                              else next.add(msg.id);
-                                              return next;
-                                            });
-                                          }}
-                                          className="self-center inline-flex items-center gap-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-border px-2.5 py-1 text-[10px] font-medium text-foreground/80 hover:text-foreground transition-colors"
-                                        >
-                                          {isExpanded ? (
-                                            <>
-                                              <ChevronUp className="h-3 w-3" />
-                                              Hide earlier steps
-                                            </>
-                                          ) : (
-                                            <>
-                                              <ChevronDown className="h-3 w-3" />
-                                              Show {hiddenCount} earlier {hiddenCount === 1 ? "step" : "steps"}
-                                            </>
-                                          )}
-                                        </button>
-                                      )}
-                                      {visibleActions.map((action, idx) => (
-                                        <div key={idx} className="flex items-center gap-2.5 animate-in slide-in-from-bottom-2 fade-in duration-300 w-full bg-accent rounded-md p-1.5 border border-border text-left">
-                                          <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-500/15 border border-brand-500/30">
-                                             {action.status === "running" ? (
-                                               <Loader2 className="h-3 w-3 text-brand-400 animate-spin" />
-                                             ) : action.status === "failed" ? (
-                                               <XCircle className="h-3 w-3 text-red-400" />
-                                             ) : (
-                                               <Check className="h-3 w-3 text-brand-400" />
-                                             )}
-                                          </div>
-                                          <span className="text-[11px] font-medium truncate text-foreground flex-1">
-                                            {formatDescription(action)}
-                                          </span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                    );
-                                  })()}
-                                </div>
-                              </div>
-                              );
-                            })()}
+                            {!msg.isError && !msg.timeline?.length && !!msg.toolActions?.length && (
+                              <AgentTimeline parts={legacyToolParts(msg.toolActions.map(action => ({
+                                name: action.toolName, path: action.filePath, status: action.status
+                              })))} projectId={resolvedProjectId} streaming={msg.isStreaming} onOpenFile={openFileInTab} />
+                            )}
+                            {msg.isStreaming && !msg.timeline?.length && !msg.content && !msg.toolActions?.length && (
+                              <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" /> {liveStatus || "Working..."}
+                              </p>
+                            )}
                           </div>
                         </div>
 

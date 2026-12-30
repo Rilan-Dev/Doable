@@ -665,3 +665,26 @@
 
 /* DUR uses a quiet, solid dark surface on its landing page. */
 .dark .orbin-landing-glow { display: none; }
+
+.prose-chat { overflow-wrap: anywhere; min-width: 0; line-height: 1.6; }
+.prose-chat > :first-child { margin-top: 0; }
+.prose-chat > :last-child { margin-bottom: 0; }
+.prose-chat p { margin: .55rem 0; white-space: pre-line; }
+.prose-chat h1, .prose-chat h2, .prose-chat h3, .prose-chat h4 { font-weight: 650; line-height: 1.35; margin: .85rem 0 .35rem; }
+.prose-chat h1 { font-size: 1.3rem; }
+.prose-chat h2 { font-size: 1.15rem; }
+.prose-chat h3, .prose-chat h4 { font-size: 1rem; }
+.prose-chat strong { font-weight: 650; }
+.prose-chat ul, .prose-chat ol { padding-left: 1.4rem; margin: .5rem 0; }
+.prose-chat ul { list-style: disc; }
+.prose-chat ol { list-style: decimal; }
+.prose-chat li { margin: .15rem 0; }
+.prose-chat a { color: hsl(var(--brand-500)); text-decoration: underline; text-underline-offset: 2px; }
+.prose-chat blockquote { border-left: 2px solid hsl(var(--border)); padding-left: .8rem; color: hsl(var(--muted-foreground)); margin: .6rem 0; }
+.prose-chat :not(pre) > code { background: hsl(var(--muted)); border-radius: .25rem; padding: .1rem .3rem; font-size: .9em; }
+.chat-code-block, .chat-table { overflow: auto; border: 1px solid hsl(var(--border)); border-radius: .5rem; margin: .6rem 0; }
+.chat-code-block { background: hsl(var(--muted) / .45); }
+.chat-code-block pre { padding: .7rem; margin: 0; font-size: .8rem; white-space: pre; }
+.chat-code-language { font-size: .7rem; color: hsl(var(--muted-foreground)); padding: .35rem .7rem 0; }
+.chat-table table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+.chat-table th, .chat-table td { border: 1px solid hsl(var(--border)); padding: .35rem .55rem; text-align: left; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useState, type ReactNode } from "react";
 import { Copy, Check, Wrench } from "lucide-react";
 
 // ─── Simple Markdown Renderer ───────────────────────────────
@@ -158,4 +158,96 @@ export function ToolActivitySummary({ toolCalls }: { toolCalls: Array<{ name: st
       </div>
     </div>
   );
+}
+
+/** Render chat Markdown as React elements. Raw HTML is never interpreted. */
+function safeMarkdownUrl(url: string): string | undefined {
+  const clean = url.trim();
+  return /^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(clean) ? clean : undefined;
+}
+
+function markdownInline(text: string): ReactNode[] {
+  const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\[[^\]\n]+\]\([^\s)]+\)|\*[^*\n]+\*|_[^_\n]+_)/g;
+  const out: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    const at = match.index!;
+    if (at > cursor) out.push(text.slice(cursor, at));
+    const token = match[0], key = "inline-" + at;
+    if (token.startsWith("`")) out.push(<code key={key}>{token.slice(1, -1)}</code>);
+    else if (token.startsWith("**") || token.startsWith("__")) out.push(<strong key={key}>{token.slice(2, -2)}</strong>);
+    else if (token.startsWith("~~")) out.push(<del key={key}>{token.slice(2, -2)}</del>);
+    else if (token.startsWith("[")) {
+      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token)!;
+      const href = safeMarkdownUrl(link[2]!);
+      out.push(href ? <a key={key} href={href} target={/^https?:/i.test(href) ? "_blank" : undefined} rel="noopener noreferrer">{link[1]}</a> : <Fragment key={key}>{link[1]}</Fragment>);
+    } else out.push(<em key={key}>{token.slice(1, -1)}</em>);
+    cursor = at + token.length;
+  }
+  if (cursor < text.length) out.push(text.slice(cursor));
+  return out;
+}
+
+export function ChatMarkdown({ text }: { text: string }) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const blocks: ReactNode[] = [];
+  const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+  const heading = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
+  const list = /^\s*(?:([-+*])|(\d+)[.)])\s+(.+)$/;
+  const rule = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+  const tableRule = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+  const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map(s => s.trim());
+  const startsBlock = (line: string) => !line.trim() || fence.test(line) || heading.test(line) || list.test(line) || rule.test(line) || /^\s*>/.test(line);
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i]!, key = i;
+    if (!line.trim()) { i++; continue; }
+    const code = fence.exec(line);
+    if (code) {
+      const marker = code[1]!, language = code[2]!.trim().split(/\s/)[0] ?? "";
+      const body: string[] = []; i++;
+      while (i < lines.length && !lines[i]!.trim().startsWith(marker)) body.push(lines[i++]!);
+      if (i < lines.length) i++;
+      const value = body.join("\n");
+      blocks.push(<div key={key} className="chat-code-block group relative">
+        {language && <div className="chat-code-language">{language}</div>}
+        <CodeBlockCopyButton content={value} /><pre><code>{value}</code></pre>
+      </div>);
+      continue;
+    }
+    const h = heading.exec(line);
+    if (h) {
+      const Tag = ("h" + h[1]!.length) as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+      blocks.push(<Tag key={key}>{markdownInline(h[2]!)}</Tag>); i++; continue;
+    }
+    if (rule.test(line)) { blocks.push(<hr key={key} />); i++; continue; }
+    if (i + 1 < lines.length && line.includes("|") && tableRule.test(lines[i + 1]!)) {
+      const head = cells(line), rows: string[][] = []; i += 2;
+      while (i < lines.length && lines[i]!.includes("|") && lines[i]!.trim()) rows.push(cells(lines[i++]!));
+      blocks.push(<div key={key} className="chat-table"><table><thead><tr>{head.map((v, n) => <th key={n}>{markdownInline(v)}</th>)}</tr></thead>
+        <tbody>{rows.map((row, r) => <tr key={r}>{head.map((_, c) => <td key={c}>{markdownInline(row[c] ?? "")}</td>)}</tr>)}</tbody></table></div>);
+      continue;
+    }
+    const item = list.exec(line);
+    if (item) {
+      const ordered = !!item[2], items: string[] = [];
+      while (i < lines.length) {
+        const next = list.exec(lines[i]!);
+        if (!next || !!next[2] !== ordered) break;
+        items.push(next[3]!); i++;
+      }
+      const children = items.map((v, n) => <li key={n}>{markdownInline(v)}</li>);
+      blocks.push(ordered ? <ol key={key} start={Number(item[2])}>{children}</ol> : <ul key={key}>{children}</ul>);
+      continue;
+    }
+    if (/^\s*>/.test(line)) {
+      const quote: string[] = [];
+      while (i < lines.length && /^\s*>/.test(lines[i]!)) quote.push(lines[i++]!.replace(/^\s*>\s?/, ""));
+      blocks.push(<blockquote key={key}>{markdownInline(quote.join(" "))}</blockquote>); continue;
+    }
+    const paragraph = [line]; i++;
+    while (i < lines.length && !startsBlock(lines[i]!) &&
+      !(i + 1 < lines.length && lines[i]!.includes("|") && tableRule.test(lines[i + 1]!))) paragraph.push(lines[i++]!);
+    blocks.push(<p key={key}>{markdownInline(paragraph.join("\n"))}</p>);
+  }
+  return <div className="prose-chat">{blocks}</div>;
 }

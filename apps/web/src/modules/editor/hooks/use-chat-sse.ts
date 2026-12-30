@@ -1,5 +1,5 @@
 import { useEditorStore, type ChatMessage } from "./use-editor-store";
-import type { AgentApproval } from "@orbin/shared/types/agent-timeline";
+import type { AgentApproval, AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
 import type { SupabaseProvisionRequest, PendingIntegrationRequest } from "./use-chat-types";
 import {
   inferPhaseFromTool,
@@ -30,6 +30,30 @@ export interface SSEContext {
   }) => void;
 }
 
+/** Keep public text and tool events in their original order. */
+export function appendPublicTimelinePart(parts: AgentTimelinePart[], event: { type: string; data?: any }): AgentTimelinePart[] {
+  const last = parts[parts.length - 1];
+  const seq = (last?.seq ?? 0) + 1, at = Date.now(), d = event.data;
+  if (d?.timelineProgressOnly === true) return parts;
+  if ((event.type === "text_delta" || event.type === "thinking_to_text") && typeof d === "string" && d) {
+    return last?.type === "text" ? [...parts.slice(0, -1), { ...last, data: last.data + d }] : [...parts, { seq, at, type: "text", data: d }];
+  }
+  if ((event.type === "tool_call" || event.type === "tool_result") && typeof d?.name === "string") {
+    const short = (v: unknown, n: number) => typeof v === "string" && v ? v.slice(0, n) : undefined;
+    return [...parts, { seq, at, type: event.type, data: {
+      name: d.name.slice(0, 200), toolCallId: short(d.toolCallId, 200), path: short(d.path, 1024),
+      success: typeof d.success === "boolean" ? d.success : undefined,
+      friendlyMessage: short(d.friendlyMessage, 500),
+      linesAdded: Number.isFinite(d.linesAdded) ? d.linesAdded : undefined,
+      linesRemoved: Number.isFinite(d.linesRemoved) ? d.linesRemoved : undefined,
+    } }];
+  }
+  if (event.type === "approval_request" && typeof d?.id === "string" && typeof d?.toolName === "string") {
+    return [...parts, { seq, at, type: "approval_request", data: { id: d.id, toolName: d.toolName, status: "pending", needsContinuation: false } }];
+  }
+  return parts;
+}
+
 /**
  * Dispatch a parsed SSE event from the streaming response.
  * Returns text to append to accumulated content/thinking, or empty object.
@@ -44,6 +68,12 @@ export function dispatchSSEEvent(
   ctx: SSEContext,
 ): { textDelta?: string; thinkingDelta?: string; thinkingToText?: string } {
   const store = useEditorStore.getState();
+  const message = store.messages.find(m => m.id === ctx.assistantId);
+  if (message) {
+    const parts = message.timeline ?? [];
+    const next = appendPublicTimelinePart(parts, parsed);
+    if (next !== parts) ctx.updateMessageFields(ctx.assistantId, { timeline: next });
+  }
 	  // DEBUG: log every non-delta SSE type so we can verify pipeline
   if (parsed.type !== "text_delta" && parsed.type !== "thinking" && parsed.type !== "keep_alive") {
      

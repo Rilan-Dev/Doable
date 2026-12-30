@@ -203,19 +203,6 @@ function routeSseEvent(
 ) {
   state.lastRealEventAt = Date.now();
 
-  // ── Helper: confirm leading-text buffer as thinking ──
-  // Models like MiniMax output untagged reasoning text before tool calls.
-  // The buffer has already been emitted as "thinking" SSE events. When a
-  // tool_call confirms the text was reasoning, we mark it flushed.
-  // After a tool_result, we RESET the buffer to capture inter-tool reasoning too.
-  const flushLeadingBufferAsThinking = () => {
-    if (!state.leadingTextBuffer) { state.leadingTextFlushed = true; return; }
-    const len = state.leadingTextBuffer.length;
-    state.leadingTextBuffer = "";
-    state.leadingTextFlushed = true;
-    console.log(`[Chat][${projectId.slice(0, 8)}] Confirmed ${len} chars of leading text as thinking (tool_call received)`);
-  };
-
   if (sseData.type === "tool_result") {
     state.hadToolCalls = true;
     // Flip had_tool_calls in the DB as soon as the first tool result lands
@@ -273,43 +260,9 @@ function routeSseEvent(
     for (const chunk of channelRouter.process(rawDelta)) {
       if (!chunk.content) continue;
       if (chunk.type === "text") {
-        // ── Leading-text buffer: hold back text before any tool call ──
-        // Models that don't use <think> tags (e.g. MiniMax) emit reasoning
-        // as plain text before calling a tool. We buffer this text and
-        // emit it directly as "thinking" so the frontend never shows it
-        // as main content. The buffer resets after each tool_result so
-        // inter-tool reasoning is also captured. If no tool call arrives
-        // after 8000 chars, we flush the buffer as regular text.
-        if (!state.leadingTextFlushed) {
-          state.leadingTextBuffer += chunk.content;
-          // Emit as thinking immediately — keeps the user informed
-          // without polluting the main chat content.
-          state.assistantThinking += chunk.content;
-          state.traceCollector?.onThinkingDelta(chunk.content);
-          if (state.leadingTextBuffer.length <= 20) {
-            console.log(`[Chat][${projectId.slice(0, 8)}] Buffer start: "${chunk.content.slice(0, 60)}…" (buf=${state.leadingTextBuffer.length})`);
-          }
-          broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: stripServerPaths(chunk.content), messageId, isThinking: true }, userId).catch(() => {});
-          stream.writeSSE({ data: JSON.stringify({ type: "thinking", data: stripServerPaths(chunk.content) }) }).catch(() => {});
-          state.lastSseEmitAt = Date.now();
-          state.sseFrameCount++;
-          // Safety valve: if we've buffered 8000+ chars with no tool call,
-          // assume it's not reasoning — re-emit as text content.
-          if (state.leadingTextBuffer.length > 8000) {
-            const buffered = state.leadingTextBuffer;
-            state.leadingTextBuffer = "";
-            state.leadingTextFlushed = true;
-            // Move from thinking back to content
-            state.assistantThinking = state.assistantThinking.slice(0, state.assistantThinking.length - buffered.length);
-            state.assistantContent += buffered;
-            console.log(`[Chat][${projectId.slice(0, 8)}] Leading text buffer overflow (${buffered.length} chars) — flushing as content`);
-            broadcastToRoom(projectId, { type: "ai:stream-chunk", chunk: buffered, messageId, isThinking: false }, userId).catch(() => {});
-            stream.writeSSE({ data: JSON.stringify({ type: "thinking_to_text", data: buffered }) }).catch(() => {});
-            state.lastSseEmitAt = Date.now();
-            state.sseFrameCount++;
-          }
-          continue;
-        }
+        // The channel router separates explicitly marked reasoning and tools.
+        // Keep its public text in stream order, including text before tools.
+        state.leadingTextFlushed = true;
         state.assistantContent += chunk.content;
         // Incremental DB flush every ~500 chars so a crash mid-stream
         // still leaves a useful partial transcript. Skip when app-layer
@@ -377,12 +330,6 @@ function routeSseEvent(
     state.sseFrameCount++;
   } else {
     state.traceCollector?.onSseEmit(sseData.type, sseData.data);
-    // ── Tool call trigger: reclassify leading text as thinking ──
-    // When the model calls a tool, any text it emitted BEFORE the tool call
-    // was reasoning, not user-facing content. Flush it as thinking.
-    if (sseData.type === "tool_call" && state.leadingTextBuffer && !state.leadingTextFlushed) {
-      flushLeadingBufferAsThinking();
-    }
     if (sseData.type === "tool_call" || sseData.type === "tool_result") {
       broadcastToRoom(projectId, { type: "ai:tool-event", messageId, event: sseData.type, data: (sseData.data ?? {}) as Record<string, unknown> }, userId).catch(() => {});
     }

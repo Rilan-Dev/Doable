@@ -97,6 +97,7 @@ COPY . .
 # Build packages that compile cleanly (docore, dovault, web)
 RUN pnpm --filter=docore run build || true
 RUN pnpm --filter=dovault run build || true
+RUN pnpm --filter=@orbin/web run type-check
 RUN pnpm --filter=@orbin/web run build
 
 # --- API service ---

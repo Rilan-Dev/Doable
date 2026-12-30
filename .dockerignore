@@ -83,3 +83,11 @@ copilot-concurrency-plan.md
 .idea/
 .DS_Store
 Thumbs.db
+
+# Exclude local credentials and deployment overrides at every depth.
+**/.env
+**/.env.*
+**/.git
+.gitea
+**/.gitea
+deployment/docker/orbin-bind.override.yml

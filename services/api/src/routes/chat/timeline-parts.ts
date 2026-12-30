@@ -13,6 +13,8 @@ export function publicTimelinePart(
   }
   if (!data || typeof data !== "object") return undefined;
   const d = data as Record<string, unknown>;
+  // SDK execution events carry call IDs. Progress hooks duplicate them.
+  if (d.timelineProgressOnly === true) return undefined;
   if (type === "tool_call" || type === "tool_result") {
     const name = shortString(d.name, 200);
     if (!name) return undefined;

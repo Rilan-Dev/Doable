@@ -247,7 +247,7 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
 
   const isWaiting = message.isStreaming && !message.content && !hasThinking;
   const isActivelyStreaming = message.isStreaming && !!(message.content || hasThinking);
-  const showTimeline = !isUser && !message.isStreaming && !!message.timeline?.length;
+  const showTimeline = !isUser && !!message.timeline?.length;
   const isTerminal =
     agentProgress?.phase === "failed" ||
     agentProgress?.phase === "cancelled";
@@ -425,7 +425,7 @@ export const ChatMessage = memo(function ChatMessage({ message, onClarificationA
 
         {/* Main content */}
         {showTimeline ? (
-          <AgentTimeline parts={message.timeline!} approvals={message.approvals} projectId={projectId} onResume={onResumeApproval} />
+          <AgentTimeline parts={message.timeline!} approvals={message.approvals} projectId={projectId} onResume={onResumeApproval} streaming={message.isStreaming} />
         ) : isWaiting ? (
           <GlowingProgressCard progress={agentProgress} />
         ) : message.content ? (

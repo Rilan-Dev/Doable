@@ -343,6 +343,7 @@ export function createToolProgressCallbacks(
       stream.writeSSE({ data: JSON.stringify({
         type: "tool_call",
         data: {
+          timelineProgressOnly: true,
           name: toolName,
           friendlyMessage: friendly,
           arguments: args,
@@ -444,6 +445,7 @@ export function createToolProgressCallbacks(
       stream.writeSSE({ data: JSON.stringify({
         type: "tool_result",
         data: {
+          timelineProgressOnly: true,
           name: toolName,
           success,
           friendlyMessage: friendly,
