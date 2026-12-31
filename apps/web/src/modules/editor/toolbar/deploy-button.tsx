@@ -30,8 +30,8 @@ export function DeployButton({
   };
 
   const statusLabel = {
-    idle: lastDeployedUrl ? "Redeploy" : "Deploy",
-    deploying: "Deploying...",
+    idle: "Publish",
+    deploying: "Publishing...",
     success: "Live",
     error: "Retry",
   };

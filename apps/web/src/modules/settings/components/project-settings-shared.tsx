@@ -15,11 +15,20 @@ import {
   Heart,
   Clock,
   User,
+  Users,
   Map,
   Shield,
   Database,
   Sparkles,
   Search,
+  BarChart3,
+  HardDrive,
+  KeyRound,
+  CreditCard,
+  Workflow,
+  Mail,
+  Gauge,
+  Code2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -30,17 +39,28 @@ export interface ProjectSettingsProps {
 }
 
 export type Tab =
-  | "general"
+  | "analytics"
+  | "database"
+  | "users"
+  | "storage"
+  | "secrets"
+  | "orbin-ai"
+  | "payments"
+  | "workflows"
+  | "emails"
+  | "domain"
+  | "connectors"
+  | "security"
+  | "usage"
+  | "settings"
+  | "developer"
+  // Additional Orbin sections kept out of the main list
   | "integrations"
   | "mcp"
   | "skills"
   | "context"
-  | "security"
-  | "orbin-ai"
   | "seo"
-  | "domain"
   | "environments"
-  | "database"
   | "danger";
 
 export interface ContextFile {
@@ -58,8 +78,39 @@ export interface ContextStats {
 
 // ─── Constants ──────────────────────────────────────────────
 
+/**
+ * Main sidebar sections, mirroring the Lovable layout the design follows.
+ * Everything Orbin-specific that has no Lovable counterpart lives in
+ * EXTRA_SECTIONS below so no existing feature is lost.
+ */
+export const SECTIONS: { id: Tab; label: string; icon: React.ElementType }[] = [
+  { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "database", label: "Database", icon: Database },
+  { id: "users", label: "Users", icon: Users },
+  { id: "storage", label: "Storage", icon: HardDrive },
+  { id: "secrets", label: "Secrets", icon: KeyRound },
+  { id: "orbin-ai", label: "AI", icon: Sparkles },
+  { id: "payments", label: "Payments", icon: CreditCard },
+  { id: "workflows", label: "Workflows", icon: Workflow },
+  { id: "emails", label: "Emails", icon: Mail },
+  { id: "domain", label: "Domains", icon: Globe },
+  { id: "connectors", label: "Connectors", icon: Plug },
+  { id: "security", label: "Security", icon: Shield },
+  { id: "usage", label: "Usage", icon: Gauge },
+  { id: "settings", label: "Settings", icon: Settings },
+  { id: "developer", label: "Developer", icon: Code2 },
+];
+
+export const EXTRA_SECTIONS: { id: Tab; label: string; icon: React.ElementType }[] = [
+  { id: "seo", label: "SEO", icon: Search },
+  { id: "context", label: "Knowledge", icon: Brain },
+  { id: "skills", label: "Skills & Rules", icon: Terminal },
+  { id: "environments", label: "Environments", icon: Server },
+  { id: "danger", label: "Danger Zone", icon: AlertTriangle },
+];
+
 export const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
-  { id: "general", label: "General", icon: Settings },
+  { id: "settings", label: "General", icon: Settings },
   { id: "database", label: "Database", icon: Database },
   { id: "integrations", label: "Integrations", icon: Plug },
   { id: "mcp", label: "MCP Servers", icon: Terminal },

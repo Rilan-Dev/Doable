@@ -7,13 +7,14 @@ import {
   Eye,
   Columns2,
   Settings,
-  Github,
   PanelLeftClose,
   PanelLeft,
   Check,
   Pencil,
   Compass,
+  ExternalLink,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { CreditToolbarIndicator } from "@/modules/billing/components/credit-display";
 import { useCredits } from "@/modules/billing/hooks/use-billing";
 import { DeployButton } from "./deploy-button";
@@ -29,10 +30,12 @@ export function EditorToolbar({ workspaceId: workspaceIdProp, projectId }: Edito
     projectName,
     viewMode,
     sidebarCollapsed,
+    previewUrl,
     setProjectName,
     setViewMode,
     toggleSidebar,
   } = useEditorStore();
+  const router = useRouter();
 
   // Resolve workspace ID from prop or localStorage
   const resolvedWorkspaceId = workspaceIdProp ?? (
@@ -142,17 +145,22 @@ export function EditorToolbar({ workspaceId: workspaceIdProp, projectId }: Edito
       {/* Right actions */}
       <div className="flex items-center gap-1">
         <button
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-          title="Settings"
+          onClick={() => router.push(`/projects/${projectId}/settings`)}
+          disabled={!projectId}
+          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors disabled:opacity-40"
+          title="Project settings"
         >
           <Settings className="h-4 w-4" />
         </button>
-        <button
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-          title="GitHub"
-        >
-          <Github className="h-4 w-4" />
-        </button>
+        {previewUrl ? (
+          <button
+            onClick={() => window.open(previewUrl, "_blank", "noopener")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+            title="Open in a new tab"
+          >
+            <ExternalLink className="h-4 w-4" />
+          </button>
+        ) : null}
         {projectId ? (
           <button
             onClick={() => setShareOpen(true)}
