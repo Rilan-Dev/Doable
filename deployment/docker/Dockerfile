@@ -60,14 +60,14 @@ COPY mcp-servers/notebooklm/server/package.json mcp-servers/notebooklm/server/
 # Without the new var, postinstall fires `node install.mjs` → downloads
 # chrome-headless-shell → fails extracting because node:22-slim has no
 # `unzip` in PATH, breaking the entire build.
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-ENV PUPPETEER_SKIP_DOWNLOAD=true
+ARG PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ARG PUPPETEER_SKIP_DOWNLOAD=true
 # Same reasoning for Playwright — notebooklm-mcp-server's postinstall runs
 # `playwright install chromium`, which would fetch ~180MB into the deps
 # layer for a service the Docker path never spawns. Skip it to keep the
 # image small; bare-metal server-setup.sh runs the postinstall unrestricted
 # because bare-metal actually launches NLM.
-ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+ARG PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
@@ -87,12 +87,9 @@ ARG NEXT_PUBLIC_APP_URL=__ORBIN_APP_URL__
 # Apex domain published apps live under. Self-hosted installs set ORBIN_DOMAIN;
 # the placeholder is swapped at container start like the URLs above.
 ARG NEXT_PUBLIC_PUBLISH_DOMAIN=__ORBIN_PUBLISH_DOMAIN__
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
-ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
-ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
-ENV NEXT_PUBLIC_PUBLISH_DOMAIN=$NEXT_PUBLIC_PUBLISH_DOMAIN
 
-COPY . .
+# Keep source readable by the runtime user when targets inherit this stage.
+COPY --chown=node:node . .
 
 # Build packages that compile cleanly (docore, dovault, web)
 RUN pnpm --filter=docore run build || true
@@ -101,8 +98,13 @@ RUN pnpm --filter=@orbin/web run type-check
 RUN pnpm --filter=@orbin/web run build
 
 # --- API service ---
-FROM base AS api
+# Inherit the build layers to avoid copying and re-owning the entire pnpm tree.
+FROM build AS api
 WORKDIR /app
+# Do not carry installation-only browser download flags into the API build.
+ARG PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=
+ARG PUPPETEER_SKIP_DOWNLOAD=
+ARG PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=
 
 # Puppeteer Chrome (project-thumbnail capture) — without these shared
 # libs Chrome crashes at first thumbnail attempt with
@@ -142,7 +144,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # it the orchestrator falls back to a plain spawn that runs with the full
 # api container privileges — ORBIN_HARDENING_LEVEL is effectively ignored.
 
-COPY --from=build --chown=node:node /app .
 
 # BUG-R26-013: Create the volume mount points + symlink BEFORE the volume mount
 # happens at runtime. Without these explicit mkdirs the directories don't exist
@@ -196,9 +197,8 @@ ENTRYPOINT ["tmux-entrypoint"]
 CMD ["api", "npx", "tsx", "services/api/src/index.ts"]
 
 # --- WebSocket service ---
-FROM base AS ws
+FROM build AS ws
 WORKDIR /app
-COPY --from=build --chown=node:node /app .
 # Pre-create + chown the volume mount target so USER node can write yjs
 # persistence files. Without this, the named volume mounts over an unowned
 # dir created root:root on first `docker compose up`, every persistAll mkdir
@@ -227,8 +227,7 @@ ENTRYPOINT ["web-runtime-entrypoint"]
 CMD ["tmux-entrypoint", "web", "node", "apps/web/server.js"]
 
 # --- Migration runner ---
-FROM base AS migrate
+FROM build AS migrate
 WORKDIR /app
-COPY --from=build --chown=node:node /app .
 USER node
 CMD ["npx", "tsx", "services/api/src/db/migrate.ts"]
