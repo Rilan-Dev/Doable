@@ -1,7 +1,7 @@
 import { messageContentColumnAndValue, selectMessageContent } from "@orbin/db";
 import type { AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
 import { sql } from "../../db/index.js";
-import { TimelineWriter } from "./timeline-parts.js";
+import { appendTimelineParts, TimelineWriter } from "./timeline-parts.js";
 import type { AgentTurnStatus } from "./agent-lifecycle.js";
 
 export function createMessageTimeline(messageId: string): TimelineWriter {
@@ -33,7 +33,11 @@ export async function readMessageTimelines(ids: string[]): Promise<Map<string, A
   for (const row of rows) {
     try {
       const parts: unknown = JSON.parse(row.content);
-      if (Array.isArray(parts)) result.set(row.message_id, [...(result.get(row.message_id) ?? []), ...parts as AgentTimelinePart[]]);
+      if (Array.isArray(parts)) {
+        const timeline = result.get(row.message_id) ?? [];
+        appendTimelineParts(timeline, parts as AgentTimelinePart[]);
+        result.set(row.message_id, timeline);
+      }
     } catch {
       console.warn("[Chat] Invalid stored timeline batch", row.message_id);
     }

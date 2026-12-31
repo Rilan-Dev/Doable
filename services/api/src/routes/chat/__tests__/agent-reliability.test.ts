@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { computeProviderFingerprint, canResumeProviderSession } from "../provider-continuation.js";
 import { canTransitionAgentTurn } from "../agent-lifecycle.js";
-import { publicTimelinePart, TimelineWriter, type TimelineBatch } from "../timeline-parts.js";
+import { appendTimelineParts, publicTimelinePart, TimelineWriter, type TimelineBatch } from "../timeline-parts.js";
 import { createProcessEvent } from "../event-processor.js";
 import { ChannelTokenRouter, mapEventToSSE } from "../../../ai/sse-mapper.js";
 import { formatToolPreview } from "@orbin/shared/types/agent-timeline";
@@ -65,6 +65,22 @@ describe("public timeline", () => {
     const serialized = JSON.stringify(event);
     assert.ok(serialized.includes("ok"));
     assert.ok(!serialized.includes("hidden"));
+  });
+
+  it("joins Markdown split across persisted batches while preserving tool boundaries", () => {
+    const timeline: import("@orbin/shared/types/agent-timeline").AgentTimelinePart[] = [];
+    appendTimelineParts(timeline, [{ seq: 1, at: 1, type: "text", data: "**Bo" }]);
+    appendTimelineParts(timeline, [
+      { seq: 2, at: 2, type: "text", data: "ld**" },
+      { seq: 3, at: 3, type: "tool_call", data: { name: "read_file" } },
+    ]);
+    appendTimelineParts(timeline, [
+      { seq: 4, at: 4, type: "text", data: "Next " },
+      { seq: 5, at: 5, type: "text", data: "step" },
+    ]);
+    assert.deepEqual(timeline.map(p => [p.seq, p.type, p.data]), [
+      [1, "text", "**Bold**"], [3, "tool_call", { name: "read_file" }], [4, "text", "Next step"],
+    ]);
   });
 
   it("serializes batches and coalesces text without reordering tools", async () => {

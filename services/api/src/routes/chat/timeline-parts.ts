@@ -55,6 +55,18 @@ export function publicTimelinePart(
   return undefined;
 }
 
+/** Join adjacent text across storage batches without moving tool events. */
+export function appendTimelineParts(target: AgentTimelinePart[], incoming: readonly AgentTimelinePart[]): void {
+  for (const part of incoming) {
+    const last = target[target.length - 1];
+    if (last?.type === "text" && part.type === "text") {
+      target[target.length - 1] = { ...last, data: last.data + part.data };
+    } else {
+      target.push(part);
+    }
+  }
+}
+
 export interface TimelineBatch {
   firstSeq: number;
   lastSeq: number;
@@ -90,11 +102,7 @@ export class TimelineWriter {
     const pending = this.pending.splice(0);
     const waiters = this.waiters.splice(0);
     const parts: AgentTimelinePart[] = [];
-    for (const part of pending) {
-      const prev = parts[parts.length - 1];
-      if (prev?.type === "text" && part.type === "text") prev.data += part.data;
-      else parts.push(part);
-    }
+    appendTimelineParts(parts, pending);
     const batch = { firstSeq: pending[0]!.seq, lastSeq: pending[pending.length - 1]!.seq, parts };
     this.chain = this.chain.then(async () => {
       if (!this.failure) await this.persist(batch);
