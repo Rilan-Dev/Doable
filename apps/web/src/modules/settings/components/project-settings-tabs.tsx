@@ -15,7 +15,7 @@ import {
   type ApiProject,
 } from "@/lib/api";
 import { SectionCard } from "./project-settings-shared";
-import { projectHostname, previewHostname } from "@/lib/publish-domain";
+import { projectPublishedHostname, previewHostname } from "@/lib/publish-domain";
 
 // ═══════════════════════════════════════════════════════════════
 // ENVIRONMENTS TAB
@@ -60,7 +60,7 @@ export function EnvironmentsTab({ project }: { project: ApiProject }) {
     {
       name: "Production",
       status: "active" as const,
-      url: projectHostname(publishSlug),
+      url: projectPublishedHostname(project),
       description: "Live site accessible to all visitors",
       lastDeployed: project.updated_at,
     },

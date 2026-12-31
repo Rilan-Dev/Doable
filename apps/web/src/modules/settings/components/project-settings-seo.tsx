@@ -17,7 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Save, Search, AlertCircle, RotateCcw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { SectionCard } from "./project-settings-shared";
-import { projectHostname } from "@/lib/publish-domain";
+import { projectPublishedHostname } from "@/lib/publish-domain";
 
 interface SeoFields {
   title: string;
@@ -214,7 +214,7 @@ export function SeoTab({
     );
   }
 
-  const host = projectHostname(project.subdomain ?? project.slug);
+  const host = projectPublishedHostname(project);
   const titlePreview = fields.title || "Untitled app";
   const descPreview = fields.description || "No description set.";
   const descLen = fields.description.length;

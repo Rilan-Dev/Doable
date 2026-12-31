@@ -22,7 +22,7 @@ import { GitHubSettings } from "@/modules/settings/components/github-settings";
 import { useAuth } from "@/hooks/use-auth";
 import { getGitHubConnectUrl, getStoredTokens } from "@/lib/api";
 import { SectionCard, InfoItem } from "./project-settings-shared";
-import { projectHostname } from "@/lib/publish-domain";
+import { projectPublishedHostname } from "@/lib/publish-domain";
 
 // ═══════════════════════════════════════════════════════════════
 // GENERAL TAB
@@ -190,7 +190,7 @@ export function GeneralTab({
           <InfoItem
             icon={Link2}
             label="Project URL"
-            value={projectHostname(project.subdomain ?? project.slug)}
+            value={projectPublishedHostname(project)}
             mono
           />
           <InfoItem

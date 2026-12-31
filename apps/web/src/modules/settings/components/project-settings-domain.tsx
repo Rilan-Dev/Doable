@@ -27,7 +27,7 @@ import {
   type ApiDomainSetup,
 } from "@/lib/api";
 import { SectionCard } from "./project-settings-shared";
-import { PUBLISH_DOMAIN, projectHostname } from "@/lib/publish-domain";
+import { PUBLISH_DOMAIN, projectPublishedHostname } from "@/lib/publish-domain";
 
 // ═══════════════════════════════════════════════════════════════
 // CUSTOM DOMAIN TAB
@@ -188,11 +188,11 @@ export function DomainTab({
           <div>
             <p className="text-sm font-medium">Default URL</p>
             <p className="mt-0.5 font-mono text-sm text-muted-foreground">
-              {projectHostname(project.subdomain ?? project.slug)}
+              {projectPublishedHostname(project)}
             </p>
           </div>
           <a
-            href={`https://${projectHostname(project.subdomain ?? project.slug)}`}
+            href={`https://${projectPublishedHostname(project)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

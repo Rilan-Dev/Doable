@@ -24,3 +24,20 @@ export function projectHostname(slug: string): string {
 export function previewHostname(slug: string): string {
   return `preview-${slug}.${PUBLISH_DOMAIN}`;
 }
+
+/**
+ * Hostname a project is actually served from. Once a project has been
+ * published, `published_url` is the source of truth (the server may prefix the
+ * subdomain, e.g. doablemenu-abc123.example.com); before the first publish the
+ * subdomain / slug is used.
+ */
+export function projectPublishedHostname(project: { slug: string; subdomain?: string | null; published_url?: string | null }): string {
+  const raw = (project.published_url ?? "").trim();
+  if (raw) {
+    try {
+      const host = new URL(raw.includes("://") ? raw : `https://${raw}`).hostname;
+      if (host) return host;
+    } catch { /* fall through */ }
+  }
+  return projectHostname(project.subdomain ?? project.slug);
+}
