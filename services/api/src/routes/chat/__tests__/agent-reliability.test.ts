@@ -4,7 +4,8 @@ import { computeProviderFingerprint, canResumeProviderSession } from "../provide
 import { canTransitionAgentTurn } from "../agent-lifecycle.js";
 import { publicTimelinePart, TimelineWriter, type TimelineBatch } from "../timeline-parts.js";
 import { createProcessEvent } from "../event-processor.js";
-import { ChannelTokenRouter } from "../../../ai/sse-mapper.js";
+import { ChannelTokenRouter, mapEventToSSE } from "../../../ai/sse-mapper.js";
+import { formatToolPreview } from "@orbin/shared/types/agent-timeline";
 import type { ChatStreamState } from "../types.js";
 
 describe("provider continuation", () => {
@@ -38,12 +39,32 @@ describe("agent lifecycle", () => {
 });
 
 describe("public timeline", () => {
-  it("omits reasoning, tool arguments and arbitrary result data", () => {
+  it("omits reasoning and redacts tool previews", () => {
     assert.equal(publicTimelinePart("thinking", "private", 1, 1), undefined);
     assert.equal(publicTimelinePart("tool_call", { name: "run", timelineProgressOnly: true }, 1, 1), undefined);
     assert.equal(publicTimelinePart("tool_result", { name: "run", timelineProgressOnly: true }, 1, 1), undefined);
     const part = publicTimelinePart("tool_call", { name: "run", path: "a.ts", arguments: { secret: "x" } }, 2, 3);
-    assert.deepEqual(part, { seq: 2, at: 3, type: "tool_call", data: { name: "run", path: "a.ts" } });
+    assert.deepEqual(part, { seq: 2, at: 3, type: "tool_call", data: {
+      name: "run", path: "a.ts", previewInput: '{\n  "secret": "[redacted]"\n}',
+    } });
+    const result = publicTimelinePart("tool_result", {
+      name: "run", previewOutput: "Bearer abc123 password=hidden", success: true,
+    }, 3, 4);
+    assert.equal(result?.type, "tool_result");
+    assert.ok(!JSON.stringify(result).includes("abc123"));
+    assert.ok(!JSON.stringify(result).includes("hidden"));
+  });
+
+  it("bounds previews and masks nested credentials and command flags", () => {
+    const preview = formatToolPreview({ command: "run --password hunter2", nested: { apiKey: "private-value" }, output: "Bearer abc123" })!;
+    for (const secret of ["hunter2", "private-value", "abc123"]) assert.ok(!preview.includes(secret));
+    assert.ok(formatToolPreview("x".repeat(20000))!.length <= 8100);
+    const event = mapEventToSSE({ type: "tool.execution_complete", data: {
+      toolName: "run_command", toolCallId: "one", result: { output: "ok", password: "hidden" },
+    } });
+    const serialized = JSON.stringify(event);
+    assert.ok(serialized.includes("ok"));
+    assert.ok(!serialized.includes("hidden"));
   });
 
   it("serializes batches and coalesces text without reordering tools", async () => {

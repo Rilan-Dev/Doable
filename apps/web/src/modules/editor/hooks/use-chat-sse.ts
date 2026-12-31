@@ -1,5 +1,5 @@
 import { useEditorStore, type ChatMessage } from "./use-editor-store";
-import type { AgentApproval, AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
+import { formatToolPreview, type AgentApproval, type AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
 import type { SupabaseProvisionRequest, PendingIntegrationRequest } from "./use-chat-types";
 import {
   inferPhaseFromTool,
@@ -44,6 +44,8 @@ export function appendPublicTimelinePart(parts: AgentTimelinePart[], event: { ty
       name: d.name.slice(0, 200), toolCallId: short(d.toolCallId, 200), path: short(d.path, 1024),
       success: typeof d.success === "boolean" ? d.success : undefined,
       friendlyMessage: short(d.friendlyMessage, 500),
+      previewInput: formatToolPreview(d.previewInput ?? d.arguments ?? d.args ?? d.input),
+      previewOutput: formatToolPreview(d.previewOutput),
       linesAdded: Number.isFinite(d.linesAdded) ? d.linesAdded : undefined,
       linesRemoved: Number.isFinite(d.linesRemoved) ? d.linesRemoved : undefined,
     } }];

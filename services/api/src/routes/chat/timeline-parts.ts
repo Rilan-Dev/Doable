@@ -1,4 +1,4 @@
-import type { AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
+import { formatToolPreview, type AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
 
 function shortString(value: unknown, max = 1024): string | undefined {
   return typeof value === "string" && value.length ? value.slice(0, max) : undefined;
@@ -18,8 +18,12 @@ export function publicTimelinePart(
   if (type === "tool_call" || type === "tool_result") {
     const name = shortString(d.name, 200);
     if (!name) return undefined;
+    const previewInput = formatToolPreview(d.previewInput ?? d.arguments ?? d.args ?? d.input);
+    const previewOutput = formatToolPreview(d.previewOutput);
     return { seq, at, type, data: {
       name,
+      ...(previewInput ? { previewInput } : {}),
+      ...(previewOutput ? { previewOutput } : {}),
       ...(shortString(d.toolCallId, 200) ? { toolCallId: shortString(d.toolCallId, 200) } : {}),
       ...(shortString(d.path) ? { path: shortString(d.path) } : {}),
       ...(typeof d.success === "boolean" ? { success: d.success } : {}),

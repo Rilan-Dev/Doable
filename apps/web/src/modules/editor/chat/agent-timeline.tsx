@@ -49,6 +49,13 @@ function Icon({ name }: { name: string }) {
   return <Component aria-hidden className="h-4 w-4 shrink-0" />;
 }
 const summaryClass = "flex cursor-pointer list-none items-center gap-2 py-1.5 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden";
+function ToolPreview({ label, value }: { label: string; value?: string }) {
+  if (!value) return null;
+  return <div className="space-y-1">
+    <p className="text-[11px] font-medium">{label}</p>
+    <pre className="max-h-72 overflow-auto rounded-md border border-border bg-muted/40 p-2 text-xs text-foreground whitespace-pre-wrap break-words"><code>{value}</code></pre>
+  </div>;
+}
 function ToolRow({ activity, streaming, onOpenFile }: { activity: Activity; streaming?: boolean; onOpenFile?: (path: string) => void }) {
   const { part, result } = activity;
   const outcome = result ?? (part.type === "tool_result" ? part : undefined);
@@ -68,6 +75,8 @@ function ToolRow({ activity, streaming, onOpenFile }: { activity: Activity; stre
       <p>{failed ? "Failed" : running ? "Running" : outcome ? "Result received" : "No result recorded"}</p>
       {path && (safePath && onOpenFile ? <button type="button" className="break-all text-left text-brand-500 hover:underline" onClick={() => onOpenFile(path)}>{path}</button> : <p className="break-all">{path}</p>)}
       {(outcome?.data.friendlyMessage ?? part.data.friendlyMessage) && <p>{outcome?.data.friendlyMessage ?? part.data.friendlyMessage}</p>}
+      <ToolPreview label="Input" value={part.data.previewInput ?? outcome?.data.previewInput} />
+      <ToolPreview label="Output" value={outcome?.data.previewOutput ?? part.data.previewOutput} />
       {(outcome?.data.linesAdded !== undefined || outcome?.data.linesRemoved !== undefined) &&
         <p><span className="text-green-600">+{outcome?.data.linesAdded ?? 0}</span> <span className="text-red-500">-{outcome?.data.linesRemoved ?? 0}</span></p>}
     </div>
