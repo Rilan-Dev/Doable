@@ -48,6 +48,7 @@ import {
   Sparkles,
   ChevronRight,
   ChevronDown,
+  ArrowDown,
   ChevronUp,
   File,
   FileText,
@@ -2126,6 +2127,14 @@ function EditorPageInner() {
   const finalReloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+  // Chat follow-mode: the view only tracks new output while the user is at the
+  // bottom. Scrolling up during generation must leave the view where the user
+  // put it (a "jump to latest" pill brings them back when they want).
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const chatStickToBottomRef = useRef(true);
+  const chatProgrammaticScrollUntilRef = useRef(0);
+  const lastUserMessageIdRef = useRef<string | null>(null);
+  const [chatHasNewBelow, setChatHasNewBelow] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -3069,10 +3078,48 @@ function EditorPageInner() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [selectedFile, activeTab, closeFileTab]);
 
-  // Scroll chat to bottom on new messages
+  const chatIsNearBottom = useCallback(() => {
+    const el = chatScrollRef.current;
+    if (!el) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  }, []);
+
+  const chatScrollToBottom = useCallback((smooth: boolean) => {
+    chatProgrammaticScrollUntilRef.current = Date.now() + 800;
+    chatEndRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "end" });
+  }, []);
+
+  const handleChatScroll = useCallback(() => {
+    const near = chatIsNearBottom();
+    if (near) {
+      chatStickToBottomRef.current = true;
+      setChatHasNewBelow(false);
+      return;
+    }
+    // Ignore positions produced by our own smooth scrolling; only a scroll the
+    // user made away from the bottom pauses following.
+    if (Date.now() > chatProgrammaticScrollUntilRef.current) chatStickToBottomRef.current = false;
+  }, [chatIsNearBottom]);
+
+  const jumpToLatestChat = useCallback(() => {
+    chatStickToBottomRef.current = true;
+    setChatHasNewBelow(false);
+    chatScrollToBottom(true);
+  }, [chatScrollToBottom]);
+
+  // Follow new content only in follow-mode; sending a message re-enables it.
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    const last = messages[messages.length - 1];
+    if (last?.role === "user" && last.id !== lastUserMessageIdRef.current) {
+      lastUserMessageIdRef.current = last.id;
+      chatStickToBottomRef.current = true;
+    }
+    if (chatStickToBottomRef.current) {
+      chatScrollToBottom(!isStreaming);
+    } else {
+      setChatHasNewBelow(true);
+    }
+  }, [messages, isStreaming, chatScrollToBottom]);
 
   // Persist chat messages to localStorage so they survive page reloads
   useEffect(() => {
@@ -5816,7 +5863,7 @@ function EditorPageInner() {
             ) : (
             <>
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto px-4 pt-4 space-y-4 scrollbar-thin flex flex-col">
+            <div ref={chatScrollRef} onScroll={handleChatScroll} className="flex-1 overflow-y-auto px-4 pt-4 space-y-4 scrollbar-thin flex flex-col">
               <div className="flex-1" />
               {messages.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-full text-center px-6">
@@ -6489,6 +6536,18 @@ function EditorPageInner() {
                 </div>
               )}
 
+              {chatHasNewBelow && (
+                <div className="sticky bottom-3 z-10 flex justify-center pointer-events-none">
+                  <button
+                    type="button"
+                    onClick={jumpToLatestChat}
+                    className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-md hover:bg-accent"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                    {isStreaming ? "New activity · jump to latest" : "Jump to latest"}
+                  </button>
+                </div>
+              )}
               <div ref={chatEndRef} />
             </div>
 
