@@ -17,10 +17,13 @@ function isTool(p: AgentTimelinePart): p is ToolPart {
  * earliest call of that name without a result, or the most recent one), so a
  * result never shows up as a second orphan row for the same call.
  */
-export function buildAgentTimelineView(parts: readonly AgentTimelinePart[]): Item[] {
+export function buildAgentTimelineView(input: readonly AgentTimelinePart[]): Item[] {
   const items: Item[] = [];
   const byId = new Map<string, Activity>();
   const byName = new Map<string, Activity[]>();
+  // Empty text separators only split one tool run into several, which made a
+  // finished answer show a stack of summary lines instead of one per segment.
+  const parts = input.filter(p => p.type !== "text" || p.data.trim().length > 0);
   for (let i = 0; i < parts.length;) {
     const p = parts[i]!;
     if (!isTool(p)) { items.push({ type: "part", part: p }); i++; continue; }
@@ -51,7 +54,15 @@ export function buildAgentTimelineView(parts: readonly AgentTimelinePart[]): Ite
     // there is nothing new to show for it here.
     if (activities.length) items.push({ type: "tools", seq, activities });
   }
-  return items;
+  // Belt and braces: adjacent tool runs (e.g. separated by a skipped part)
+  // render as one dropdown, one line per answer segment.
+  const merged: Item[] = [];
+  for (const item of items) {
+    const last = merged[merged.length - 1];
+    if (item.type === "tools" && last?.type === "tools") last.activities.push(...item.activities);
+    else merged.push(item);
+  }
+  return merged;
 }
 
 /** Details recorded on `ai_messages.tool_calls` for one call (history reload). */
