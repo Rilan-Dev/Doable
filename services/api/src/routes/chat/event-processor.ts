@@ -230,6 +230,10 @@ function routeSseEvent(
     // canonical (always-delivered) tool_result is the most reliable carrier.
     const resolvedName = resultData?.name as string | undefined;
     if (resolvedName) {
+      // This call is now accounted for; without this every tool of the turn was
+      // re-flushed as a phantom "Done" result when the turn ended.
+      const pendingIdx = state.pendingToolNames.indexOf(resolvedName);
+      if (pendingIdx !== -1) state.pendingToolNames.splice(pendingIdx, 1);
       let arts = state.pendingArtifacts.get(resolvedName);
       if (!arts || arts.length === 0) {
         // Fallback to process-global stash (SDK caches toolProgress

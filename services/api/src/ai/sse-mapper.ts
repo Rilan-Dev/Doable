@@ -4,8 +4,10 @@
  */
 
 import { formatToolPreview } from "@orbin/shared/types/agent-timeline";
+import { buildToolDetail, sanitizeToolDetail } from "@orbin/shared/types/tool-detail";
 import { sanitizeText, stripServerPaths, friendlyToolResult } from "./tool-messages.js";
 import { toolResultSucceeded } from "./providers/tool-failure-guard.js";
+import { rememberToolStart, takeToolCall } from "./tools/detail-stash.js";
 
 export interface SSEEvent {
   type: string;
@@ -233,6 +235,8 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
         ? (rawStartArgs as { arguments: Record<string, unknown> }).arguments
         : rawStartArgs;
       const startPath = (startArgs?.path ?? startArgs?.filePath ?? startArgs?.file ?? startArgs?.target) as string | undefined;
+      // Completion events do not repeat the arguments, so remember them per call.
+      rememberToolStart(data?.toolCallId as string | undefined, startArgs);
       return {
         type: "tool_call",
         data: {
@@ -240,6 +244,7 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
           ...(typeof data?.toolCallId === "string" ? { toolCallId: data.toolCallId } : {}),
           ...(startArgs ? { arguments: startArgs } : {}),
           ...(startPath ? { path: startPath } : {}),
+          detail: buildToolDetail(startToolName, startArgs, undefined),
         },
       };
     }
@@ -248,9 +253,10 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
     case "tool.completed":
     case "tool.execution_complete": {
       const resultToolName = (data?.toolName ?? data?.name) as string;
-      const toolResult = data?.result as Record<string, unknown> | undefined;
-      const success = toolResultSucceeded(toolResult, data?.success);
-      const previewOutput = formatToolPreview(data?.result);
+      const toolCallId = typeof data?.toolCallId === "string" ? data.toolCallId : undefined;
+      // Arguments and handler-produced details (e.g. the pre-edit file for a
+      // diff) were stashed when the call started.
+      const stashed = takeToolCall(toolCallId);
       // Some SDK channels wrap the request args under .arguments
       // ({ toolName, arguments: {...real args...}, toolCallId }); unwrap so
       // the client sees the user-facing path/command fields.
@@ -259,23 +265,39 @@ export function mapEventToSSE(event: Record<string, unknown>): SSEEvent | null {
         | undefined;
       const reqArgs = (rawReqArgs && typeof (rawReqArgs as { arguments?: unknown }).arguments === "object")
         ? (rawReqArgs as { arguments: Record<string, unknown> }).arguments
-        : rawReqArgs;
+        : (rawReqArgs ?? stashed?.args);
       const reqPath = (reqArgs?.path ?? reqArgs?.filePath ?? reqArgs?.file ?? reqArgs?.target) as string | undefined;
+      const runtimeError = data?.error && typeof data.error === "object" && typeof (data.error as { message?: unknown }).message === "string"
+        ? (data.error as { message: string }).message
+        : typeof data?.error === "string" ? data.error : undefined;
+      const telemetryDetail = (data?.toolTelemetry as { detail?: unknown } | undefined)?.detail;
+      const durationMs = typeof data?.durationMs === "number" ? data.durationMs
+        : stashed?.startedAt ? Math.max(0, Date.now() - stashed.startedAt) : undefined;
+      // Structured detail for the tool card: command, output, diff and the real error.
+      const detail = sanitizeToolDetail(buildToolDetail(
+        resultToolName, reqArgs, data?.result ?? data?.output,
+        { error: runtimeError, durationMs, telemetry: telemetryDetail ?? stashed?.detail },
+      ));
+      const success = detail.error === undefined && toolResultSucceeded(data?.result ?? data?.output, data?.success);
+      const previewOutput = formatToolPreview(data?.result);
       return {
         type: "tool_result",
         data: {
           name: resultToolName,
-          ...(typeof data?.toolCallId === "string" ? { toolCallId: data.toolCallId } : {}),
+          ...(toolCallId ? { toolCallId } : {}),
           success,
           friendlyMessage: friendlyToolResult(resultToolName, data?.result, success),
           ...(previewOutput ? { previewOutput } : {}),
           // Pass through request args so the client can label cards with the
           // correct file name (BUG: "Reading file" instead of "Reading App.tsx").
           ...(reqArgs ? { args: reqArgs } : {}),
+          detail,
+          ...(detail.error ? { error: detail.error } : {}),
+          ...(detail.durationMs !== undefined ? { durationMs: detail.durationMs } : {}),
           // Diff metadata for file-editing tools
-          path:         (toolResult?.path as string  | undefined) ?? reqPath,
-          linesAdded:   toolResult?.linesAdded   as number  | undefined,
-          linesRemoved: toolResult?.linesRemoved as number  | undefined,
+          path:         detail.target ?? reqPath,
+          linesAdded:   detail.diff?.linesAdded,
+          linesRemoved: detail.diff?.linesRemoved,
         },
       };
     }

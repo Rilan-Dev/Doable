@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { enrichTimelineParts } from "@/modules/editor/chat/agent-timeline";
 import { useEditorStore, type ChatMessage } from "./use-editor-store";
 import { API_BASE } from "./use-chat-types";
 
@@ -150,7 +151,7 @@ export function useChatLifecycle(opts: {
                     versionSha: lastMsg.version_sha,
                     hadToolCalls: hadTools || undefined,
                     toolCallDetails: hadTools && Array.isArray(toolCalls) ? toolCalls : undefined,
-                    timeline: lastMsg.timeline,
+                    timeline: enrichTimelineParts(lastMsg.timeline, toolCalls),
                     agentStatus: lastMsg.agent_status,
                     approvals: lastMsg.approvals,
                   });
@@ -216,7 +217,7 @@ export function useChatLifecycle(opts: {
             versionSha: msg.version_sha ?? msg.versionSha,
             hadToolCalls: hadTools || undefined,
             toolCallDetails: hadTools && Array.isArray(toolCalls) ? toolCalls : undefined,
-            timeline: msg.timeline,
+            timeline: enrichTimelineParts(msg.timeline, toolCalls),
             agentStatus: msg.agent_status,
             approvals: msg.approvals,
           };
@@ -283,7 +284,7 @@ export function useChatLifecycle(opts: {
             versionSha: msg.version_sha ?? msg.versionSha,
             hadToolCalls: hadTools || undefined,
             toolCallDetails: hadTools && Array.isArray(toolCalls) ? toolCalls : undefined,
-            timeline: msg.timeline,
+            timeline: enrichTimelineParts(msg.timeline, toolCalls),
             agentStatus: msg.agent_status,
             approvals: msg.approvals,
           };

@@ -21,8 +21,10 @@ import {
   apiAddCustomDomain,
   apiRemoveCustomDomain,
   apiVerifyCustomDomain,
+  apiDomainSetup,
   type ApiProject,
   type ApiCustomDomain,
+  type ApiDomainSetup,
 } from "@/lib/api";
 import { SectionCard } from "./project-settings-shared";
 import { PUBLISH_DOMAIN, projectHostname } from "@/lib/publish-domain";
@@ -45,8 +47,14 @@ export function DomainTab({
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [setup, setSetup] = useState<ApiDomainSetup | null>(null);
+  const [dnsMethod, setDnsMethod] = useState<"cname" | "a" | "aaaa">("cname");
 
   const isPro = true;
+
+  useEffect(() => {
+    apiDomainSetup().then((res) => setSetup(res.data)).catch(() => setSetup(null));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,7 +169,7 @@ export function DomainTab({
       icon: <ShieldCheck className="h-3 w-3" />,
     },
     failed: {
-      label: "Failed",
+      label: "Needs attention",
       color: "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300",
       icon: <AlertCircle className="h-3 w-3" />,
     },
@@ -314,52 +322,87 @@ export function DomainTab({
                         <div>
                           <h4 className="text-sm font-medium">Configure DNS</h4>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            Add this CNAME record in your Cloudflare DNS dashboard with the proxy (orange cloud) enabled.
+                            Add one of these records in your domain&apos;s DNS. The CNAME method is recommended for this installation.
                           </p>
                         </div>
-                        <div className="overflow-hidden rounded-md border">
-                          <table className="w-full text-xs">
-                            <thead>
-                              <tr className="border-b bg-muted/50">
-                                <th className="px-3 py-2 text-left font-medium">Type</th>
-                                <th className="px-3 py-2 text-left font-medium">Name</th>
-                                <th className="px-3 py-2 text-left font-medium">Target</th>
-                                <th className="w-10 px-2 py-2" />
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr>
-                                <td className="px-3 py-2 font-mono">CNAME</td>
-                                <td className="px-3 py-2 font-mono">{d.domain}</td>
-                                <td className="px-3 py-2 font-mono text-xs break-all">{d.cname_target}</td>
-                                <td className="px-2 py-2">
-                                  <button
-                                    onClick={() => copyToClipboard(d.cname_target, `cname-${d.id}`)}
-                                    className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                                    title="Copy target"
-                                  >
-                                    {copiedField === `cname-${d.id}` ? (
-                                      <Check className="h-3 w-3 text-green-500" />
-                                    ) : (
-                                      <Copy className="h-3 w-3" />
-                                    )}
-                                  </button>
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
+                        <div className="grid grid-cols-3 gap-1 rounded-md bg-muted p-1 text-xs">
+                          {([
+                            ["cname", "CNAME", setup?.cnameTarget ? "Tunnel" : ""],
+                            ["a", "A · IPv4", setup?.directIpv4 ? "Direct" : "Unavailable"],
+                            ["aaaa", "AAAA · IPv6", setup?.directIpv6 ? "Direct" : "Unavailable"],
+                          ] as const).map(([method, label, hint]) => (
+                            <button
+                              key={method}
+                              onClick={() => setDnsMethod(method)}
+                              className={cn("rounded px-2 py-1.5 text-center transition-colors", dnsMethod === method ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                              title={hint ? `${hint} — ${method === "cname" ? "points at the Cloudflare Tunnel" : "points straight at the Orbin server"}` : undefined}
+                            >
+                              {label}
+                              {hint === "Unavailable" && <span className="ml-1 text-[10px] text-muted-foreground/70">(n/a)</span>}
+                            </button>
+                          ))}
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                          Your domain must be on Cloudflare DNS (free). The CNAME must be proxied (orange cloud ON).
-                          After adding the record, click Verify above.
-                        </p>
+                        {dnsMethod === "cname" ? (
+                          <>
+                            <div className="overflow-hidden rounded-md border">
+                              <table className="w-full text-xs">
+                                <thead>
+                                  <tr className="border-b bg-muted/50">
+                                    <th className="px-3 py-2 text-left font-medium">Type</th>
+                                    <th className="px-3 py-2 text-left font-medium">Name</th>
+                                    <th className="px-3 py-2 text-left font-medium">Target</th>
+                                    <th className="w-10 px-2 py-2" />
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  <tr>
+                                    <td className="px-3 py-2 font-mono">CNAME</td>
+                                    <td className="px-3 py-2 font-mono">{d.domain}</td>
+                                    <td className="px-3 py-2 font-mono text-xs break-all">{d.cname_target ?? setup?.cnameTarget}</td>
+                                    <td className="px-2 py-2">
+                                      <button
+                                        onClick={() => copyToClipboard(d.cname_target ?? setup?.cnameTarget ?? "", `cname-${d.id}`)}
+                                        className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                                        title="Copy target"
+                                      >
+                                        {copiedField === `cname-${d.id}` ? (
+                                          <Check className="h-3 w-3 text-green-500" />
+                                        ) : (
+                                          <Copy className="h-3 w-3" />
+                                        )}
+                                      </button>
+                                    </td>
+                                  </tr>
+                                </tbody>
+                              </table>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              The domain must use Cloudflare DNS and the record must be proxied (orange cloud ON).
+                              Cloudflare routes a <span className="font-mono">cfargotunnel.com</span> CNAME only when the domain is in the <strong>same Cloudflare account</strong> as Orbin&apos;s tunnel
+                              {setup?.platformDomain ? <> (the account hosting <span className="font-mono">{setup.platformDomain}</span>)</> : null}. After adding the record, click Verify.
+                            </p>
+                          </>
+                        ) : (
+                          <div className="space-y-2 rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+                            <p>
+                              <span className="font-mono">{dnsMethod === "a" ? "A" : "AAAA"}</span> record: <span className="font-mono">{d.domain}</span> →{" "}
+                              <span className="font-mono">{dnsMethod === "a" ? setup?.directIpv4 ?? "not available" : setup?.directIpv6 ?? "not available"}</span>
+                            </p>
+                            {setup?.tunnelOnly && (
+                              <p>
+                                A/AAAA records are not available on this installation: Orbin is served through a Cloudflare Tunnel and the server has no public IP address.
+                                Use the CNAME method above instead.
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
 
-                    {d.verification_errors && d.status === "failed" && (
-                      <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3">
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                        <p className="text-xs text-destructive">{d.verification_errors}</p>
+                    {d.verification_errors && d.status !== "active" && d.status !== "removing" && (
+                      <div className={cn("flex items-start gap-2 rounded-lg p-3", d.status === "failed" ? "bg-destructive/10" : "bg-amber-500/10")}>
+                        <AlertCircle className={cn("mt-0.5 h-4 w-4 shrink-0", d.status === "failed" ? "text-destructive" : "text-amber-600 dark:text-amber-300")} />
+                        <p className={cn("text-xs", d.status === "failed" ? "text-destructive" : "text-amber-700 dark:text-amber-300")}>{d.verification_errors}</p>
                       </div>
                     )}
 

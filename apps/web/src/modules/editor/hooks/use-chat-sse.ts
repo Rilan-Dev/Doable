@@ -1,5 +1,6 @@
 import { useEditorStore, type ChatMessage } from "./use-editor-store";
 import { formatToolPreview, type AgentApproval, type AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
+import { sanitizeToolDetail, toolDetailHasBody, type AgentToolDetail } from "@orbin/shared/types/tool-detail";
 import type { SupabaseProvisionRequest, PendingIntegrationRequest } from "./use-chat-types";
 import {
   inferPhaseFromTool,
@@ -40,14 +41,18 @@ export function appendPublicTimelinePart(parts: AgentTimelinePart[], event: { ty
   }
   if ((event.type === "tool_call" || event.type === "tool_result") && typeof d?.name === "string") {
     const short = (v: unknown, n: number) => typeof v === "string" && v ? v.slice(0, n) : undefined;
+    const detail = d.detail && typeof d.detail === "object" && typeof d.detail.kind === "string" ? sanitizeToolDetail(d.detail as AgentToolDetail) : undefined;
     return [...parts, { seq, at, type: event.type, data: {
       name: d.name.slice(0, 200), toolCallId: short(d.toolCallId, 200), path: short(d.path, 1024),
       success: typeof d.success === "boolean" ? d.success : undefined,
       friendlyMessage: short(d.friendlyMessage, 500),
       previewInput: formatToolPreview(d.previewInput ?? d.arguments ?? d.args ?? d.input),
-      previewOutput: formatToolPreview(d.previewOutput),
+      previewOutput: toolDetailHasBody(detail) ? undefined : formatToolPreview(d.previewOutput),
       linesAdded: Number.isFinite(d.linesAdded) ? d.linesAdded : undefined,
       linesRemoved: Number.isFinite(d.linesRemoved) ? d.linesRemoved : undefined,
+      ...(detail ? { detail } : {}),
+      ...(short(d.error, 2000) ? { error: short(d.error, 2000) } : {}),
+      ...(Number.isFinite(d.durationMs) ? { durationMs: Math.round(d.durationMs) } : {}),
     } }];
   }
   if (event.type === "approval_request" && typeof d?.id === "string" && typeof d?.toolName === "string") {

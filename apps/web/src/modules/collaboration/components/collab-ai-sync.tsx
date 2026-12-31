@@ -29,6 +29,8 @@ interface CollabAiSyncProps {
     toolName: string;
     args: Record<string, unknown>;
     friendlyMessage?: string;
+    /** Full event payload (detail, error, duration, …) for the shared timeline */
+    data?: Record<string, unknown>;
   }) => void;
   /** Called when a remote AI status update arrives */
   onRemoteStatus?: (data: {
@@ -103,6 +105,7 @@ export function CollabAiSync({
             toolName: msg.data?.name ?? msg.event,
             args: msg.data?.arguments ?? {},
             friendlyMessage: msg.data?.friendlyMessage,
+            data: (msg.data ?? {}) as Record<string, unknown>,
           });
           break;
         case "ai:status": {

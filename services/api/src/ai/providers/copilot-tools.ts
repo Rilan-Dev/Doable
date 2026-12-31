@@ -27,6 +27,22 @@ import { createBashTool } from "../tools/bash.js";
 import { validateFileSyntax } from "../tools/validate-syntax.js";
 import { replaceExact } from "../tools/exact-replacement.js";
 import { normalizeProjectFileContent } from "../project-files.js";
+import { toolResult } from "../tools/tool-result.js";
+import { diffLines, type AgentToolDetail } from "@orbin/shared/types/tool-detail";
+
+/** Build the display detail for a file write: title, target and a line diff against the previous contents. */
+function fileWriteDetail(kind: "create" | "edit", filePath: string, previous: string | undefined, next: string, error?: string): AgentToolDetail {
+  const diff = previous === undefined && kind === "create"
+    ? diffLines("", next)
+    : diffLines(previous ?? "", next);
+  return {
+    kind,
+    title: `${kind === "create" ? "Created" : "Edited"} ${filePath}`,
+    target: filePath,
+    diff,
+    ...(error ? { error } : {}),
+  };
+}
 
 /**
  * Per-project ConfigGuard. The bare `new ConfigGuard()` only ships
@@ -157,50 +173,53 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
         },
         required: ["path", "content"] as const,
       },
-      handler: async (args: { path: string; content: string }) => {
+      handler: async (args: { path: string; content: string }, invocation) => {
+        const toolCallId = invocation?.toolCallId;
         const frameworkId = await getProjectFramework(projectId);
         const filePath = normalizePath(projectId, args.path, frameworkId);
         const { content } = args;
+        const failed = (error: string) => toolResult({ success: false, error }, { toolCallId, detail: { kind: "create", title: `Created ${filePath}`, target: filePath, error } });
         const guard = await getConfigGuard(projectId);
         if (guard.isLocked(filePath)) {
-          return { success: false, error: `Cannot create ${filePath} — server-side config files are locked by dovault for security.` };
+          return failed(`Cannot create ${filePath} — server-side config files are locked by dovault for security.`);
         }
         // TanStack Start bootstrap protection — block a CSR-entry hijack or a
         // __root.tsx document-shell strip (needs current content for the latter).
+        let previous: string | undefined;
+        try { previous = await readFile(projectId, filePath); } catch { /* new file */ }
         if (detectTanStackStart(getProjectPath(projectId))) {
-          let currentContent: string | undefined;
-          try { currentContent = await readFile(projectId, filePath); } catch { /* new file */ }
-          const violation = tanStackHijackViolation(filePath, content, currentContent);
-          if (violation) return { success: false, error: violation };
+          const violation = tanStackHijackViolation(filePath, content, previous);
+          if (violation) return failed(violation);
         }
-        const fullPath = path.join(getProjectPath(projectId), filePath);
-        const alreadyExists = existsSync(fullPath);
+        const alreadyExists = existsSync(path.join(getProjectPath(projectId), filePath));
         // Pre-write syntax check — mirrors tools/create-file.ts. Catches LLM
         // mistakes (e.g. `catch (console.error) {}`, malformed JSON,
         // unbalanced JSX) BEFORE the broken file hits disk and the dev
         // server, so the model retries in the same tool call.
         const syntaxCheck = validateFileSyntax(filePath, content);
         if (!syntaxCheck.ok) {
-          return {
-            success: false,
-            error:
-              `Syntax error in ${filePath}: ${syntaxCheck.message}\n` +
-              `File was NOT created. Fix the syntax and call create_file again.`,
-          };
+          return failed(
+            `Syntax error in ${filePath}: ${syntaxCheck.message}\n` +
+            `File was NOT created. Fix the syntax and call create_file again.`,
+          );
         }
         emitToolEvent(projectId, "create_file", "start", { path: filePath });
         await writeFile(projectId, filePath, content);
         if (await readFile(projectId, filePath) !== normalizeProjectFileContent(filePath, content)) {
-          return { success: false, error: "Read-back verification failed for " + filePath + ". Re-read before retrying." };
+          return failed("Read-back verification failed for " + filePath + ". Re-read before retrying.");
         }
         emitToolEvent(projectId, "create_file", "end", { path: filePath });
-        return {
+        const diff = diffLines(previous ?? "", content);
+        return toolResult({
           success: true,
           path: filePath,
           size: Buffer.byteLength(content, "utf-8"),
+          lines: content.split("\n").length,
+          linesAdded: diff.linesAdded,
+          linesRemoved: diff.linesRemoved,
           message: alreadyExists ? `Overwrote existing file ${filePath}` : `Created ${filePath}`,
           overwritten: alreadyExists,
-        };
+        }, { toolCallId, detail: fileWriteDetail("create", filePath, previous, content) });
       },
     }),
 
@@ -217,49 +236,53 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
         },
         required: ["path"] as const,
       },
-      handler: async (args: { path: string; content?: string; old_string?: string; new_string?: string; replace_all?: boolean }) => {
+      handler: async (args: { path: string; content?: string; old_string?: string; new_string?: string; replace_all?: boolean }, invocation) => {
+        const toolCallId = invocation?.toolCallId;
         const frameworkId = await getProjectFramework(projectId);
         const filePath = normalizePath(projectId, args.path, frameworkId);
+        const failed = (error: string, current?: string) => toolResult({ success: false, error }, { toolCallId, detail: { kind: "edit", title: `Edited ${filePath}`, target: filePath, error, ...(current !== undefined ? { meta: { lines: current.split("\n").length } } : {}) } });
         let current: string;
         try { current = await readFile(projectId, filePath); }
-        catch { return { success: false, error: "Cannot read " + filePath + ". Use create_file for a new file." }; }
+        catch { return failed("Cannot read " + filePath + ". Use create_file for a new file."); }
         let content: string;
         if (typeof args.old_string === "string" && typeof args.new_string === "string") {
           const edit = replaceExact(current, args.old_string, args.new_string, args.replace_all);
-          if (!edit.ok) return { success: false, error: filePath + ": " + edit.error };
+          if (!edit.ok) return failed(filePath + ": " + edit.error, current);
           content = edit.content;
         } else if (typeof args.content === "string" && args.old_string === undefined && args.new_string === undefined) {
           content = args.content;
-        } else return { success: false, error: "Provide old_string and new_string, or content for a full replacement." };
+        } else return failed("Provide old_string and new_string, or content for a full replacement.", current);
         const guard = await getConfigGuard(projectId);
         if (guard.isLocked(filePath)) {
-          return { success: false, error: `Cannot edit ${filePath} — server-side config files are locked by dovault for security.` };
+          return failed(`Cannot edit ${filePath} — server-side config files are locked by dovault for security.`, current);
         }
         // TanStack Start bootstrap protection — block a CSR-entry hijack or a
         // __root.tsx document-shell strip (needs current content for the latter).
         if (detectTanStackStart(getProjectPath(projectId))) {
-          let currentContent: string | undefined;
-          try { currentContent = await readFile(projectId, filePath); } catch { /* new file */ }
-          const violation = tanStackHijackViolation(filePath, content, currentContent);
-          if (violation) return { success: false, error: violation };
+          const violation = tanStackHijackViolation(filePath, content, current);
+          if (violation) return failed(violation, current);
         }
         // Pre-write syntax check — same protection as create_file above.
         const syntaxCheck = validateFileSyntax(filePath, content);
         if (!syntaxCheck.ok) {
-          return {
-            success: false,
-            error:
-              `Syntax error in ${filePath} after edit: ${syntaxCheck.message}\n` +
-              `File was NOT modified. Re-read the file and try a different edit.`,
-          };
+          return failed(
+            `Syntax error in ${filePath} after edit: ${syntaxCheck.message}\n` +
+            `File was NOT modified. Re-read the file and try a different edit.`,
+            current,
+          );
         }
         emitToolEvent(projectId, "edit_file", "start", { path: filePath });
         await writeFile(projectId, filePath, content);
         if (await readFile(projectId, filePath) !== normalizeProjectFileContent(filePath, content)) {
-          return { success: false, error: "Read-back verification failed for " + filePath + ". Re-read before retrying." };
+          return failed("Read-back verification failed for " + filePath + ". Re-read before retrying.", current);
         }
         emitToolEvent(projectId, "edit_file", "end", { path: filePath });
-        return { success: true, path: filePath, size: Buffer.byteLength(content, "utf-8"), message: `Updated ${filePath}` };
+        const diff = diffLines(current, content);
+        return toolResult({
+          success: true, path: filePath, size: Buffer.byteLength(content, "utf-8"),
+          linesAdded: diff.linesAdded, linesRemoved: diff.linesRemoved,
+          message: `Updated ${filePath}`,
+        }, { toolCallId, detail: fileWriteDetail("edit", filePath, current, content) });
       },
     }),
 
@@ -272,17 +295,22 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
         },
         required: ["path"] as const,
       },
-      handler: async (args: { path: string }) => {
+      handler: async (args: { path: string }, invocation) => {
+        const toolCallId = invocation?.toolCallId;
         const frameworkId = await getProjectFramework(projectId);
         const filePath = normalizePath(projectId, args.path, frameworkId);
         emitToolEvent(projectId, "read_file", "start", { path: filePath });
         try {
           const content = await readFile(projectId, filePath);
           emitToolEvent(projectId, "read_file", "end", { path: filePath });
-          return { success: true, path: filePath, content, lines: content.split("\n").length };
+          return toolResult({ success: true, path: filePath, content, lines: content.split("\n").length }, {
+            toolCallId,
+            detail: { kind: "read", title: `Read ${filePath}`, target: filePath, content: content.slice(0, 8000), meta: { lines: content.split("\n").length } },
+          });
         } catch (err) {
           emitToolEvent(projectId, "read_file", "end", { path: filePath });
-          return { success: false, error: err instanceof Error ? err.message : `File not found: ${filePath}` };
+          const error = err instanceof Error ? err.message : `File not found: ${filePath}`;
+          return toolResult({ success: false, error }, { toolCallId, detail: { kind: "read", title: `Read ${filePath}`, target: filePath, error } });
         }
       },
     }),
@@ -295,12 +323,15 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
           directory: { type: "string" as const, description: "Subdirectory to list (default: project root). Use '.' for root." },
         },
       },
-      handler: async (args: { directory?: string }) => {
+      handler: async (args: { directory?: string }, invocation) => {
         const dir = args.directory ?? ".";
         emitToolEvent(projectId, "list_files", "start", { directory: dir });
         const files = await listFiles(projectId, dir);
         emitToolEvent(projectId, "list_files", "end", { directory: dir });
-        return { success: true, count: files.length, files };
+        return toolResult({ success: true, count: files.length, files }, {
+          toolCallId: invocation?.toolCallId,
+          detail: { kind: "list", title: `Listed ${dir !== "." ? dir : "project files"}`, target: dir !== "." ? dir : undefined, items: files.slice(0, 100), meta: { count: files.length } },
+        });
       },
     }),
 
@@ -314,8 +345,10 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
         },
         required: ["packages"] as const,
       },
-      handler: async (args: { packages: string; dev?: boolean }) => {
+      handler: async (args: { packages: string; dev?: boolean }, invocation) => {
         const { packages, dev } = args;
+        const toolCallId = invocation?.toolCallId;
+        const title = `Installed ${packages}`;
         emitToolEvent(projectId, "install_package", "start", { packages });
         const { spawn: spawnCmd } = await import("node:child_process");
         const projectPath = getProjectPath(projectId);
@@ -341,17 +374,18 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
             if (code === 0 && isRunning(projectId)) {
               try { await restartDevServer(projectId, userId ? { userId } : undefined); restarted = true; } catch {}
             }
-            resolve({
-              success: code === 0, packages: pkgList, dev: dev ?? false,
-              message: code === 0 ? `Installed ${pkgList.join(", ")}${restarted ? " (dev server restarted)" : ""}` : `Install failed with code ${code}`,
+            const ok = code === 0;
+            resolve(toolResult({
+              success: ok, packages: pkgList, dev: dev ?? false,
+              message: ok ? `Installed ${pkgList.join(", ")}${restarted ? " (dev server restarted)" : ""}` : `Install failed with code ${code}`,
               output: output.slice(-500),
-            });
+            }, { toolCallId, detail: { kind: "run", title, command: `npm install ${pkgList.join(" ")}${dev ? " --save-dev" : ""}`, stdout: output.slice(-8000), exitCode: code ?? undefined } }));
           });
           child.on("error", (err) => {
             emitToolEvent(projectId, "install_package", "end", { packages });
-            resolve({ success: false, error: err.message, message: `Failed to run npm install: ${err.message}` });
+            resolve(toolResult({ success: false, error: err.message, message: `Failed to run npm install: ${err.message}` }, { toolCallId, detail: { kind: "run", title, error: err.message } }));
           });
-          setTimeout(() => { child.kill("SIGTERM"); resolve({ success: false, message: "npm install timed out" }); }, 120_000);
+          setTimeout(() => { child.kill("SIGTERM"); resolve(toolResult({ success: false, message: "npm install timed out" }, { toolCallId, detail: { kind: "run", title, error: "npm install timed out after 120s" } })); }, 120_000);
         });
       },
     }),
@@ -363,9 +397,18 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
         properties: { route: { type: "string" as const, description: "Project-relative route, for example /about." } },
         required: ["route"] as const,
       },
-      handler: async (args: { route: string }) => {
+      handler: async (args: { route: string }, invocation) => {
         const { verifyPreviewNavigation } = await import("../../projects/verify-preview-navigation.js");
-        return verifyPreviewNavigation(projectId, args.route);
+        const result = await verifyPreviewNavigation(projectId, args.route) as Record<string, unknown>;
+        const ok = result.success !== false;
+        return toolResult(result, {
+          toolCallId: invocation?.toolCallId,
+          detail: {
+            kind: "run", title: `Verified route ${args.route}`, target: args.route,
+            ...(typeof result.message === "string" ? { stdout: String(result.message) } : {}),
+            ...(!ok ? { error: String(result.error ?? result.message ?? "The route could not be verified") } : {}),
+          },
+        });
       },
     }),
     defineTool("deploy_preview", {
@@ -376,7 +419,8 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
         type: "object" as const,
         properties: { message: { type: "string" as const, description: "Optional note (unused)" } },
       },
-      handler: async (_args: { message?: string }) => {
+      handler: async (_args: { message?: string }, invocation) => {
+        const toolCallId = invocation?.toolCallId;
         // The reachable preview is the running dev server behind the API's reverse
         // proxy — the SAME URL the editor iframe loads (see getDevServerUrl:
         // "works from any machine"). Build it from the PUBLIC API base so the URL
@@ -386,16 +430,14 @@ export function createOrbinTools(projectId: string, userId?: string, workspaceId
         // orbininfo/Lovable_import_deploy_preview_unreachable_url_fix.md.
         const rel = getDevServerUrl(projectId); // "/preview/<id>/" or null when not running
         if (!rel) {
-          return {
-            success: false,
-            message:
-              "Dev server is not running yet — the preview URL isn't available. Wait a few seconds and retry; " +
-              "do not treat this as a code error to fix.",
-          };
+          const message =
+            "Dev server is not running yet — the preview URL isn't available. Wait a few seconds and retry; " +
+            "do not treat this as a code error to fix.";
+          return toolResult({ success: false, message }, { toolCallId, detail: { kind: "deploy", title: "Got preview URL", error: message } });
         }
         const base = (process.env.NEXT_PUBLIC_API_URL ?? process.env.PUBLIC_URL ?? process.env.API_URL ?? "").replace(/\/+$/, "");
         const url = base ? `${base}${rel}` : rel;
-        return { success: true, url, message: "Live preview is available." };
+        return toolResult({ success: true, url, message: "Live preview is available." }, { toolCallId, detail: { kind: "deploy", title: "Got preview URL", target: url, meta: { status: 200 } } });
       },
     }),
 

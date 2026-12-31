@@ -100,6 +100,7 @@ export {
   type ApiTemplate,
   type ApiPublicProject,
   type ApiCustomDomain,
+  type ApiDomainSetup,
   apiListTemplates,
   apiUseTemplate,
   apiDiscoverProjects,
@@ -115,6 +116,7 @@ export {
   apiAddCustomDomain,
   apiRemoveCustomDomain,
   apiVerifyCustomDomain,
+  apiDomainSetup,
 } from "./api-templates";
 
 export {

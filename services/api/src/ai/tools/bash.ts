@@ -15,6 +15,7 @@
 import { defineTool, type Tool } from "@github/copilot-sdk";
 import { jailedSpawn, type SpawnContext } from "../../sandbox/orchestrator.js";
 import { acquireDevUid } from "../../runtime/dev-uid-allocator.js";
+import { toolResult } from "./tool-result.js";
 
 const MAX_OUTPUT_BYTES = 1_000_000; // 1 MB cap per stream, per PRD §6.4 / §8.
 
@@ -54,14 +55,13 @@ export function createBashTool(ctx: BashToolCtx): Tool {
       },
       required: ["command"] as const,
     },
-    handler: async (args: { command: string }) => {
+    handler: async (args: { command: string }, invocation) => {
       const command = args.command;
       if (!command || typeof command !== "string") {
-        return {
-          success: false,
-          error: "bash: missing required 'command' argument",
-          output: "",
-        };
+        return toolResult({ success: false, error: "bash: missing required 'command' argument", output: "" }, {
+          toolCallId: invocation?.toolCallId,
+          detail: { kind: "run", title: "Ran command", error: "bash: missing required 'command' argument" },
+        });
       }
 
       // R14 BUG-R13-DEV-VITE-UIDNS — share the dev-server's sandbox uid so the
@@ -98,8 +98,9 @@ export function createBashTool(ctx: BashToolCtx): Tool {
           stdout,
           stderr ? `\n[stderr]\n${stderr}` : "",
         ].join("");
+        const title = `Ran ${command.replace(/\s+/g, " ").length > 72 ? command.replace(/\s+/g, " ").slice(0, 71) + "…" : command.replace(/\s+/g, " ")}`;
 
-        return {
+        return toolResult({
           success,
           output,
           exitCode: result.exitCode,
@@ -112,14 +113,24 @@ export function createBashTool(ctx: BashToolCtx): Tool {
             : result.oomKilled
               ? `Command killed (OOM) after ${result.durationMs}ms`
               : `Command exited ${result.exitCode} in ${result.durationMs}ms`,
-        };
+        }, {
+          toolCallId: invocation?.toolCallId,
+          detail: {
+            kind: "run", title, command: command.slice(0, 4000),
+            stdout: stdout.slice(-8000), stderr: stderr.slice(-8000),
+            exitCode: result.exitCode ?? undefined, durationMs: result.durationMs,
+          },
+        });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        return {
+        return toolResult({
           success: false,
           output: "",
           error: `bash: sandbox spawn failed — ${message}`,
-        };
+        }, {
+          toolCallId: invocation?.toolCallId,
+          detail: { kind: "run", title: `Ran ${command.replace(/\s+/g, " ").slice(0, 72)}`, command: command.slice(0, 4000), error: `bash: sandbox spawn failed — ${message}` },
+        });
       }
     },
   }) as Tool;

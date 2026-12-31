@@ -5242,7 +5242,7 @@ function EditorPageInner() {
     }, 2000);
   }, [loadFileTree, previewUrl]);
 
-  const handleRemoteToolEvent = useCallback((data: { messageId: string; event: "tool_call" | "tool_result"; toolName: string; args: Record<string, unknown>; friendlyMessage?: string }) => {
+  const handleRemoteToolEvent = useCallback((data: { messageId: string; event: "tool_call" | "tool_result"; toolName: string; args: Record<string, unknown>; friendlyMessage?: string; data?: Record<string, unknown> }) => {
     let aiMsgId = remoteStreamIdsRef.current[data.messageId];
 
     // Auto-create assistant message if tool event arrives before ai:message-sent
@@ -5261,6 +5261,8 @@ function EditorPageInner() {
       });
     }
 
+    // Shared timeline (same rich tool cards as the local stream)
+    if (data.data && typeof data.data.name === "string") appendTimelineEvent(aiMsgId, { type: data.event, data: data.data });
     if (data.event === "tool_call") {
       // Update live status so the loading bar shows what's happening
       const description = data.friendlyMessage || data.toolName.replace(/[_-]/g, " ");
@@ -5312,7 +5314,7 @@ function EditorPageInner() {
         }, 3000);
       }
     }
-  }, [loadFileTree, previewUrl]);
+  }, [loadFileTree, previewUrl, appendTimelineEvent]);
 
   const handleRemoteStatus = useCallback((data: { messageId: string; status: string }) => {
     const aiMsgId = remoteStreamIdsRef.current[data.messageId];

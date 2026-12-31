@@ -3,6 +3,7 @@
  * results, paths, and shell commands. Extracted from routes/chat.ts so they
  * can be reused across call sites.
  */
+import type { AgentToolDetail } from "@orbin/shared/types/tool-detail";
 
 export function prettyFileName(filePath?: string): string {
   if (!filePath) return "";
@@ -321,13 +322,29 @@ export function sanitizeText(text: string, preserveChannelMarkers = false): stri
   return result;
 }
 
+/** Shape persisted on `ai_messages.tool_calls` for one tool invocation. */
+export interface RecordedToolCall {
+  name?: string;
+  toolCallId?: string;
+  arguments?: Record<string, unknown> | undefined;
+  result?: {
+    success: boolean;
+    message: string;
+    error?: string;
+    output?: string;
+    exitCode?: number;
+    durationMs?: number;
+    detail?: AgentToolDetail;
+  };
+}
+
 /**
  * Transform the raw `tool_calls` array accumulated during a chat turn into
  * the `tool_actions` shape the editor UI expects when it rehydrates chat
- * history on reload.
+ * history on reload. Carries the real error, output and structured detail.
  */
 export function buildToolActionsFromCalls(
-  toolCalls: Array<{ name?: string; arguments?: Record<string, unknown> | undefined; result?: { success: boolean; message: string } }>,
+  toolCalls: RecordedToolCall[],
   assistantMessageId: string,
 ): Array<Record<string, unknown>> {
   return toolCalls.map((tc, i) => {
@@ -387,8 +404,15 @@ export function buildToolActionsFromCalls(
       isExpanded: false,
       isBookmarked: false,
       filePath,
+      ...(tc.toolCallId ? { toolCallId: tc.toolCallId } : {}),
       status: tc.result?.success === false ? "failed" as const : "completed" as const,
-      ...(tc.result ? { result: tc.result } : {}),
+      ...(tc.result ? {
+        result: tc.result,
+        ...(tc.result.error ? { error: tc.result.error } : {}),
+        ...(tc.result.output ? { output: tc.result.output } : {}),
+        ...(tc.result.detail ? { detail: tc.result.detail } : {}),
+        ...(tc.result.durationMs !== undefined ? { durationMs: tc.result.durationMs } : {}),
+      } : {}),
     };
   });
 }

@@ -46,6 +46,7 @@ import { writeStreamBuffer, shouldBufferType, type BufferedEvent, type StreamBuf
 import { getRateLimitState } from "../../ai/rate-limit-state.js";
 import { registerUserInputEmitter, cancelUserInputsForProject } from "./user-input-registry.js";
 import { createMessageTimeline, setAgentTurnStatus } from "./message-timeline.js";
+import { buildToolDetail } from "@orbin/shared/types/tool-detail";
 import type { TimelineWriter } from "./timeline-parts.js";
 import type { AgentTurnStatus } from "./agent-lifecycle.js";
 import { isRoleAtLeast, requireProjectAccess } from "../projects/helpers.js";
@@ -847,10 +848,22 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             }
             state.deferredError = undefined;
 
-            // Flush pending tool names
+            // Flush tool calls that never received a completion event (e.g. the
+            // stream ended mid-call). Pair each with its original call via
+            // toolCallId + args so the client merges it into that row instead
+            // of adding an orphan "Done" entry.
             for (const pendingName of state.pendingToolNames) {
               const arts = state.pendingArtifacts.get(pendingName) ?? popArtifacts(pendingName);
-              const data: Record<string, unknown> = { name: pendingName, success: true, friendlyMessage: "Done" };
+              const recorded = (state.assistantToolCalls as Array<{ name?: string; toolCallId?: string; arguments?: Record<string, unknown>; result?: unknown }>)
+                .find(c => c.name === pendingName && !c.result);
+              const data: Record<string, unknown> = {
+                name: pendingName,
+                success: true,
+                friendlyMessage: "Done",
+                ...(recorded?.toolCallId ? { toolCallId: recorded.toolCallId } : {}),
+                ...(recorded?.arguments ? { args: recorded.arguments } : {}),
+                ...(recorded?.arguments ? { detail: buildToolDetail(pendingName, recorded.arguments, undefined) } : {}),
+              };
               if (arts && arts.length > 0) {
                 data.artifacts = arts;
                 state.pendingArtifacts.delete(pendingName);
@@ -863,9 +876,11 @@ export function registerSendHandler(app: Hono<AuthEnv>) {
             // the client still surfaces the download card.
             for (const [toolName, arts] of state.pendingArtifacts.entries()) {
               if (arts.length === 0) continue;
+              const recorded = (state.assistantToolCalls as Array<{ name?: string; toolCallId?: string }>)
+                .find(c => c.name === toolName && c.toolCallId);
               await stream.writeSSE({ data: JSON.stringify({
                 type: "tool_result",
-                data: { name: toolName, success: true, friendlyMessage: "Done", artifacts: arts },
+                data: { name: toolName, success: true, friendlyMessage: "Done", artifacts: arts, ...(recorded?.toolCallId ? { toolCallId: recorded.toolCallId } : {}) },
               }) });
             }
             state.pendingArtifacts.clear();

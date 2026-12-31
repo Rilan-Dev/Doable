@@ -220,3 +220,23 @@ http://*.{$ORBIN_PUBLISH_DOMAIN:invalid.localhost} {
         header X-Content-Type-Options nosniff
 }
 
+# ─── Custom domains (outside the platform zone) ──────────────────────────────
+# A domain such as app.example.com reaches Caddy only after Cloudflare routes it
+# to the tunnel. There is no per-domain site block: this catch-all hands every
+# otherwise-unknown hostname to the API, which resolves it through the
+# `custom_domains` table (same code path as *.ORBIN_PUBLISH_DOMAIN above).
+# The marker header lets domain verification tell Orbin apart from any other
+# origin a hostname might still point at.
+http:// {
+        @notPlatformHost {
+                not host {$ORBIN_SITE:localhost} *.{$ORBIN_PUBLISH_DOMAIN:invalid.localhost}
+        }
+        handle @notPlatformHost {
+                reverse_proxy api:4000 {
+                        header_up X-Doable-Published-Proxy 1
+                        header_up Host {host}
+                }
+                header X-Orbin-Origin "1"
+        }
+        respond 404
+}

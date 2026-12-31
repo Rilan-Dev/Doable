@@ -193,3 +193,16 @@ export async function apiVerifyCustomDomain(
     method: "POST",
   });
 }
+
+export interface ApiDomainSetup {
+  platformDomain: string | null;
+  cnameTarget: string | null;
+  directIpv4: string | null;
+  directIpv6: string | null;
+  tunnelOnly: boolean;
+}
+
+/** How custom-domain DNS can be pointed at this Orbin installation. */
+export async function apiDomainSetup(): Promise<{ data: ApiDomainSetup }> {
+  return apiFetch(`/domains/setup`);
+}

@@ -18,17 +18,38 @@
 import type { ChatStreamState } from "./types.js";
 import { friendlyToolResult } from "../../ai/tool-messages.js";
 import { toolResultSucceeded } from "../../ai/providers/tool-failure-guard.js";
+import { buildToolDetail, parseToolResult, sanitizeToolDetail } from "@orbin/shared/types/tool-detail";
 
-/** Persist the user-visible outcome with the corresponding call for history. */
+/** Persist the user-visible outcome with the corresponding call for history.
+ *  Keeps the real error, a bounded output preview and the structured detail so
+ *  reloaded chats render the same tool cards as the live stream. */
 export function attachToolOutcome(state: ChatStreamState, name: string, data: Record<string, unknown>): void {
-  const calls = state.assistantToolCalls as Array<{ name?: string; result?: unknown; toolCallId?: string }>;
+  const calls = state.assistantToolCalls as Array<{
+    name?: string; arguments?: Record<string, unknown>; result?: unknown; toolCallId?: string; startedAt?: number;
+  }>;
   const id = typeof data.toolCallId === "string" ? data.toolCallId : undefined;
   const call = id
     ? calls.find(item => item.toolCallId === id && !item.result)
     : [...calls].reverse().find(item => item.name === name && !item.result);
   if (!call) return;
-  const success = toolResultSucceeded(data.result ?? data.output, data.success);
-  call.result = { success, message: friendlyToolResult(name, undefined, success) };
+  const result = data.result ?? data.output;
+  const success = toolResultSucceeded(result, data.success);
+  const detail = sanitizeToolDetail(buildToolDetail(name, call.arguments, result, {
+    error: data.error,
+    durationMs: typeof data.durationMs === "number" ? data.durationMs : call.startedAt ? Date.now() - call.startedAt : undefined,
+    telemetry: (data.toolTelemetry as { detail?: unknown } | undefined)?.detail,
+  }));
+  const parsed = parseToolResult(result);
+  const output = parsed.stdout ?? parsed.text;
+  call.result = {
+    success,
+    message: friendlyToolResult(name, undefined, success),
+    ...(detail.error ? { error: detail.error } : {}),
+    ...(output ? { output: String(output).slice(0, 8000) } : {}),
+    ...(parsed.exitCode !== undefined ? { exitCode: parsed.exitCode } : {}),
+    ...(detail.durationMs !== undefined ? { durationMs: detail.durationMs } : {}),
+    detail,
+  };
 }
 
 /** SDK event types that signal a tool invocation has begun. */
@@ -77,6 +98,10 @@ export function recordToolEventForTrace(
     if (tcId && tcName) state.toolCallIdMap.set(tcId, tcName);
 
     recordAssistantToolCall(tcName, toolArgs, tcId);
+    if (tcId) {
+      const started = (state.assistantToolCalls as Array<{ toolCallId?: string; startedAt?: number }>).find(c => c.toolCallId === tcId);
+      if (started) started.startedAt = Date.now();
+    }
     state.traceCollector?.onToolStart(tcName, toolArgs);
     state.hadToolCalls = true;
     return { handled: true, phase: "start", toolName: tcName, toolArgs };

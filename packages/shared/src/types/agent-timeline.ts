@@ -1,3 +1,5 @@
+import type { AgentToolDetail } from "./tool-detail";
+
 /** Public, replayable chat parts. Provider metadata is excluded. */
 export type AgentTimelinePart =
   | { seq: number; at: number; type: "text"; data: string }
@@ -5,6 +7,11 @@ export type AgentTimelinePart =
       name: string; toolCallId?: string; path?: string; success?: boolean;
       friendlyMessage?: string; linesAdded?: number; linesRemoved?: number;
       previewInput?: string; previewOutput?: string;
+      /** Structured description of what the tool did (see tool-detail.ts). */
+      detail?: AgentToolDetail;
+      /** Real failure reason, verbatim from the tool runtime. */
+      error?: string;
+      durationMs?: number;
     } }
   | { seq: number; at: number; type: "user_input_request"; data: {
       requestId: string; prompt: string; kind?: string;
@@ -24,11 +31,9 @@ export interface AgentApproval {
 }
 
 
-/** Bound tool previews and mask common credential formats before displaying or storing them. */
-export function formatToolPreview(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  const sensitive = /(?:password|passwd|secret|token|api.?key|private.?key|authorization|credential|cookie|database.?url|connection.?string|^env$|^headers$)/i;
-  const redact = (text: string) => text.slice(0, 12000)
+/** Remove ANSI escapes and mask common credential formats in any tool text. */
+export function redactToolText(text: string): string {
+  return text.slice(0, 12000)
     .replace(/\u001b\[[0-9;]*m/g, "")
     .replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?-----END [^-]*PRIVATE KEY-----/g, "[redacted]")
     .replace(/(--(?:password|passwd|token|api[_-]?key|secret)\s+)(?:"[^"\n]*"|'[^'\n]*'|[^\s]+)/gi, "$1[redacted]")
@@ -37,6 +42,13 @@ export function formatToolPreview(value: unknown): string | undefined {
     .replace(/(https?:\/\/|postgres(?:ql)?:\/\/|mysql:\/\/)([^/\s:@]+):([^@\s/]+)@/gi, "$1[redacted]@")
     .replace(/([\w-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|authorization|credential|cookie|database[_-]?url)[\w-]*["']?\s*[:=]\s*)("[^"\n]*"|'[^'\n]*'|[^\s,;}\]]+)/gi,
       (_match, prefix: string, raw: string) => prefix + (raw[0] === '"' ? '"[redacted]"' : raw[0] === "'" ? "'[redacted]'" : "[redacted]"));
+}
+
+/** Bound tool previews and mask common credential formats before displaying or storing them. */
+export function formatToolPreview(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  const sensitive = /(?:password|passwd|secret|token|api.?key|private.?key|authorization|credential|cookie|database.?url|connection.?string|^env$|^headers$)/i;
+  const redact = redactToolText;
   const seen = new WeakSet<object>();
   const clean = (v: unknown, depth: number): unknown => {
     if (typeof v === "string") return redact(v).slice(0, 6000);

@@ -163,7 +163,7 @@ export async function checkDomainStatus(domainId: string): Promise<CustomDomainR
     return domainRow;
   }
 
-  const result = await verifyDomainDns(domainRow.domain);
+  const result = await verifyDomainDns(domainRow.domain, { sameZone: sameZoneLabel(domainRow.domain) !== null });
 
   if (result.verified) {
     await domains.updateStatus(domainId, {
@@ -184,8 +184,13 @@ export async function checkDomainStatus(domainId: string): Promise<CustomDomainR
     return (await domains.findById(domainId))!;
   }
 
-  // Not yet verified
+  // Not yet verified. Problems the user must fix (wrong target, domain in a
+  // different Cloudflare account, traffic going to another server) are marked
+  // `failed` so the UI surfaces the reason instead of "Waiting for DNS".
+  const needsUserAction = result.reason === "tunnel_not_routing" || result.reason === "not_cloudflare" ||
+    result.reason === "other_origin" || result.reason === "tunnel_down";
   await domains.updateStatus(domainId, {
+    ...(needsUserAction ? { status: "failed" as const } : {}),
     verificationErrors: result.error ?? null,
     lastCheckedAt: new Date(),
   });

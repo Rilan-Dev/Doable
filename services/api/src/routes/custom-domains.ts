@@ -12,6 +12,7 @@ import {
   checkDomainStatus,
   DomainError,
 } from "../services/domain-service.js";
+import { getTunnelCnameTarget } from "../lib/cloudflare-domains.js";
 import { PLAN_LIMITS } from "@orbin/shared";
 
 const domains = customDomainQueries(sql);
@@ -21,6 +22,23 @@ const workspaces = workspaceQueries(sql);
 export const customDomainRoutes = new Hono<AuthEnv>({ strict: false });
 
 customDomainRoutes.use("/*", authMiddleware);
+
+// ─── GET /domains/setup ─────────────────────────────────
+// How DNS for a custom domain can be pointed at this installation.
+customDomainRoutes.get("/setup", async (c) => {
+  let cnameTarget: string | null = null;
+  try { cnameTarget = getTunnelCnameTarget(); } catch { cnameTarget = null; }
+  return c.json({
+    data: {
+      platformDomain: process.env.ORBIN_DOMAIN ?? null,
+      cnameTarget,
+      // Only set on installations with a directly reachable server (public IP).
+      directIpv4: process.env.ORBIN_PUBLIC_IPV4 ?? null,
+      directIpv6: process.env.ORBIN_PUBLIC_IPV6 ?? null,
+      tunnelOnly: !process.env.ORBIN_PUBLIC_IPV4 && !process.env.ORBIN_PUBLIC_IPV6,
+    },
+  });
+});
 
 // ─── GET /domains/project/:projectId ────────────────────
 // List custom domains for a project

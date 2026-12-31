@@ -1,4 +1,5 @@
 import { formatToolPreview, type AgentTimelinePart } from "@orbin/shared/types/agent-timeline";
+import { sanitizeToolDetail, toolDetailHasBody, type AgentToolDetail } from "@orbin/shared/types/tool-detail";
 
 function shortString(value: unknown, max = 1024): string | undefined {
   return typeof value === "string" && value.length ? value.slice(0, max) : undefined;
@@ -19,7 +20,13 @@ export function publicTimelinePart(
     const name = shortString(d.name, 200);
     if (!name) return undefined;
     const previewInput = formatToolPreview(d.previewInput ?? d.arguments ?? d.args ?? d.input);
-    const previewOutput = formatToolPreview(d.previewOutput);
+    const detail = d.detail && typeof d.detail === "object" && typeof (d.detail as { kind?: unknown }).kind === "string"
+      ? sanitizeToolDetail(d.detail as AgentToolDetail)
+      : undefined;
+    // The structured detail already carries the output; skip the raw preview
+    // duplicate so long agent turns do not double their persisted size.
+    const previewOutput = toolDetailHasBody(detail) ? undefined : formatToolPreview(d.previewOutput);
+    const durationMs = typeof d.durationMs === "number" && Number.isFinite(d.durationMs) ? Math.round(d.durationMs) : undefined;
     return { seq, at, type, data: {
       name,
       ...(previewInput ? { previewInput } : {}),
@@ -30,6 +37,9 @@ export function publicTimelinePart(
       ...(shortString(d.friendlyMessage, 500) ? { friendlyMessage: shortString(d.friendlyMessage, 500) } : {}),
       ...(Number.isFinite(d.linesAdded) ? { linesAdded: d.linesAdded as number } : {}),
       ...(Number.isFinite(d.linesRemoved) ? { linesRemoved: d.linesRemoved as number } : {}),
+      ...(detail ? { detail } : {}),
+      ...(shortString(d.error, 2000) ? { error: shortString(d.error, 2000) } : {}),
+      ...(durationMs !== undefined ? { durationMs } : {}),
     } };
   }
   if (type === "user_input_request") {
