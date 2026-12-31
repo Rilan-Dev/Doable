@@ -71,7 +71,7 @@ function DiffView({ diff, path, onOpenFile }: { diff: AgentToolDiff; path?: stri
       {path && <CopyButton text={path} title="Copy path" />}
     </div>
     {diff.hunks.length > 1 && <div className="border-b border-border px-2 py-1 text-[10px] text-muted-foreground">{diff.hunks.length} changed regions</div>}
-    <div className="overflow-x-auto">
+    <div className="max-h-72 overflow-auto">
       {visible.map((l, i) => {
         const added = l.type === "add", removed = l.type === "del";
         return <div key={i} data-diff-line={l.type}
@@ -137,10 +137,10 @@ function Badge({ children, tone = "default" }: { children: ReactNode; tone?: "de
 }
 
 /** One-line outcome for the collapsed header. */
-function outcomeBadges(a: Activity, detail: AgentToolDetail | undefined): ReactNode {
+function outcomeBadges(a: Activity, detail: AgentToolDetail | undefined, streaming?: boolean): ReactNode {
   const outcome = a.result ?? (a.part.type === "tool_result" ? a.part : undefined);
   const failed = outcome?.data.success === false || !!detail?.error;
-  const running = a.part.type === "tool_call" && !outcome;
+  const running = a.part.type === "tool_call" && !outcome && !!streaming;
   const duration = formatDuration(outcome?.data.durationMs ?? detail?.durationMs);
   if (running) return <Badge>running…</Badge>;
   if (failed) return <Badge tone="bad">failed</Badge>;
@@ -240,7 +240,7 @@ function ToolRow({ activity, streaming, onOpenFile }: { activity: Activity; stre
       <span className={`min-w-0 truncate font-medium ${failed ? "text-red-500" : "text-foreground/85"}`}>{title}</span>
       {running && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
       {failed && !open && <XCircle className="h-3.5 w-3.5 text-red-500" />}
-      <span className="ml-auto flex shrink-0 items-center gap-2">{outcomeBadges(activity, detail)}</span>
+      <span className="ml-auto flex shrink-0 items-center gap-2">{outcomeBadges(activity, detail, streaming)}</span>
       <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-open/tool:rotate-90" />
     </summary>
     <DetailBody a={activity} detail={detail} onOpenFile={onOpenFile} />

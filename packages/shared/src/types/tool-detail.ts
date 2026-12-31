@@ -51,6 +51,7 @@ type Args = Record<string, unknown> | undefined;
 type Op = { type: "ctx" | "add" | "del"; text: string };
 
 const KIND_RULES: Array<[RegExp, AgentToolKind]> = [
+  [/^read_/, "read"],
   [/^(bash|shell|sh|powershell|pwsh|exec|execute|run_command|terminal|command|run)$/, "run"],
   [/bash|shell|powershell|run_command|terminal|exec_command/, "run"],
   [/^(read_file|read|view|cat|open_file|read_text_file)$/, "read"],
