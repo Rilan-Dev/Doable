@@ -17,9 +17,67 @@ import { projectQueries } from "@orbin/db/queries/projects";
 import { getTunnelCnameTarget, verifyDomainDns } from "../lib/cloudflare-domains.js";
 import { applyCaddyConfig } from "./caddy-domains.js";
 import type { CustomDomainRow } from "@orbin/db/types";
+import { lstat, rm, symlink } from "node:fs/promises";
+import path from "node:path";
 
 const domains = customDomainQueries(sql);
 const projects = projectQueries(sql);
+
+const SITES_DIR = process.env.SITES_DIR ?? "/data/sites";
+
+/** Label of a custom domain when it sits inside the platform's own zone
+ *  (demo.ostechnologies.in when ORBIN_DOMAIN=ostechnologies.in → "demo"),
+ *  or null for external domains. */
+export function sameZoneLabel(domain: string): string | null {
+  const zone = (process.env.ORBIN_DOMAIN ?? "").replace(/^\./, "").toLowerCase();
+  if (!zone) return null;
+  const suffix = "." + zone;
+  const d = domain.toLowerCase();
+  if (!d.endsWith(suffix)) return null;
+  const label = d.slice(0, -suffix.length);
+  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label) ? label : null;
+}
+
+/** Point <SITES_DIR>/<label> at the project's site directory so the wildcard
+ *  Caddy route (http://*.ORBIN_DOMAIN → /srv/sites/<label>/live) serves the
+ *  custom hostname without any Caddyfile change. Never overwrites a real
+ *  directory — that would be another project's subdomain. */
+async function ensureSameZoneAlias(domain: string, subdomain: string): Promise<void> {
+  const label = sameZoneLabel(domain);
+  if (!label) return;
+  const aliasDir = path.join(SITES_DIR, label);
+  try {
+    const st = await lstat(aliasDir).catch(() => null);
+    if (st && !st.isSymbolicLink()) {
+      console.warn(
+        `[domain-service] "${label}" already exists as a real site directory — ` +
+          `not aliasing custom domain ${domain} onto it`,
+      );
+      return;
+    }
+    await rm(aliasDir, { force: true, recursive: true });
+    await symlink(subdomain, aliasDir);
+    console.log(`[domain-service] Aliased ${domain} → ${subdomain} in ${SITES_DIR}`);
+  } catch (err) {
+    console.warn(`[domain-service] Failed to alias ${domain}:`, err instanceof Error ? err.message : err);
+  }
+}
+
+/** Remove the same-zone alias created by ensureSameZoneAlias. */
+async function removeSameZoneAlias(domain: string): Promise<void> {
+  const label = sameZoneLabel(domain);
+  if (!label) return;
+  const aliasDir = path.join(SITES_DIR, label);
+  try {
+    const st = await lstat(aliasDir).catch(() => null);
+    if (st?.isSymbolicLink()) {
+      await rm(aliasDir, { force: true });
+      console.log(`[domain-service] Removed alias ${label} for ${domain}`);
+    }
+  } catch (err) {
+    console.warn(`[domain-service] Failed to remove alias for ${domain}:`, err instanceof Error ? err.message : err);
+  }
+}
 
 /** Validate domain format */
 function isValidDomain(domain: string): boolean {
@@ -60,12 +118,12 @@ export async function addDomain(opts: {
   try {
     cnameTarget = getTunnelCnameTarget();
   } catch {
-    // CLOUDFLARE_TUNNEL_ID missing — previously this escaped as a raw 500
+    // Tunnel env missing — previously this escaped as a raw 500
     // ("Internal server error"). Tell the user/admin what to configure
     // instead of failing opaquely.
     throw new DomainError(
       "Custom domains are not configured on this deployment yet. " +
-        "The administrator must set CLOUDFLARE_TUNNEL_ID (the Cloudflare Tunnel ID) " +
+        "The administrator must set CLOUDFLARED_TUNNEL_ID (the Cloudflare Tunnel ID) " +
         "in the API server environment and restart it.",
       503,
     );
@@ -90,6 +148,7 @@ export async function removeDomain(domainId: string): Promise<void> {
 
   await domains.updateStatus(domainId, { status: "removing" });
   await domains.deleteById(domainId);
+  await removeSameZoneAlias(domainRow.domain);
   await refreshCaddyConfig();
 }
 
@@ -114,7 +173,12 @@ export async function checkDomainStatus(domainId: string): Promise<CustomDomainR
       lastCheckedAt: new Date(),
     });
 
-    // Update Caddy to serve this domain
+    // Same-zone domains are served by the existing wildcard Caddy route via a
+    // sites-dir alias; only external domains need a Caddy config change.
+    const project = await projects.findById(domainRow.project_id);
+    if (project?.subdomain) {
+      await ensureSameZoneAlias(domainRow.domain, project.subdomain);
+    }
     await refreshCaddyConfig();
 
     return (await domains.findById(domainId))!;
@@ -145,7 +209,9 @@ export async function pollPendingDomains(): Promise<void> {
   }
 }
 
-/** Rebuild Caddy config from all active custom domains */
+/** Rebuild Caddy config from all active custom domains. Same-zone domains are
+ *  served by the wildcard route + sites-dir alias and never need Caddy edits;
+ *  only external domains reach applyCaddyConfig. */
 async function refreshCaddyConfig(): Promise<void> {
   const allActive = await sql<Array<{ domain: string; subdomain: string }>>`
     SELECT cd.domain, p.subdomain
@@ -156,8 +222,11 @@ async function refreshCaddyConfig(): Promise<void> {
     ORDER BY cd.created_at
   `;
 
+  const external = allActive.filter((r) => !sameZoneLabel(r.domain));
+  if (external.length === 0) return;
+
   await applyCaddyConfig(
-    allActive.map((r) => ({ domain: r.domain, subdomain: r.subdomain }))
+    external.map((r) => ({ domain: r.domain, subdomain: r.subdomain }))
   );
 }
 

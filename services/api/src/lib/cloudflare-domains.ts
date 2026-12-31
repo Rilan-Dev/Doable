@@ -10,11 +10,15 @@ import { resolve } from "node:dns/promises";
 
 /**
  * Get the tunnel CNAME target that users should point their domain to.
+ *
+ * CLOUDFLARED_TUNNEL_ID is the canonical name (matches the compose wiring and
+ * cloudflared's own naming); CLOUDFLARE_TUNNEL_ID is kept as a fallback so
+ * older deployments keep working.
  */
 export function getTunnelCnameTarget(): string {
-  const tunnelId = process.env.CLOUDFLARE_TUNNEL_ID;
+  const tunnelId = process.env.CLOUDFLARED_TUNNEL_ID ?? process.env.CLOUDFLARE_TUNNEL_ID;
   if (!tunnelId) {
-    throw new Error("CLOUDFLARE_TUNNEL_ID is required for custom domains");
+    throw new Error("CLOUDFLARED_TUNNEL_ID is required for custom domains");
   }
   return `${tunnelId}.cfargotunnel.com`;
 }

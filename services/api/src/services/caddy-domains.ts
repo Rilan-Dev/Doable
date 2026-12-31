@@ -121,7 +121,15 @@ export async function applyCaddyConfig(customDomains: DomainMapping[]): Promise<
     execSync("systemctl reload caddy", { timeout: 10_000 });
     console.log(`[caddy-domains] Caddyfile updated with ${customDomains.length} custom domain(s) and Caddy reloaded`);
   } catch (err) {
-    console.error("[caddy-domains] Failed to apply Caddy config:", err instanceof Error ? err.message : err);
-    throw new Error("Failed to reload Caddy configuration");
+    // Containerised deployments run Caddy in its own container with the config
+    // bind-mounted and `admin off` — this process can neither write that
+    // Caddyfile nor reload the service. The domain itself is already verified
+    // and active in the DB; surface the manual step instead of failing the
+    // verification request.
+    console.warn(
+      "[caddy-domains] Could not apply Caddy config automatically " +
+        `(no writable Caddyfile/systemd here): ${err instanceof Error ? err.message : err}. ` +
+        "External custom domains need their site block added to the Caddy container manually.",
+    );
   }
 }

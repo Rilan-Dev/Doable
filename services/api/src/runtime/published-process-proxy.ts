@@ -58,10 +58,24 @@ export const publishedProcessProxy: MiddlewareHandler = async (c, next) => {
       AND d.status = 'live' AND r.runtime_kind = 'process'
     ORDER BY d.created_at DESC LIMIT 1
   `;
-  const port = publishedPort(rows[0]?.listen_addr ?? null);
+  let projectId: string | undefined = rows[0]?.project_id;
+  let port = publishedPort(rows[0]?.listen_addr ?? null);
+  if (!port) {
+    // Custom-domain fallback: an active custom domain maps this hostname to
+    // the project even though no deployment row carries that exact URL.
+    const [cd] = await sql<{ project_id: string; listen_addr: string | null }[]>`
+      SELECT r.project_id, r.listen_addr
+      FROM custom_domains cd
+      JOIN project_runtime r ON r.project_id = cd.project_id
+      WHERE lower(cd.domain) = ${host} AND cd.status = 'active' AND r.runtime_kind = 'process'
+      ORDER BY cd.created_at DESC LIMIT 1
+    `;
+    port = publishedPort(cd?.listen_addr ?? null);
+    projectId = cd?.project_id;
+  }
   if (!port) return c.text("Published site unavailable", 503);
   try {
-    await ensurePublishedProcess(rows[0]!.project_id, port);
+    await ensurePublishedProcess(projectId!, port);
   } catch (err) {
     console.warn("[published-process] Unable to start site:", err instanceof Error ? err.message : err);
     return c.text("Published site unavailable", 503);
