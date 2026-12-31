@@ -232,7 +232,7 @@ function ToolRow({ activity, streaming, onOpenFile }: { activity: Activity; stre
   const detail = activityDetail(activity);
   const failed = outcome?.data.success === false || !!detail?.error;
   const running = part.type === "tool_call" && !outcome && streaming;
-  const open = failed || detail?.kind === "edit" || detail?.kind === "create";
+  const open = streaming && (running || failed);
   const title = detail?.title ?? part.data.name.replace(/_/g, " ");
   return <details data-agent-part={part.type} data-tool-kind={detail?.kind} open={open || undefined} className="group/tool">
     <summary className={summaryClass} title={title}>
@@ -285,7 +285,7 @@ function ToolGroup({ activities, streaming, onOpenFile }: { activities: Activity
   if (rows.length === 1) return rows[0];
   if (rows.length === 0) return null;
   const failed = activities.filter(a => { const d = activityDetail(a); const o = a.result ?? (a.part.type === "tool_result" ? a.part : undefined); return o?.data.success === false || !!d?.error; }).length;
-  const anyOpen = activities.some(a => { const d = activityDetail(a); return !!d?.error || d?.kind === "edit" || d?.kind === "create"; });
+  const anyOpen = streaming && activities.some(a => { const d = activityDetail(a); const o = a.result ?? (a.part.type === "tool_result" ? a.part : undefined); return !o || o.data.success === false || !!d?.error; });
   return <details data-agent-group="tools" open={anyOpen || undefined} className="group/tools">
     <summary className={summaryClass}>
       <Icon kind={activityDetail(activities[0]!)?.kind} />
