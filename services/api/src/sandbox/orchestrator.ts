@@ -70,6 +70,28 @@ async function preparePlan(
   // 1. resolve profile
   const profile = await resolveProfile(profileKey, ctx);
 
+  // Hardening "off" is the documented out-of-the-box default: the container
+  // itself is the isolation boundary and workloads run as plain children of
+  // the API process. Jail backends such as bubblewrap cannot create user
+  // namespaces under Docker's default seccomp profile, so every jailed spawn
+  // would fail with "bwrap: No permissions to create a new namespace" (this
+  // was the reason the AI's `bash` tool failed on every call). Honour "off"
+  // unless an operator explicitly selects a backend via ORBIN_SANDBOX_BACKEND.
+  const operatorChoice = process.env.ORBIN_SANDBOX_BACKEND?.trim();
+  if (ctx.hardening === "off" && !operatorChoice) {
+    const projectPath = getProjectPath(ctx.projectId);
+    return {
+      profile,
+      backend: null,
+      composerIds: [] as string[],
+      argv: [command, ...args],
+      env: directChildEnv(),
+      preflight: [],
+      teardown: [],
+      projectPath,
+    };
+  }
+
   // 2. resolve backend
   const backend = await resolveBackend(ctx, registry);
 
@@ -114,6 +136,20 @@ async function preparePlan(
     teardown,
     projectPath,
   };
+}
+
+/** Minimal environment for direct children: paths and locale only, never the API's secrets. */
+function directChildEnv(): NodeJS.ProcessEnv {
+  const keep = ["PATH", "HOME", "USER", "SHELL", "LANG", "LC_ALL", "TMPDIR", "NVM_DIR", "npm_config_cache", "COREPACK_HOME", "PLAYWRIGHT_BROWSERS_PATH"];
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of keep) {
+    const value = process.env[key];
+    if (value !== undefined) env[key] = value;
+  }
+  env.NODE_ENV = "development";
+  env.FORCE_COLOR = "0";
+  env.PATH = `${env.PATH ?? "/usr/local/bin:/usr/bin:/bin"}`;
+  return env;
 }
 
 async function runSteps(
@@ -223,7 +259,7 @@ export async function jailedSpawn(
     sessionId: ctx.sessionId,
     hardening: ctx.hardening,
     profileId: plan.profile.id,
-    backendId: plan.backend.id,
+    backendId: plan.backend?.id ?? "direct",
     composers: plan.composerIds,
     command,
     args,
@@ -241,7 +277,7 @@ export async function jailedSpawn(
     durationMs,
     oomKilled,
     timedOut,
-    backendId: plan.backend.id,
+    backendId: plan.backend?.id ?? "direct",
     profileId: plan.profile.id,
     composers: plan.composerIds,
   };
@@ -291,7 +327,7 @@ export async function jailedSpawnLongRunning(
     sessionId: ctx.sessionId,
     hardening: ctx.hardening,
     profileId: plan.profile.id,
-    backendId: plan.backend.id,
+    backendId: plan.backend?.id ?? "direct",
     composers: plan.composerIds,
     command,
     args,
@@ -329,7 +365,7 @@ export async function jailedSpawnLongRunning(
   return {
     process: child,
     pid: child.pid,
-    backendId: plan.backend.id,
+    backendId: plan.backend?.id ?? "direct",
     profileId: plan.profile.id,
     composers: plan.composerIds,
     shutdown,
