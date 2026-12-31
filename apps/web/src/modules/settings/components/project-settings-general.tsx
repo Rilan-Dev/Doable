@@ -190,7 +190,7 @@ export function GeneralTab({
           <InfoItem
             icon={Link2}
             label="Project URL"
-            value={projectHostname(project.slug)}
+            value={projectHostname(project.subdomain ?? project.slug)}
             mono
           />
           <InfoItem

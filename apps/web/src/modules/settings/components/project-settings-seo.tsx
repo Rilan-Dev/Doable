@@ -108,7 +108,7 @@ export function SeoTab({
   project,
   addToast,
 }: {
-  project: { id: string; slug: string };
+  project: { id: string; slug: string; subdomain?: string | null };
   addToast: (type: "success" | "error", message: string) => void;
 }) {
   const [loading, setLoading] = useState(true);
@@ -214,7 +214,7 @@ export function SeoTab({
     );
   }
 
-  const host = projectHostname(project.slug);
+  const host = projectHostname(project.subdomain ?? project.slug);
   const titlePreview = fields.title || "Untitled app";
   const descPreview = fields.description || "No description set.";
   const descLen = fields.description.length;
