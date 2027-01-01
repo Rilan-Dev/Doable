@@ -13,6 +13,9 @@
 # placeholders never make it into the bundle — sed below finds no matches
 # and the operation is effectively a no-op (~50-100ms file scan).
 set -e
+# Stamp this container boot; /api/version serves it and the client reloads
+# the tab when it changes (components/build-watcher).
+export ORBIN_BOOT_TS="$(date +%s)"
 
 API_URL="${NEXT_PUBLIC_API_URL:-http://localhost:4000}"
 WS_URL="${NEXT_PUBLIC_WS_URL:-ws://localhost:4001}"

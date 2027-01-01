@@ -18,14 +18,14 @@ export const STARTUP_TIMEOUT_MS = 90_000;
 // disable. Lower it for tight memory budgets, raise it for laptops where
 // devs leave previews open all day. Each touch from the preview-proxy
 // resets the timer (touchActivity below).
-export const DEV_SERVER_IDLE_MS = parseInt(
-  process.env.DEV_SERVER_IDLE_MS ?? String(15 * 60 * 1000),
-  10,
-);
-export const DEV_SERVER_SWEEP_INTERVAL_MS = parseInt(
-  process.env.DEV_SERVER_SWEEP_INTERVAL_MS ?? String(5 * 60 * 1000),
-  10,
-);
+function envMs(name: string, fallbackMs: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallbackMs;
+  const parsed = parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallbackMs;
+}
+export const DEV_SERVER_IDLE_MS = envMs("DEV_SERVER_IDLE_MS", 15 * 60 * 1000);
+export const DEV_SERVER_SWEEP_INTERVAL_MS = envMs("DEV_SERVER_SWEEP_INTERVAL_MS", 5 * 60 * 1000);
 
 // ─── Types ───────────────────────────────────────────────
 

@@ -2008,6 +2008,11 @@ function EditorPageInner() {
   }, []);
   const [inputValue, setInputValue] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  // Build watcher: never auto-reload this tab while an AI turn is streaming.
+  useEffect(() => {
+    (window as unknown as { __orbinBusy?: boolean }).__orbinBusy = isStreaming;
+    return () => { (window as unknown as { __orbinBusy?: boolean }).__orbinBusy = false; };
+  }, [isStreaming]);
   const [keystrokeSignal, setKeystrokeSignal] = useState(0);
 
   // Skill manifest for / picker button

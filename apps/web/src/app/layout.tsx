@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BuildWatcher } from "@/components/build-watcher";
 import "./globals.css";
 import { TracingInit } from "@/components/tracing-init";
 import { PlatformThemeProvider } from "@/providers/platform-theme-provider";
@@ -64,6 +65,7 @@ export default async function RootLayout({
           }}
         />
       </head>
+      <BuildWatcher />
       <body
         className="font-sans antialiased"
         style={{ fontFamily: 'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}

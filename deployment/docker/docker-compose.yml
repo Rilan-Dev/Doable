@@ -230,6 +230,10 @@ services:
       # so QA boxes must ALSO set NODE_ENV=development (or staging) in the
       # .env. The passthrough is here so admins don't have to edit compose.
       RATE_LIMIT_DISABLED: ${RATE_LIMIT_DISABLED:-}
+      # Keep preview dev servers warm so returning to a project is instant.
+      # Default 15 min; deployments raise it (e.g. 4h) via .env.
+      DEV_SERVER_IDLE_MS: ${DEV_SERVER_IDLE_MS:-900000}
+      DEV_SERVER_SWEEP_INTERVAL_MS: ${DEV_SERVER_SWEEP_INTERVAL_MS:-300000}
       # AI subprocess sandbox (bubblewrap-backed jailedSpawn + vault.spawn).
       # The bwrap binary is installed in the api image, but enabling jailing
       # under Docker requires the container to also have `seccomp=unconfined`

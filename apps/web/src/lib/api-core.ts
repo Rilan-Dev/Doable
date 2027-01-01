@@ -221,6 +221,23 @@ export async function apiFetch<T>(
     }
   }
 
+  // The session is definitively gone: no token, or the refresh was rejected.
+  // A long-open tab used to sit in a broken error state here — take the user
+  // to sign-in once and bring them straight back to where they were.
+  if (res.status === 401 && typeof window !== "undefined") {
+    const hadSession = !!getStoredTokens().refreshToken || !!accessToken;
+    const onAuthPage = location.pathname.startsWith("/login")
+      || location.pathname.startsWith("/signup")
+      || location.pathname.startsWith("/auth")
+      || location.pathname.startsWith("/forgot-password")
+      || location.pathname.startsWith("/reset-password");
+    if (hadSession && !onAuthPage) {
+      clearTokens();
+      const next = encodeURIComponent(location.pathname + location.search);
+      location.href = `/login?reason=expired&next=${next}`;
+    }
+  }
+
   if (!res.ok) {
     const body = (await res.json().catch(() => ({
       error: "Request failed",
