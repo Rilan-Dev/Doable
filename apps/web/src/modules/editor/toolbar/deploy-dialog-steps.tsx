@@ -6,6 +6,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { DeployResult, DeployError, DeploymentHistoryItem, Step } from "./deploy-dialog-types";
 import { timeAgo, deploymentStatusLabel } from "./deploy-dialog-types";
+import { DomainManager } from "@/modules/settings/components/domain-manager";
 
 function StatusDot({ status }: { status: string }) {
   return <span className={cn("h-2 w-2 shrink-0 rounded-full", status === "live" ? "bg-green-500" : status === "failed" ? "bg-red-500" : status === "rolled_back" ? "bg-amber-500" : status === "building" || status === "deploying" ? "animate-pulse bg-blue-500" : "bg-gray-400")} />;
@@ -153,6 +154,35 @@ export function ConfigureStep({
   );
 }
 
+// ─── Settings panel (custom domains — Lovable "Settings" tab) ─
+
+export function SettingsStep({ projectId, liveUrl }: { projectId: string; liveUrl: string | null }) {
+  return (
+    <div className="space-y-5">
+      <div className="pr-6">
+        <h2 className="text-lg font-semibold">Publish settings</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Connect a custom domain to your published site.</p>
+      </div>
+
+      {liveUrl && (
+        <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3">
+          <Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted-foreground">Your site is live at</p>
+            <a href={liveUrl} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-sm text-foreground hover:underline" title={liveUrl}>
+              <UrlText url={liveUrl} fallback="" />
+            </a>
+          </div>
+          <button onClick={() => navigator.clipboard.writeText(liveUrl)} title="Copy link" className="shrink-0 rounded p-1.5 hover:bg-background"><Copy className="h-4 w-4" /></button>
+          <a href={liveUrl} target="_blank" rel="noopener noreferrer" title="Open site" className="shrink-0 rounded p-1.5 hover:bg-background"><ExternalLink className="h-4 w-4" /></a>
+        </div>
+      )}
+
+      <DomainManager projectId={projectId} />
+    </div>
+  );
+}
+
 // ─── Building / Deploying Step ──────────────────────────────
 
 export function BuildingStep({
@@ -232,7 +262,10 @@ export function SuccessStep({ result, buildLog, showBuildLog, setShowBuildLog, c
       )}
       <div className="flex gap-3">
         {onPublishAgain && <button onClick={onPublishAgain} className="flex-1 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent"><Clock className="mr-1.5 inline h-3.5 w-3.5" />History</button>}
-        <button onClick={onDone} className="flex-1 rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">Done</button>
+        <a href={result.url} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">
+          <ExternalLink className="h-4 w-4" />View your site
+        </a>
+        <button onClick={onDone} className="rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent">Done</button>
       </div>
     </div>
   );

@@ -6,6 +6,9 @@ export interface DeployDialogProps {
   projectId: string;
   projectName: string;
   onStatusChange?: (status: DeployStatus) => void;
+  /** Which tab is shown first: "publish" (default) or "settings"
+   *  (custom domains — Lovable opens this from the Publish ▾ menu). */
+  initialTab?: "publish" | "settings";
 }
 
 export type DeployStatus = "idle" | "deploying" | "success" | "error";

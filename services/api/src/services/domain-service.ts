@@ -80,7 +80,7 @@ async function removeSameZoneAlias(domain: string): Promise<void> {
 }
 
 /** Validate domain format */
-function isValidDomain(domain: string): boolean {
+export function isValidDomain(domain: string): boolean {
   return /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(domain) &&
     domain.length <= 253 &&
     !domain.includes("..") &&

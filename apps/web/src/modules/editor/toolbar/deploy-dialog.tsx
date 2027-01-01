@@ -2,9 +2,10 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { DeployDialogProps, DeployResult, DeployError, DeploymentHistoryItem, Step } from "./deploy-dialog-types";
 import { API_URL, getAuthHeaders, getAuthToken } from "./deploy-dialog-types";
-import { ConfigureStep, BuildingStep, SuccessStep, ErrorStep } from "./deploy-dialog-steps";
+import { ConfigureStep, BuildingStep, SuccessStep, ErrorStep, SettingsStep } from "./deploy-dialog-steps";
 
 /** Parse one SSE event's payload; the server sends `event: <type>` + `data: <json>`. */
 function eventTypeOf(line: string): string | undefined {
@@ -20,9 +21,11 @@ export function DeployDialog({
   projectId,
   projectName,
   onStatusChange,
+  initialTab = "publish",
 }: DeployDialogProps) {
   const [environment, setEnvironment] = useState<"production" | "preview">("production");
   const [step, setStep] = useState<Step>("configure");
+  const [tab, setTab] = useState<"publish" | "settings">(initialTab);
   const [result, setResult] = useState<DeployResult | null>(null);
   const [error, setError] = useState<DeployError | null>(null);
   const [copied, setCopied] = useState(false);
@@ -71,7 +74,8 @@ export function DeployDialog({
 
   // Lovable-style: the publish history is part of the panel, so load it as
   // soon as the dialog opens and again after every publish / rollback.
-  useEffect(() => { if (open) { resetDialog(); loadHistory(); } }, [open, loadHistory, resetDialog]);
+  // The dialog opens on the tab the caller asked for (Publish ▾ → Domain & settings).
+  useEffect(() => { if (open) { resetDialog(); setTab(initialTab); loadHistory(); } }, [open, loadHistory, resetDialog, initialTab]);
 
   const handleSSEEvent = (type: string, data: Record<string, unknown>) => {
     switch (type) {
@@ -200,19 +204,40 @@ export function DeployDialog({
           <button onClick={handleDone} aria-label="Close" className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
         )}
         {step === "configure" && (
-          <ConfigureStep
-            projectName={projectName}
-            environment={environment}
-            setEnvironment={setEnvironment}
-            loadingHistory={loadingHistory}
-            historyError={historyError}
-            history={history}
-            rollingBack={rollingBack}
-            rollbackNotice={rollbackNotice}
-            onRetryHistory={loadHistory}
-            onRollback={handleRollback}
-            onDeploy={handleDeploy}
-          />
+          <>
+            {/* Lovable-style tab bar: Publish | Settings */}
+            <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+              {(["publish", "settings"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTab(t)}
+                  className={cn("rounded-md px-3 py-1.5 text-sm transition-colors", tab === t ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {t === "publish" ? "Publish" : "Settings"}
+                </button>
+              ))}
+            </div>
+            {tab === "publish" ? (
+              <ConfigureStep
+                projectName={projectName}
+                environment={environment}
+                setEnvironment={setEnvironment}
+                loadingHistory={loadingHistory}
+                historyError={historyError}
+                history={history}
+                rollingBack={rollingBack}
+                rollbackNotice={rollbackNotice}
+                onRetryHistory={loadHistory}
+                onRollback={handleRollback}
+                onDeploy={handleDeploy}
+              />
+            ) : (
+              <SettingsStep
+                projectId={projectId}
+                liveUrl={history.find(h => h.status === "live" && h.environment === "production")?.url ?? history.find(h => h.status === "live")?.url ?? null}
+              />
+            )}
+          </>
         )}
         {(step === "building" || step === "deploying") && (
           <BuildingStep step={step} buildLog={buildLog} showBuildLog={showBuildLog} setShowBuildLog={setShowBuildLog} buildLogRef={buildLogRef} />

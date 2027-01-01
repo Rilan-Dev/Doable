@@ -10,6 +10,7 @@ import {
   addDomain,
   removeDomain,
   checkDomainStatus,
+  isValidDomain,
   DomainError,
 } from "../services/domain-service.js";
 import { getCustomDomainTarget } from "../lib/cloudflare-domains.js";
@@ -50,6 +51,21 @@ customDomainRoutes.get("/setup", async (c) => {
       tunnelOnly: !directIpv4 && !directIpv6,
     },
   });
+});
+
+// ─── GET /domains/check?domain=… ─────────────────────────
+// Live validation + availability feedback for the Add-Domain form
+// (Lovable-style: the input checks while you type).
+customDomainRoutes.get("/check", async (c) => {
+  const domain = (c.req.query("domain") ?? "").toLowerCase().trim();
+  if (!isValidDomain(domain)) {
+    return c.json({ data: { domain, valid: false, available: false, reason: "invalid" } });
+  }
+  const existing = await domains.findByDomain(domain);
+  if (existing) {
+    return c.json({ data: { domain, valid: true, available: false, reason: "in_use" } });
+  }
+  return c.json({ data: { domain, valid: true, available: true, reason: null } });
 });
 
 // ─── GET /domains/project/:projectId ────────────────────

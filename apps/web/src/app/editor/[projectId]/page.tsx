@@ -73,6 +73,7 @@ import {
   BookmarkCheck,
   Clock,
   PanelLeftClose,
+  PanelLeftOpen,
   Palette,
   Paintbrush,
   Cloud,
@@ -286,6 +287,7 @@ interface MoreMenuItem {
 }
 
 const MORE_MENU_ITEMS: MoreMenuItem[] = [
+  { key: "history", icon: Clock, label: "History" },
   { key: "design", icon: Palette, label: "Design" },
   { key: "cloud", icon: Cloud, label: "Cloud" },
   { key: "analytics", icon: BarChart3, label: "Analytics" },
@@ -295,6 +297,7 @@ const MORE_MENU_ITEMS: MoreMenuItem[] = [
   { key: "environment", icon: Boxes, label: "Environment" },
   { key: "skills", icon: Sparkles, label: "Skills & Rules" },
   { key: "build", icon: Hammer, label: "Build" },
+  { key: "runtime", icon: Zap, label: "Runtime" },
   { key: "settings", icon: Settings, label: "Settings" },
 ];
 
@@ -5435,37 +5438,41 @@ function EditorPageInner() {
           )}
         </div>
 
-        {/* Center: View toggle icon buttons */}
+        {/* Center: sidebar toggle + Preview|Code segmented control (Lovable style) —
+            every other view lives in the More menu */}
         <div className="flex items-center gap-0.5 rounded-xl bg-muted border border-border p-0.5">
           <div className="flex items-center gap-0.5 overflow-x-auto scrollbar-none">
-          {/* Core toolbar buttons */}
+          {/* Chat sidebar toggle */}
+          <button
+            onClick={() => setShowSidebar((v) => !v)}
+            className="flex items-center justify-center rounded-md p-1.5 text-muted-foreground transition-all hover:bg-accent hover:text-foreground"
+            title={showSidebar ? "Hide chat sidebar" : "Show chat sidebar"}
+            aria-pressed={showSidebar}
+          >
+            {showSidebar ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
+          </button>
+          <div className="mx-0.5 h-4 w-px flex-shrink-0 bg-border" aria-hidden />
+
+          {/* Preview | Code segmented control */}
           {([
-            { key: "history" as ActiveTab, icon: Clock, label: "History", isToggle: false },
-            { key: "chat" as ActiveTab, icon: PanelLeftClose, label: "Toggle sidebar", isToggle: true },
-            { key: "preview" as ActiveTab, icon: Globe, label: "Preview", isToggle: false },
-            { key: "code" as ActiveTab, icon: Code2, label: "Code", isToggle: false },
-            { key: "runtime" as ActiveTab, icon: Zap, label: "Runtime", isToggle: false },
-          ]).map(({ key, icon: Icon, label, isToggle }, idx) => {
-            const isActive = !isToggle && activeTab === key;
+            { key: "preview" as ActiveTab, icon: Globe, label: "Preview" },
+            { key: "code" as ActiveTab, icon: Code2, label: "Code" },
+          ]).map(({ key, icon: Icon, label }) => {
+            const isActive = activeTab === key;
             return (
               <button
-                key={`${key}-${idx}`}
-                onClick={() => {
-                  if (isToggle) {
-                    setShowSidebar((v) => !v);
-                  } else {
-                    setActiveTab(key);
-                  }
-                }}
-                className={`flex items-center justify-center text-[13px] font-medium transition-all rounded-md ${
+                key={key}
+                onClick={() => setActiveTab(key)}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-[13px] font-medium transition-all ${
                   isActive
-                    ? "gap-1.5 bg-brand-500/15 text-brand-700 dark:text-brand-400 px-2.5 py-1"
-                    : "text-muted-foreground hover:text-foreground hover:bg-accent p-1.5"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground hover:bg-accent"
                 }`}
                 title={label}
+                aria-pressed={isActive}
               >
                 <Icon className="h-4 w-4" />
-                {isActive && <span className="text-xs">{label}</span>}
+                <span className="text-xs">{label}</span>
               </button>
             );
           })}
@@ -5482,7 +5489,7 @@ function EditorPageInner() {
                 onClick={() => setActiveTab(tabKey)}
                 className={`flex items-center justify-center text-[13px] font-medium transition-all rounded-md ${
                   isActive
-                    ? "gap-1.5 bg-brand-500/15 text-brand-700 dark:text-brand-400 px-2.5 py-1"
+                    ? "gap-1.5 bg-background text-foreground shadow-sm px-2.5 py-1"
                     : "text-muted-foreground hover:text-foreground hover:bg-accent p-1.5"
                 }`}
                 title={item.label}
@@ -5758,11 +5765,25 @@ function EditorPageInner() {
           >
             <Crown className="h-4 w-4 text-amber-600 dark:text-amber-400" /><span className="hidden md:inline">Upgrade</span>
           </button>
+          {/* View site — appears once the project has been published (Lovable-style) */}
+          {publishedUrl && (
+            <a
+              href={publishedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-7 items-center gap-1.5 rounded-full bg-muted border border-border px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              title={`View your site — ${publishedUrl}`}
+            >
+              <Globe className="h-4 w-4" />
+              <span className="hidden xl:inline">View site</span>
+            </a>
+          )}
           {/* Publish — Lovable-style dialog with steps, build log, history + rollback */}
           <DeployButton
             projectId={resolvedProjectId}
             projectName={projectName}
-            className="h-7 rounded-lg px-3"
+            publishedUrl={publishedUrl}
+            className="h-7"
             openSignal={publishShortcutOpen}
             onPublished={() => {
               // Refresh the project so published_url / status stay in sync.

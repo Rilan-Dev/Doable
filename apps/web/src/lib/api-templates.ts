@@ -205,6 +205,20 @@ export interface ApiDomainSetup {
   tunnelOnly: boolean;
 }
 
+export interface ApiDomainCheck {
+  domain: string;
+  valid: boolean;
+  available: boolean;
+  reason: string | null;
+}
+
+/** Live validation + availability feedback for the Add-Domain form. */
+export async function apiCheckDomain(
+  domain: string
+): Promise<{ data: ApiDomainCheck }> {
+  return apiFetch(`/domains/check?domain=${encodeURIComponent(domain)}`);
+}
+
 /** How custom-domain DNS can be pointed at this Orbin installation. */
 export async function apiDomainSetup(): Promise<{ data: ApiDomainSetup }> {
   return apiFetch(`/domains/setup`);
