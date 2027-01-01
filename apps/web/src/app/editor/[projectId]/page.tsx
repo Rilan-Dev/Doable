@@ -5590,13 +5590,15 @@ function EditorPageInner() {
                 </button>
                 {/* Separator */}
                 <div className="my-1 border-t border-border" />
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-red-400 hover:bg-red-950/50 hover:text-red-300 transition-colors"
-                  onClick={() => { setDeleteConfirmOpen(true); setShowMoreMenu(false); }}
-                >
-                  <Trash2 className="h-4 w-4 flex-shrink-0" />
-                  <span>Delete project</span>
-                </button>
+                {!orgRestricted && (
+                  <button
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-red-400 hover:bg-red-950/50 hover:text-red-300 transition-colors"
+                    onClick={() => { setDeleteConfirmOpen(true); setShowMoreMenu(false); }}
+                  >
+                    <Trash2 className="h-4 w-4 flex-shrink-0" />
+                    <span>Delete project</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
