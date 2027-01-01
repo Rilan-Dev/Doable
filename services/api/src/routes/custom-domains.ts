@@ -12,7 +12,7 @@ import {
   checkDomainStatus,
   DomainError,
 } from "../services/domain-service.js";
-import { getTunnelCnameTarget } from "../lib/cloudflare-domains.js";
+import { getCustomDomainTarget } from "../lib/cloudflare-domains.js";
 import { PLAN_LIMITS } from "@orbin/shared";
 
 const domains = customDomainQueries(sql);
@@ -27,15 +27,27 @@ customDomainRoutes.use("/*", authMiddleware);
 // How DNS for a custom domain can be pointed at this installation.
 customDomainRoutes.get("/setup", async (c) => {
   let cnameTarget: string | null = null;
-  try { cnameTarget = getTunnelCnameTarget(); } catch { cnameTarget = null; }
+  let cnameKind: "tunnel" | "origin" | null = null;
+  let directIpv4: string | null = null;
+  let directIpv6: string | null = null;
+  try {
+    const target = getCustomDomainTarget();
+    cnameTarget = target.cnameTarget || null;
+    cnameKind = target.kind;
+    directIpv4 = target.ipv4 ?? null;
+    directIpv6 = target.ipv6 ?? null;
+  } catch {
+    // Not configured — surface nulls; the UI shows what's missing.
+  }
   return c.json({
     data: {
       platformDomain: process.env.ORBIN_DOMAIN ?? null,
       cnameTarget,
+      cnameKind,
       // Only set on installations with a directly reachable server (public IP).
-      directIpv4: process.env.ORBIN_PUBLIC_IPV4 ?? null,
-      directIpv6: process.env.ORBIN_PUBLIC_IPV6 ?? null,
-      tunnelOnly: !process.env.ORBIN_PUBLIC_IPV4 && !process.env.ORBIN_PUBLIC_IPV6,
+      directIpv4,
+      directIpv6,
+      tunnelOnly: !directIpv4 && !directIpv6,
     },
   });
 });

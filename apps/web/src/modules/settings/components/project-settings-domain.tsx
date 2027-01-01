@@ -327,7 +327,7 @@ export function DomainTab({
                         </div>
                         <div className="grid grid-cols-3 gap-1 rounded-md bg-muted p-1 text-xs">
                           {([
-                            ["cname", "CNAME", setup?.cnameTarget ? "Tunnel" : ""],
+                            ["cname", "CNAME", setup?.cnameKind === "tunnel" ? "Tunnel" : setup?.cnameTarget ? "Platform" : ""],
                             ["a", "A · IPv4", setup?.directIpv4 ? "Direct" : "Unavailable"],
                             ["aaaa", "AAAA · IPv6", setup?.directIpv6 ? "Direct" : "Unavailable"],
                           ] as const).map(([method, label, hint]) => (
@@ -335,7 +335,7 @@ export function DomainTab({
                               key={method}
                               onClick={() => setDnsMethod(method)}
                               className={cn("rounded px-2 py-1.5 text-center transition-colors", dnsMethod === method ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}
-                              title={hint ? `${hint} — ${method === "cname" ? "points at the Cloudflare Tunnel" : "points straight at the Orbin server"}` : undefined}
+                              title={hint ? `${hint} — ${method === "cname" ? (setup?.cnameKind === "tunnel" ? "points at the Cloudflare Tunnel" : "points at this Orbin installation's hostname") : "points straight at the Orbin server"}` : undefined}
                             >
                               {label}
                               {hint === "Unavailable" && <span className="ml-1 text-[10px] text-muted-foreground/70">(n/a)</span>}
@@ -378,8 +378,16 @@ export function DomainTab({
                             </div>
                             <p className="text-xs text-muted-foreground">
                               The domain must use Cloudflare DNS and the record must be proxied (orange cloud ON).
-                              Cloudflare routes a <span className="font-mono">cfargotunnel.com</span> CNAME only when the domain is in the <strong>same Cloudflare account</strong> as Orbin&apos;s tunnel
-                              {setup?.platformDomain ? <> (the account hosting <span className="font-mono">{setup.platformDomain}</span>)</> : null}. After adding the record, click Verify.
+                              {setup?.cnameKind === "tunnel" ? (
+                                <>
+                                  {" "}Cloudflare routes a <span className="font-mono">cfargotunnel.com</span> CNAME only when the domain is in the <strong>same Cloudflare account</strong> as Orbin&apos;s tunnel
+                                  {setup?.platformDomain ? <> (the account hosting <span className="font-mono">{setup.platformDomain}</span>)</> : null}. After adding the record, click Verify.
+                                </>
+                              ) : (
+                                <>
+                                  {" "}The CNAME points at this Orbin installation&apos;s hostname (<span className="font-mono">{setup?.cnameTarget}</span>); Cloudflare proxies the request to this server. After adding the record, click Verify.
+                                </>
+                              )}
                             </p>
                           </>
                         ) : (

@@ -187,6 +187,10 @@ services:
       # this container (host systemd service), so the wizard's binary/config/
       # systemd probes can never see it from in here.
       ORBIN_CLOUDFLARE_TUNNEL: ${ORBIN_CLOUDFLARE_TUNNEL:-0}
+      # Public-IP installs (no tunnel): the origin addresses shown in the
+      # custom-domain DNS instructions (A/AAAA method).
+      ORBIN_PUBLIC_IPV4: ${ORBIN_PUBLIC_IPV4:-}
+      ORBIN_PUBLIC_IPV6: ${ORBIN_PUBLIC_IPV6:-}
       ORBIN_APP_DB_ENABLED: ${ORBIN_APP_DB_ENABLED:-1}
       ORBIN_APP_DB_MEMORY_MB: ${ORBIN_APP_DB_MEMORY_MB:-128}
       ORBIN_APP_DB_MAX_WORKERS: ${ORBIN_APP_DB_MAX_WORKERS:-32}

@@ -197,6 +197,9 @@ export async function apiVerifyCustomDomain(
 export interface ApiDomainSetup {
   platformDomain: string | null;
   cnameTarget: string | null;
+  /** "tunnel" → CNAME points at a Cloudflare Tunnel; "origin" → CNAME points
+   *  at this installation's own hostname (public-IP install). */
+  cnameKind: "tunnel" | "origin" | null;
   directIpv4: string | null;
   directIpv6: string | null;
   tunnelOnly: boolean;

@@ -14,7 +14,7 @@
 import { sql } from "../db/index.js";
 import { customDomainQueries } from "@orbin/db/queries/custom-domains";
 import { projectQueries } from "@orbin/db/queries/projects";
-import { getTunnelCnameTarget, verifyDomainDns } from "../lib/cloudflare-domains.js";
+import { getCustomDomainTarget, verifyDomainDns } from "../lib/cloudflare-domains.js";
 import { applyCaddyConfig } from "./caddy-domains.js";
 import type { CustomDomainRow } from "@orbin/db/types";
 import { lstat, rm, symlink } from "node:fs/promises";
@@ -116,15 +116,23 @@ export async function addDomain(opts: {
 
   let cnameTarget: string;
   try {
-    cnameTarget = getTunnelCnameTarget();
+    const target = getCustomDomainTarget();
+    cnameTarget = target.cnameTarget;
+    if (!cnameTarget) {
+      // Public install without a public hostname: only the A/AAAA method
+      // works — store the platform domain as the record's reference target.
+      cnameTarget = (process.env.ORBIN_DOMAIN ?? "").trim();
+      if (!cnameTarget) throw new Error("no CNAME target available");
+    }
   } catch {
-    // Tunnel env missing — previously this escaped as a raw 500
+    // Neither topology configured — previously this escaped as a raw 500
     // ("Internal server error"). Tell the user/admin what to configure
     // instead of failing opaquely.
     throw new DomainError(
       "Custom domains are not configured on this deployment yet. " +
-        "The administrator must set CLOUDFLARED_TUNNEL_ID (the Cloudflare Tunnel ID) " +
-        "in the API server environment and restart it.",
+        "The administrator must set CLOUDFLARED_TUNNEL_ID (tunnel installs) or " +
+        "ORBIN_PUBLIC_IPV4 (public-IP installs) in the API server environment " +
+        "and restart it.",
       503,
     );
   }
