@@ -24,12 +24,22 @@ import { SecurityTab } from "./project-settings-security";
 import { DatabaseTab } from "@/modules/settings/database/database-tab";
 import { OrbinAiTab } from "./project-settings-orbin-ai";
 import { AnalyticsPanel } from "@/modules/editor/panels/analytics-panel";
+import { HistoryPanel } from "@/modules/editor/panels/history-panel";
+import { CloudPanel } from "@/modules/editor/panels/cloud-panel";
+import { FilesPanel } from "@/modules/editor/panels/files-panel";
+import { SpeedPanel } from "@/modules/editor/panels/speed-panel";
+import { BuildPanel } from "@/modules/editor/build/BuildPanel";
+import { RuntimePanel } from "@/modules/editor/components/runtime-panel";
 import { UsersTab, UsageTab, PaymentsTab, DeveloperTab, StorageTab, SecretsTab, WorkflowsTab, EmailsTab } from "./project-settings-sections";
 
 // ─── Main Component ─────────────────────────────────────────
 
 interface ProjectSettingsProps {
   projectId: string;
+  /** Editor chat hook — lets the embedded Speed panel send "fix with AI" prompts. */
+  onSendMessage?: (message: string) => void;
+  /** Switches the editor into visual Design mode (the Design section's button). */
+  onOpenDesignMode?: () => void;
 }
 
 /** Legacy deep links keep working against the new section ids. */
@@ -46,11 +56,13 @@ function sectionFromUrl(): Tab {
     domain: "domain", connectors: "connectors", security: "security", usage: "usage",
     settings: "settings", developer: "developer", seo: "seo", context: "context",
     skills: "skills", environments: "environments", danger: "danger",
+    history: "history", cloud: "cloud", files: "files", build: "build",
+    speed: "speed", runtime: "runtime", design: "design",
   };
   return (tab && remap[tab]) || "settings";
 }
 
-export function ProjectSettings({ projectId }: ProjectSettingsProps) {
+export function ProjectSettings({ projectId, onSendMessage, onOpenDesignMode }: ProjectSettingsProps) {
   const [activeTab, setActiveTab] = useState<Tab>(sectionFromUrl);
   const [project, setProject] = useState<ApiProject | null>(null);
   const [loading, setLoading] = useState(true);
@@ -162,6 +174,40 @@ export function ProjectSettings({ projectId }: ProjectSettingsProps) {
               <AnalyticsPanel projectId={projectId} onClose={() => setActiveTab("settings")} />
             </div>
           )}
+          {activeTab === "history" && (
+            <div className="h-[70vh] overflow-hidden rounded-lg border">
+              <HistoryPanel projectId={projectId} onClose={() => setActiveTab("settings")} />
+            </div>
+          )}
+          {activeTab === "cloud" && (
+            <div className="h-[70vh] overflow-hidden rounded-lg border">
+              <CloudPanel projectId={projectId} onClose={() => setActiveTab("settings")} />
+            </div>
+          )}
+          {activeTab === "files" && (
+            <div className="h-[70vh] overflow-hidden rounded-lg border">
+              <FilesPanel projectId={projectId} onClose={() => setActiveTab("settings")} />
+            </div>
+          )}
+          {activeTab === "build" && (
+            <div className="h-[70vh] overflow-hidden rounded-lg border">
+              <BuildPanel projectId={projectId} />
+            </div>
+          )}
+          {activeTab === "speed" && (
+            <div className="h-[70vh] overflow-hidden rounded-lg border">
+              <SpeedPanel
+                projectId={projectId}
+                onClose={() => setActiveTab("settings")}
+                onSendMessage={onSendMessage ?? (() => {})}
+              />
+            </div>
+          )}
+          {activeTab === "runtime" && (
+            <div className="h-[70vh] overflow-hidden rounded-lg border">
+              <RuntimePanel projectId={projectId} />
+            </div>
+          )}
           {activeTab === "database" && <DatabaseTab projectId={projectId} />}
           {activeTab === "users" && workspaceId && <UsersTab workspaceId={workspaceId} />}
           {activeTab === "storage" && <StorageTab />}
@@ -203,6 +249,30 @@ export function ProjectSettings({ projectId }: ProjectSettingsProps) {
             </SectionCard>
           )}
           {activeTab === "environments" && <EnvironmentsTab project={project} />}
+          {activeTab === "design" && (
+            <SectionCard
+              title="Design"
+              description="Visually edit your app inside the preview — select any element, restyle or rewrite it, and let the AI handle the code."
+            >
+              <div className="flex flex-col items-start gap-4 rounded-lg bg-muted/30 p-4">
+                <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                  <span className="rounded-full border px-2.5 py-1">Click to select elements</span>
+                  <span className="rounded-full border px-2.5 py-1">Live style + text editing</span>
+                  <span className="rounded-full border px-2.5 py-1">AI-assisted changes</span>
+                </div>
+                <button
+                  onClick={onOpenDesignMode}
+                  disabled={!onOpenDesignMode}
+                  className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
+                >
+                  Open Design mode
+                </button>
+                {!onOpenDesignMode && (
+                  <p className="text-xs text-muted-foreground">Design mode is only available inside the editor.</p>
+                )}
+              </div>
+            </SectionCard>
+          )}
           {activeTab === "danger" && <DangerTab project={project} addToast={addToast} />}
         </div>
       </div>

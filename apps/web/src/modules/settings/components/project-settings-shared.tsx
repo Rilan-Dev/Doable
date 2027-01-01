@@ -29,6 +29,12 @@ import {
   Mail,
   Gauge,
   Code2,
+  Cloud,
+  FolderOpen,
+  Hammer,
+  Zap,
+  Activity,
+  Palette,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +46,12 @@ export interface ProjectSettingsProps {
 
 export type Tab =
   | "analytics"
+  | "history"
+  | "cloud"
+  | "files"
+  | "build"
+  | "speed"
+  | "runtime"
   | "database"
   | "users"
   | "storage"
@@ -61,6 +73,7 @@ export type Tab =
   | "context"
   | "seo"
   | "environments"
+  | "design"
   | "danger";
 
 export interface ContextFile {
@@ -85,6 +98,12 @@ export interface ContextStats {
  */
 export const SECTIONS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "history", label: "History", icon: Clock },
+  { id: "cloud", label: "Cloud", icon: Cloud },
+  { id: "files", label: "Files", icon: FolderOpen },
+  { id: "build", label: "Build", icon: Hammer },
+  { id: "speed", label: "Speed", icon: Zap },
+  { id: "runtime", label: "Runtime", icon: Activity },
   { id: "database", label: "Database", icon: Database },
   { id: "users", label: "Users", icon: Users },
   { id: "storage", label: "Storage", icon: HardDrive },
@@ -106,6 +125,7 @@ export const EXTRA_SECTIONS: { id: Tab; label: string; icon: React.ElementType }
   { id: "context", label: "Knowledge", icon: Brain },
   { id: "skills", label: "Skills & Rules", icon: Terminal },
   { id: "environments", label: "Environments", icon: Server },
+  { id: "design", label: "Design", icon: Palette },
   { id: "danger", label: "Danger Zone", icon: AlertTriangle },
 ];
 

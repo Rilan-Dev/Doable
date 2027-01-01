@@ -56,7 +56,6 @@ import {
   File,
   FileText,
   Folder,
-  FolderOpen,
   User,
   Pencil,
   Check,
@@ -69,16 +68,11 @@ import {
   MoreHorizontal,
   Wrench,
   Bookmark,
-  Zap,
   BookmarkCheck,
-  Clock,
   PanelLeftClose,
   PanelLeftOpen,
-  Palette,
   Paintbrush,
-  Cloud,
   CloudUpload,
-  BarChart3,
   Github,
   Crown,
   Coins,
@@ -103,17 +97,12 @@ import {
   Map,
   Lock,
   FileCode2,
-  Pin,
-  PinOff,
-  Shield,
-  Gauge,
   Square,
   ListChecks,
   Undo2,
   Bot,
   ClipboardList,
   Users,
-  Boxes,
   Hammer,
   Target,
   Mail,
@@ -278,49 +267,6 @@ const AUTOSAVE_DELAY_MS = 1500;
 
 /** Tabs that render a full panel (replacing the preview pane) */
 const PANEL_TABS: ActiveTab[] = ["history", "cloud", "analytics", "files", "security", "speed", "environment", "skills", "build", "settings"];
-
-/** All items available in the triple-dots "More" menu */
-interface MoreMenuItem {
-  key: ActiveTab;
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-}
-
-const MORE_MENU_ITEMS: MoreMenuItem[] = [
-  { key: "history", icon: Clock, label: "History" },
-  { key: "design", icon: Palette, label: "Design" },
-  { key: "cloud", icon: Cloud, label: "Cloud" },
-  { key: "analytics", icon: BarChart3, label: "Analytics" },
-  { key: "files", icon: FolderOpen, label: "Files" },
-  { key: "security", icon: Shield, label: "Security" },
-  { key: "speed", icon: Gauge, label: "Speed" },
-  { key: "environment", icon: Boxes, label: "Environment" },
-  { key: "skills", icon: Sparkles, label: "Skills & Rules" },
-  { key: "build", icon: Hammer, label: "Build" },
-  { key: "runtime", icon: Zap, label: "Runtime" },
-  { key: "settings", icon: Settings, label: "Settings" },
-];
-
-/** Load pinned toolbar items from localStorage */
-function loadPinnedItems(): ActiveTab[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const stored = localStorage.getItem("orbin_pinned_toolbar");
-    if (stored) return JSON.parse(stored) as ActiveTab[];
-  } catch {
-    // ignore
-  }
-  return [];
-}
-
-/** Save pinned toolbar items to localStorage */
-function savePinnedItems(items: ActiveTab[]) {
-  try {
-    localStorage.setItem("orbin_pinned_toolbar", JSON.stringify(items));
-  } catch {
-    // ignore
-  }
-}
 
 // ─── API helpers ────────────────────────────────────────────
 
@@ -2058,7 +2004,6 @@ function EditorPageInner() {
   const [showCreditsBar, setShowCreditsBar] = useState(false);
   const [showSidebar, setShowSidebar] = useState(true);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
-  const [pinnedItems, setPinnedItems] = useState<ActiveTab[]>(() => loadPinnedItems());
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
   // Deep link: /editor/:id?view=settings (or analytics/files/…) opens that
@@ -4020,15 +3965,6 @@ function EditorPageInner() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showMoreMenu]);
 
-  // Toggle pin for a toolbar item
-  const togglePin = useCallback((tab: ActiveTab) => {
-    setPinnedItems((prev) => {
-      const next = prev.includes(tab) ? prev.filter((t) => t !== tab) : [...prev, tab];
-      savePinnedItems(next);
-      return next;
-    });
-  }, []);
-
   // Close panel handler — go back to chat
   const handlePanelClose = useCallback(() => {
     setActiveTab("chat");
@@ -5477,137 +5413,6 @@ function EditorPageInner() {
             );
           })}
 
-          {/* Pinned items from More menu */}
-          {pinnedItems.map((tabKey) => {
-            const item = MORE_MENU_ITEMS.find((m) => m.key === tabKey);
-            if (!item) return null;
-            const IconComp = item.icon;
-            const isActive = activeTab === tabKey;
-            return (
-              <button
-                key={`pinned-${tabKey}`}
-                onClick={() => setActiveTab(tabKey)}
-                className={`flex items-center justify-center text-[13px] font-medium transition-all rounded-md ${
-                  isActive
-                    ? "gap-1.5 bg-background text-foreground shadow-sm px-2.5 py-1"
-                    : "text-muted-foreground hover:text-foreground hover:bg-accent p-1.5"
-                }`}
-                title={item.label}
-              >
-                <IconComp className="h-4 w-4" />
-                {isActive && <span className="text-xs">{item.label}</span>}
-              </button>
-            );
-          })}
-          </div>
-
-          {/* More menu (triple-dots) */}
-          <div className="relative" ref={moreMenuRef}>
-            <button
-              onClick={() => setShowMoreMenu((v) => !v)}
-              className={`flex items-center justify-center text-[13px] font-medium transition-all rounded-md p-1.5 ${
-                showMoreMenu
-                  ? "bg-brand-500/15 text-brand-700 dark:text-brand-400"
-                  : "text-muted-foreground hover:text-foreground hover:bg-accent"
-              }`}
-              title="More views"
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </button>
-
-            {/* Dropdown */}
-            {showMoreMenu && (
-              <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 w-52 rounded-lg border border-border bg-muted shadow-xl shadow-md py-1 z-50">
-                {/* View tabs with pin/unpin */}
-                <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Views</div>
-                {MORE_MENU_ITEMS.map(({ key, icon: MenuIcon, label }) => {
-                  const isActive = activeTab === key;
-                  const isPinned = pinnedItems.includes(key);
-                  return (
-                    <div
-                      key={key}
-                      className={`flex items-center justify-between px-3 py-2 text-sm cursor-pointer transition-colors ${
-                        isActive
-                          ? "bg-brand-500/10 text-brand-700 dark:text-brand-400"
-                          : "text-foreground hover:bg-accent"
-                      }`}
-                    >
-                      <button
-                        className="flex items-center gap-2.5 flex-1 min-w-0"
-                        onClick={() => {
-                          setActiveTab(key);
-                          setShowMoreMenu(false);
-                        }}
-                      >
-                        <MenuIcon className="h-4 w-4 flex-shrink-0" />
-                        <span className="truncate">{label}</span>
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          togglePin(key);
-                        }}
-                        className={`flex-shrink-0 p-1 rounded transition-colors ${
-                          isPinned
-                            ? "text-brand-400 hover:text-brand-300"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                        title={isPinned ? "Unpin from toolbar" : "Pin to toolbar"}
-                      >
-                        {isPinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  );
-                })}
-                {/* Separator */}
-                <div className="my-1 border-t border-border" />
-                {/* Project actions */}
-                <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Project</div>
-                {!orgRestricted && (
-                  <button
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                    onClick={() => { handleDownloadZip(); setShowMoreMenu(false); }}
-                  >
-                    <Download className="h-4 w-4 flex-shrink-0" />
-                    <span>Download project</span>
-                  </button>
-                )}
-                {!orgRestricted && (
-                  <button
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                    onClick={() => { handleDuplicateProject(); setShowMoreMenu(false); }}
-                  >
-                    <CopyPlus className="h-4 w-4 flex-shrink-0" />
-                    <span>{isDuplicating ? "Duplicating..." : "Duplicate project"}</span>
-                  </button>
-                )}
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                  onClick={() => { handleCopyProjectLink(); setShowMoreMenu(false); }}
-                >
-                  <Link className="h-4 w-4 flex-shrink-0" />
-                  <span>Copy project link</span>
-                </button>
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                  onClick={() => { setShortcutsDialogOpen(true); setShowMoreMenu(false); }}
-                >
-                  <Keyboard className="h-4 w-4 flex-shrink-0" />
-                  <span>Keyboard shortcuts</span>
-                </button>
-                {/* Separator */}
-                <div className="my-1 border-t border-border" />
-                {!orgRestricted && (
-                  <button
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-red-400 hover:bg-red-950/50 hover:text-red-300 transition-colors"
-                    onClick={() => { setDeleteConfirmOpen(true); setShowMoreMenu(false); }}
-                  >
-                    <Trash2 className="h-4 w-4 flex-shrink-0" />
-                    <span>Delete project</span>
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         </div>
 
@@ -5730,10 +5535,92 @@ function EditorPageInner() {
           </button>
         </div>
 
-        {/* Right: Share + GitHub + Upgrade + Publish */}
+        {/* Right: More + Share + GitHub + Upgrade + Publish */}
         <div className="flex items-center gap-1 md:gap-1.5">
           {/* Collaboration presence avatars */}
           <CollabHeaderItems />
+
+          {/* More (triple-dots) — Lovable-style project menu. Every editor
+              view/tool lives under Project Settings; the navbar keeps only
+              project-level actions. */}
+          <div className="relative" ref={moreMenuRef}>
+            <button
+              onClick={() => setShowMoreMenu((v) => !v)}
+              aria-label="More options"
+              aria-expanded={showMoreMenu}
+              className={`flex h-7 w-7 items-center justify-center rounded-md transition-all ${
+                showMoreMenu
+                  ? "bg-accent text-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+              title="More options"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+
+            {showMoreMenu && (
+              <div role="menu" className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-border bg-muted shadow-xl py-1 z-50">
+                <button
+                  role="menuitem"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                  onClick={() => { setActiveTab("settings"); setShowMoreMenu(false); }}
+                >
+                  <Settings className="h-4 w-4 flex-shrink-0" />
+                  <span>Project Settings</span>
+                </button>
+                {/* Separator */}
+                <div className="my-1 border-t border-border" />
+                {!orgRestricted && (
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                    onClick={() => { handleDownloadZip(); setShowMoreMenu(false); }}
+                  >
+                    <Download className="h-4 w-4 flex-shrink-0" />
+                    <span>Download project</span>
+                  </button>
+                )}
+                {!orgRestricted && (
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                    onClick={() => { handleDuplicateProject(); setShowMoreMenu(false); }}
+                  >
+                    <CopyPlus className="h-4 w-4 flex-shrink-0" />
+                    <span>{isDuplicating ? "Duplicating..." : "Duplicate project"}</span>
+                  </button>
+                )}
+                <button
+                  role="menuitem"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                  onClick={() => { handleCopyProjectLink(); setShowMoreMenu(false); }}
+                >
+                  <Link className="h-4 w-4 flex-shrink-0" />
+                  <span>Copy project link</span>
+                </button>
+                <button
+                  role="menuitem"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                  onClick={() => { setShortcutsDialogOpen(true); setShowMoreMenu(false); }}
+                >
+                  <Keyboard className="h-4 w-4 flex-shrink-0" />
+                  <span>Keyboard shortcuts</span>
+                </button>
+                {/* Separator */}
+                <div className="my-1 border-t border-border" />
+                {!orgRestricted && (
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-red-400 hover:bg-red-950/50 hover:text-red-300 transition-colors"
+                    onClick={() => { setDeleteConfirmOpen(true); setShowMoreMenu(false); }}
+                  >
+                    <Trash2 className="h-4 w-4 flex-shrink-0" />
+                    <span>Delete project</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Share: pill with muted bg, h-7 */}
           <button
@@ -7201,7 +7088,11 @@ function EditorPageInner() {
             )}
             {activeTab === "settings" && (
               <div className="h-full overflow-y-auto p-4 md:p-6">
-                <ProjectSettings projectId={resolvedProjectId} />
+                <ProjectSettings
+                  projectId={resolvedProjectId}
+                  onSendMessage={sendMessage}
+                  onOpenDesignMode={() => setActiveTab("design")}
+                />
               </div>
             )}
           </div>
