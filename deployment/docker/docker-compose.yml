@@ -181,6 +181,9 @@ services:
       CF_API_TOKEN: ${CF_API_TOKEN:-}
       CLOUDFLARED_TUNNEL_ID: ${CLOUDFLARED_TUNNEL_ID:-}
       ORBIN_DOMAIN: ${ORBIN_DOMAIN:-}
+      # Public hostname of this install (used as the custom-domain CNAME
+      # target on public-IP installs, e.g. orbin.example.com).
+      ORBIN_SITE: ${ORBIN_SITE:-}
       PUBLISH_SUBDOMAIN_PREFIX: ${PUBLISH_SUBDOMAIN_PREFIX:-}
 
       # Declares tunnel posture to the setup wizard. cloudflared runs outside
