@@ -17,6 +17,7 @@ import {
 import { projects, workspacesQ, getUserWorkspaceId, getUserWorkspaceIdWithMinRole, validateUuidQueryParam } from "./helpers.js";
 import { getEnabledFrameworkIds } from "../../frameworks/init.js";
 import { getEffectivePlanLimits } from "../admin-plan-limits.js";
+import { orgModeEnabled } from "../../lib/org-mode.js";
 
 const stars = starQueries(sql);
 const projectViews = projectViewQueries(sql);
@@ -264,10 +265,20 @@ projectListRoutes.post("/", async (c) => {
     );
   }
 
-  // Resolve workspace — require explicit workspaceId with member+ role
-  const workspaceId = await getUserWorkspaceIdWithMinRole(userId, "member", data.workspaceId);
+  // Resolve workspace — require explicit workspaceId with member+ role.
+  // In single-organization mode only workspace admins can create projects
+  // (members must not spin up personal projects on a shared org instance).
+  const minCreateRole = orgModeEnabled() ? "admin" : "member";
+  const workspaceId = await getUserWorkspaceIdWithMinRole(userId, minCreateRole, data.workspaceId);
   if (!workspaceId) {
-    return c.json({ error: "Access denied — requires member role or higher" }, 403);
+    return c.json(
+      {
+        error: orgModeEnabled()
+          ? "Access denied — only workspace admins can create projects in organization mode"
+          : "Access denied — requires member role or higher",
+      },
+      403,
+    );
   }
 
   // Framework resolution chain (only when caller didn't pick explicitly):

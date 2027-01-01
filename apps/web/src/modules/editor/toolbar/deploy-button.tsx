@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Rocket, CheckCircle, Loader2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DeployDialog } from "./deploy-dialog";
@@ -11,6 +11,12 @@ interface DeployButtonProps {
   projectName: string;
   lastDeployedUrl?: string | null;
   className?: string;
+  /** Called once when a publish completes so the host editor can refresh
+   *  its own published-url state. */
+  onPublished?: () => void;
+  /** Increment to open the dialog from outside (e.g. the Ctrl/Cmd+Shift+P
+   *  editor shortcut). Ignored while a publish is in flight. */
+  openSignal?: number;
 }
 
 export function DeployButton({
@@ -18,9 +24,20 @@ export function DeployButton({
   projectName,
   lastDeployedUrl,
   className,
+  onPublished,
+  openSignal,
 }: DeployButtonProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [status, setStatus] = useState<DeployStatus>("idle");
+
+  const handleStatusChange = useCallback((next: DeployStatus) => {
+    setStatus(next);
+    if (next === "success") onPublished?.();
+  }, [onPublished]);
+
+  useEffect(() => {
+    if (openSignal && openSignal > 0) setDialogOpen(true);
+  }, [openSignal]);
 
   const statusIcon = {
     idle: <Rocket className="h-4 w-4" />,
@@ -67,7 +84,7 @@ export function DeployButton({
         }}
         projectId={projectId}
         projectName={projectName}
-        onStatusChange={setStatus}
+        onStatusChange={handleStatusChange}
       />
     </>
   );

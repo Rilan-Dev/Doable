@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import { healthRoutes } from "./routes/health.js";
+import { configRoutes } from "./routes/config.js";
 import { platformThemeRoutes } from "./routes/admin-themes.js";
 import { authRoutes } from "./routes/auth.js";
 import { projectRoutes } from "./routes/projects.js";
@@ -78,6 +79,8 @@ export function mountRoutes(app: Hono): void {
 app.route("/__gemini-proxy", geminiProxyRoutes);
 app.route("/__compat-proxy", compatProxyRoutes);
 app.route("/health", healthRoutes);
+// Public runtime config (org mode flag for the web app). No secrets.
+app.route("/config", configRoutes);
 // Public: the active published platform theme (read-only, cacheable).
 app.route("/platform/theme", platformThemeRoutes);
 app.route("/artifacts", artifactsRoutes);

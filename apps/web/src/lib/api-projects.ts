@@ -23,6 +23,9 @@ export interface ApiProject {
   created_at: string;
   updated_at: string;
   starred: boolean;
+  /** Viewer's effective workspace/collaborator role ("owner" | "admin" | "member" | "viewer" …).
+   *  Used to tailor org-mode-restricted actions in the editor. */
+  accessor_role?: string;
   /** True when the project comes from another workspace via an invitation or share. */
   sharedWithMe?: boolean;
 }

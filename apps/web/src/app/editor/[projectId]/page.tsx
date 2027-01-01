@@ -28,6 +28,9 @@ import { CollabAiSync } from "@/modules/collaboration/components/collab-ai-sync"
 import { useGitHub } from "@/modules/editor/hooks/use-github";
 import { GitHubConnectDialog } from "@/modules/editor/components/github-connect-dialog";
 import { GitHubButton } from "@/modules/editor/toolbar/github-button";
+import { DeployButton } from "@/modules/editor/toolbar/deploy-button";
+import { ProjectSettings } from "@/modules/settings/components/project-settings";
+import { fetchOrgMode, orgModeActive } from "@/lib/org-mode";
 import { RuntimePanel } from "@/modules/editor/components/runtime-panel";
 import { CollabChatTyping } from "@/modules/collaboration/components/collab-chat-typing";
 import { useAttachments, ACCEPTED_EXTENSIONS, type Attachment } from "@/hooks/use-attachments";
@@ -189,7 +192,7 @@ function extractErrorMessage(data: unknown): string {
 }
 
 // ─── Types ──────────────────────────────────────────────────
-type ActiveTab = "chat" | "code" | "preview" | "runtime" | "history" | "design" | "cloud" | "analytics" | "files" | "security" | "speed" | "team" | "environment" | "skills" | "build";
+type ActiveTab = "chat" | "code" | "preview" | "runtime" | "history" | "design" | "cloud" | "analytics" | "files" | "security" | "speed" | "team" | "environment" | "skills" | "build" | "settings";
 type ChatMode = "agent" | "plan" | "visual-edit";
 type DeviceMode = "desktop" | "tablet" | "mobile";
 
@@ -273,7 +276,7 @@ function detectLanguage(filename: string): string {
 const AUTOSAVE_DELAY_MS = 1500;
 
 /** Tabs that render a full panel (replacing the preview pane) */
-const PANEL_TABS: ActiveTab[] = ["history", "cloud", "analytics", "files", "security", "speed", "environment", "skills", "build"];
+const PANEL_TABS: ActiveTab[] = ["history", "cloud", "analytics", "files", "security", "speed", "environment", "skills", "build", "settings"];
 
 /** All items available in the triple-dots "More" menu */
 interface MoreMenuItem {
@@ -292,6 +295,7 @@ const MORE_MENU_ITEMS: MoreMenuItem[] = [
   { key: "environment", icon: Boxes, label: "Environment" },
   { key: "skills", icon: Sparkles, label: "Skills & Rules" },
   { key: "build", icon: Hammer, label: "Build" },
+  { key: "settings", icon: Settings, label: "Settings" },
 ];
 
 /** Load pinned toolbar items from localStorage */
@@ -1845,6 +1849,9 @@ function EditorPageInner() {
 
   // ─── UI state ─────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<ActiveTab>("chat");
+  // Org-mode install: members can't create/duplicate/download/push projects.
+  // The api enforces this; these flags only tailor the editor UI.
+  const [orgRestricted, setOrgRestricted] = useState(false);
   // chatMode is persisted to localStorage so a refresh doesn't silently
   // snap you back to "agent" (build) mode in the middle of a plan-mode
   // session. Also read on mount so the initial render matches the
@@ -2051,6 +2058,17 @@ function EditorPageInner() {
   const [pinnedItems, setPinnedItems] = useState<ActiveTab[]>(() => loadPinnedItems());
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
+  // Deep link: /editor/:id?view=settings (or analytics/files/…) opens that
+  // panel directly — used by the old /projects/:id/settings route redirect.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const view = new URLSearchParams(window.location.search).get("view");
+    if (!view) return;
+    if (PANEL_TABS.includes(view as ActiveTab)) setActiveTab(view as ActiveTab);
+    else if (view === "preview" || view === "code" || view === "runtime" || view === "design") setActiveTab(view as ActiveTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ─── Toolbar dialog/modal state ────────────────────────────
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [shareStats, setShareStats] = useState<{
@@ -2065,7 +2083,6 @@ function EditorPageInner() {
       last_visited_at: string;
     }>;
   } | null>(null);
-  const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [githubDialogOpen, setGithubDialogOpen] = useState(false);
   const [shortcutsDialogOpen, setShortcutsDialogOpen] = useState(false);
@@ -2098,10 +2115,9 @@ function EditorPageInner() {
 
   // Publish modal state
   const [publishStatus, setPublishStatus] = useState<"idle" | "building" | "deploying" | "success" | "error">("idle");
-  const [publishEnv, setPublishEnv] = useState<"production" | "preview">("production");
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
-  const [publishError, setPublishError] = useState<string | null>(null);
-  const [publishBuildLog, setPublishBuildLog] = useState<string | null>(null);
+  // Ctrl/Cmd+Shift+P bumps this counter; DeployButton opens on each bump.
+  const [publishShortcutOpen, setPublishShortcutOpen] = useState(0);
 
   // Delete state
   const [isDeleting, setIsDeleting] = useState(false);
@@ -2250,7 +2266,7 @@ function EditorPageInner() {
   useEffect(() => {
     if (!resolvedProjectId) return;
     apiGetProject(resolvedProjectId)
-      .then((res) => {
+      .then(async (res) => {
         setWorkspaceId(res.data.workspace_id);
         if (res.data.name) {
           setProjectName(res.data.name);
@@ -2264,6 +2280,12 @@ function EditorPageInner() {
           setPublishedUrl(persistedUrl);
           setPublishStatus("success");
         }
+        // Org mode: members (and viewers/collaborators) must not download,
+        // duplicate or push the project out of the shared workspace.
+        const role = (res.data as { accessor_role?: string }).accessor_role;
+        const orgMode = await fetchOrgMode();
+        const isAdmin = role === "owner" || role === "admin" || authUser?.isPlatformAdmin === true;
+        setOrgRestricted(orgMode && !isAdmin);
       })
       .catch((err) => {
         // Link-shared project with a share password: ask for it first. The
@@ -4925,83 +4947,6 @@ function EditorPageInner() {
     }
   }, [resolvedProjectId, projectVisibility]);
 
-  // Unpublish project — calls DELETE /deploy/:projectId/publish and resets local state.
-  const [unpublishing, setUnpublishing] = useState(false);
-  const handleUnpublish = useCallback(async () => {
-    if (!resolvedProjectId) return;
-    const ok = window.confirm(
-      "Take down the live site? The URL will stop working immediately. You can republish anytime to bring it back at the same URL.",
-    );
-    if (!ok) return;
-    setUnpublishing(true);
-    try {
-      const res = await fetch(`${API_URL}/deploy/${resolvedProjectId}/publish`, {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeaders(),
-        },
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({ error: "Unpublish failed" })) as { error?: string };
-        setPublishError(errJson.error ?? "Unpublish failed");
-        setPublishStatus("error");
-        return;
-      }
-      setPublishedUrl(null);
-      setPublishStatus("idle");
-      setPublishModalOpen(false);
-    } catch (err) {
-      setPublishError(err instanceof Error ? err.message : "Unpublish failed");
-      setPublishStatus("error");
-    } finally {
-      setUnpublishing(false);
-    }
-  }, [resolvedProjectId]);
-
-  // Publish project
-  const handlePublish = useCallback(async () => {
-    setPublishStatus("building");
-    setPublishError(null);
-    setPublishBuildLog(null);
-    setPublishedUrl(null);
-
-    try {
-      const endpoint = publishEnv === "production"
-        ? `${API_URL}/deploy/${resolvedProjectId}/publish`
-        : `${API_URL}/deploy/${resolvedProjectId}/publish/preview`;
-
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeaders(),
-        },
-        body: JSON.stringify({ adapter: "doable-cloud" }),
-      });
-
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({ error: "Publish failed" })) as {
-          error?: string;
-          data?: { buildLog?: string; errorMessage?: string };
-        };
-        setPublishError(errJson.data?.errorMessage ?? errJson.error ?? "Publish failed");
-        setPublishBuildLog(errJson.data?.buildLog ?? null);
-        setPublishStatus("error");
-        return;
-      }
-
-      const json = (await res.json()) as {
-        data: { deploymentId: string; url: string; status: string; durationMs: number };
-      };
-      setPublishedUrl(json.data.url);
-      setPublishStatus("success");
-    } catch (err) {
-      setPublishError(err instanceof Error ? err.message : "Publish failed");
-      setPublishStatus("error");
-    }
-  }, [resolvedProjectId, publishEnv]);
-
   // Fullscreen toggle
   const handleToggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -5039,10 +4984,7 @@ function EditorPageInner() {
       // Ctrl/Cmd + Shift + P — open publish
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "P") {
         e.preventDefault();
-        setPublishStatus("idle");
-        setPublishError(null);
-        setPublishedUrl(null);
-        setPublishModalOpen(true);
+        setPublishShortcutOpen((n) => n + 1);
       }
       // F11 — fullscreen
       if (e.key === "F11") {
@@ -5052,7 +4994,6 @@ function EditorPageInner() {
       // Escape — close any open dialog
       if (e.key === "Escape") {
         if (shareDialogOpen) setShareDialogOpen(false);
-        if (publishModalOpen && publishStatus !== "building" && publishStatus !== "deploying") setPublishModalOpen(false);
         if (deleteConfirmOpen && !isDeleting) setDeleteConfirmOpen(false);
         if (githubDialogOpen) setGithubDialogOpen(false);
         if (shortcutsDialogOpen) setShortcutsDialogOpen(false);
@@ -5060,7 +5001,7 @@ function EditorPageInner() {
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [handleToggleFullscreen, shareDialogOpen, publishModalOpen, publishStatus, deleteConfirmOpen, isDeleting, githubDialogOpen, shortcutsDialogOpen]);
+  }, [handleToggleFullscreen, shareDialogOpen, deleteConfirmOpen, isDeleting, githubDialogOpen, shortcutsDialogOpen]);
 
   // Determine what panels to show based on active tab
   const showChat = showSidebar && (activeTab === "chat" || activeTab === "preview" || isPanelView || isDesignMode);
@@ -5615,27 +5556,24 @@ function EditorPageInner() {
                 <div className="my-1 border-t border-border" />
                 {/* Project actions */}
                 <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Project</div>
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                  onClick={() => { router.push(`/projects/${resolvedProjectId}/settings`); setShowMoreMenu(false); }}
-                >
-                  <Settings className="h-4 w-4 flex-shrink-0" />
-                  <span>Settings</span>
-                </button>
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                  onClick={() => { handleDownloadZip(); setShowMoreMenu(false); }}
-                >
-                  <Download className="h-4 w-4 flex-shrink-0" />
-                  <span>Download project</span>
-                </button>
-                <button
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                  onClick={() => { handleDuplicateProject(); setShowMoreMenu(false); }}
-                >
-                  <CopyPlus className="h-4 w-4 flex-shrink-0" />
-                  <span>{isDuplicating ? "Duplicating..." : "Duplicate project"}</span>
-                </button>
+                {!orgRestricted && (
+                  <button
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                    onClick={() => { handleDownloadZip(); setShowMoreMenu(false); }}
+                  >
+                    <Download className="h-4 w-4 flex-shrink-0" />
+                    <span>Download project</span>
+                  </button>
+                )}
+                {!orgRestricted && (
+                  <button
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                    onClick={() => { handleDuplicateProject(); setShowMoreMenu(false); }}
+                  >
+                    <CopyPlus className="h-4 w-4 flex-shrink-0" />
+                    <span>{isDuplicating ? "Duplicating..." : "Duplicate project"}</span>
+                  </button>
+                )}
                 <button
                   className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
                   onClick={() => { handleCopyProjectLink(); setShowMoreMenu(false); }}
@@ -5796,18 +5734,21 @@ function EditorPageInner() {
             <UserPlus className="h-4 w-4" />
             <span className="hidden lg:inline">Share</span>
           </button>
-          {/* GitHub sync button with status */}
-          <GitHubButton
-            status={github.status}
-            pushing={github.pushing}
-            pulling={github.pulling}
-            onPush={async (message, force) => { await github.push(message, force); }}
-            onPull={async () => { await github.pull(); }}
-            onConnect={() => setGithubDialogOpen(true)}
-            onDisconnect={async () => { await github.disconnect(); }}
-            error={github.error}
-            onClearError={() => github.clearError()}
-          />
+          {/* GitHub sync button with status — hidden for members on
+              single-organization installs (push takes the project out). */}
+          {!orgRestricted && (
+            <GitHubButton
+              status={github.status}
+              pushing={github.pushing}
+              pulling={github.pulling}
+              onPush={async (message, force) => { await github.push(message, force); }}
+              onPull={async () => { await github.pull(); }}
+              onConnect={() => setGithubDialogOpen(true)}
+              onDisconnect={async () => { await github.disconnect(); }}
+              error={github.error}
+              onClearError={() => github.clearError()}
+            />
+          )}
           {/* Upgrade */}
           <button
             onClick={() => router.push("/billing")}
@@ -5815,19 +5756,25 @@ function EditorPageInner() {
           >
             <Crown className="h-4 w-4 text-amber-600 dark:text-amber-400" /><span className="hidden md:inline">Upgrade</span>
           </button>
-          {/* Deploy */}
-          <button
-            onClick={() => {
-              setPublishStatus(publishedUrl ? "success" : "idle");
-              setPublishError(null);
-              setPublishModalOpen(true);
+          {/* Publish — Lovable-style dialog with steps, build log, history + rollback */}
+          <DeployButton
+            projectId={resolvedProjectId}
+            projectName={projectName}
+            className="h-7 rounded-lg px-3"
+            openSignal={publishShortcutOpen}
+            onPublished={() => {
+              // Refresh the project so published_url / status stay in sync.
+              apiGetProject(resolvedProjectId)
+                .then((res) => {
+                  const url = (res.data as { published_url?: string | null }).published_url ?? null;
+                  if (url) {
+                    setPublishedUrl(url);
+                    setPublishStatus("success");
+                  }
+                })
+                .catch(() => {});
             }}
-            className="flex h-7 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-600 to-brand-500 px-3 text-sm font-medium text-white shadow-lg shadow-brand-900/30 hover:brightness-110 transition-all"
-            title="Deploy to a public URL"
-          >
-            <CloudUpload className="h-4 w-4 md:hidden" />
-            <span className="hidden md:inline">Deploy</span>
-          </button>
+          />
         </div>
       </header>
 
@@ -7229,6 +7176,11 @@ function EditorPageInner() {
             {activeTab === "build" && (
               <BuildPanel projectId={resolvedProjectId} />
             )}
+            {activeTab === "settings" && (
+              <div className="h-full overflow-y-auto p-4 md:p-6">
+                <ProjectSettings projectId={resolvedProjectId} />
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -7683,207 +7635,6 @@ function EditorPageInner() {
         </DialogContent>
       </Dialog>
 
-      {/* ─── Deploy Modal ──────────────────────────────────────── */}
-      <Dialog open={publishModalOpen} onOpenChange={setPublishModalOpen}>
-        <DialogContent className="bg-card border-border text-foreground max-w-md" onClick={(e) => e.stopPropagation()}>
-          <DialogHeader>
-            <DialogTitle className="text-foreground flex items-center gap-2">
-              <Rocket className="h-5 w-5 text-brand-400" />
-              Deploy Project
-            </DialogTitle>
-            <DialogDescription className="text-muted-foreground">
-              Push your project to a public URL.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="mt-4 space-y-4">
-            {/* Environment selection */}
-            {publishStatus === "idle" && (
-              <>
-                <div>
-                  <label className="text-sm font-medium text-foreground mb-2 block">Environment</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => setPublishEnv("production")}
-                      className={`flex flex-col items-center gap-1.5 rounded-lg border px-4 py-3 text-sm transition-all ${
-                        publishEnv === "production"
-                          ? "border-brand-500 bg-brand-500/10 text-brand-300"
-                          : "border-border bg-secondary text-muted-foreground hover:border-border"
-                      }`}
-                    >
-                      <Globe className="h-5 w-5" />
-                      <span className="font-medium">Live</span>
-                      <span className="text-xs opacity-70">Production deploy</span>
-                    </button>
-                    <button
-                      onClick={() => setPublishEnv("preview")}
-                      className={`flex flex-col items-center gap-1.5 rounded-lg border px-4 py-3 text-sm transition-all ${
-                        publishEnv === "preview"
-                          ? "border-brand-500 bg-brand-500/10 text-brand-300"
-                          : "border-border bg-secondary text-muted-foreground hover:border-border"
-                      }`}
-                    >
-                      <Eye className="h-5 w-5" />
-                      <span className="font-medium">Test</span>
-                      <span className="text-xs opacity-70">Preview deploy</span>
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  onClick={handlePublish}
-                  className="w-full flex items-center justify-center gap-2 rounded-md bg-brand-600 px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-brand-500 transition-colors"
-                >
-                  <Rocket className="h-4 w-4" />
-                  Deploy to {publishEnv === "production" ? "Live" : "Test"}
-                </button>
-              </>
-            )}
-
-            {/* Building / Deploying progress */}
-            {(publishStatus === "building" || publishStatus === "deploying") && (
-              <div className="flex flex-col items-center py-8 text-center">
-                <Loader2 className="h-10 w-10 animate-spin text-brand-400 mb-4" />
-                <h3 className="text-sm font-medium text-foreground mb-1">
-                  {publishStatus === "building" ? "Building project..." : "Deploying..."}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  This may take a moment. Please don&apos;t close this dialog.
-                </p>
-                {/* Progress steps */}
-                <div className="mt-6 w-full max-w-xs space-y-2">
-                  <div className="flex items-center gap-2 text-sm">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                    <span className="text-foreground">Preparing files</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    {publishStatus === "building" ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-brand-400" />
-                    ) : (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                    )}
-                    <span className={publishStatus === "building" ? "text-brand-300" : "text-foreground"}>
-                      Building project
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    {publishStatus === "deploying" ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-brand-400" />
-                    ) : (
-                      <div className="h-4 w-4 rounded-full border border-border" />
-                    )}
-                    <span className={publishStatus === "deploying" ? "text-brand-300" : "text-muted-foreground"}>
-                      Deploying to {publishEnv === "production" ? "production" : "preview"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Success state */}
-            {publishStatus === "success" && (
-              <div className="flex flex-col items-center py-6 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 mb-4">
-                  <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-                </div>
-                <h3 className="text-sm font-semibold text-foreground mb-1">Live!</h3>
-                <p className="text-xs text-muted-foreground mb-4">
-                  Your project is now live at:
-                </p>
-                {publishedUrl && (
-                  <div className="flex items-center gap-2 w-full">
-                    <div className="flex-1 rounded-md bg-secondary border border-border px-3 py-2 text-sm text-brand-400 font-mono truncate">
-                      {publishedUrl}
-                    </div>
-                    <button
-                      onClick={() => {
-                        navigator.clipboard.writeText(publishedUrl);
-                      }}
-                      className="flex h-9 w-9 items-center justify-center rounded-md bg-secondary border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                      title="Copy URL"
-                    >
-                      <Copy className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => window.open(publishedUrl, "_blank")}
-                      className="flex h-9 w-9 items-center justify-center rounded-md bg-secondary border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                      title="Open in new tab"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                    </button>
-                  </div>
-                )}
-                <button
-                  onClick={handleUnpublish}
-                  disabled={unpublishing}
-                  className="mt-5 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-red-400 transition-colors disabled:opacity-50"
-                  title="Remove the live site and free the URL"
-                >
-                  {unpublishing ? (
-                    <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Taking down…</>
-                  ) : (
-                    <><XCircle className="h-3.5 w-3.5" /> Take down this site</>
-                  )}
-                </button>
-              </div>
-            )}
-
-            {/* Error state */}
-            {publishStatus === "error" && (
-              <div className="flex flex-col items-center py-6 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500/10 mb-4">
-                  <XCircle className="h-8 w-8 text-red-400" />
-                </div>
-                <h3 className="text-sm font-semibold text-red-300 mb-1">Deploy failed</h3>
-                <p className="text-xs text-muted-foreground mb-4 max-w-sm">
-                  {publishError ?? "Something went wrong during deployment."}
-                </p>
-                {publishBuildLog && (
-                  <details className="w-full text-left mb-4">
-                    <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
-                      View build log
-                    </summary>
-                    <pre className="mt-2 max-h-40 overflow-auto rounded-md bg-card border border-border p-3 text-[11px] text-muted-foreground font-mono">
-                      {publishBuildLog}
-                    </pre>
-                  </details>
-                )}
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      setPublishStatus("idle");
-                      setPublishError(null);
-                    }}
-                    className="rounded-md bg-secondary border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
-                  >
-                    Try again
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPublishModalOpen(false);
-                      sendMessage("The publish/deploy failed with this error: " + (publishError ?? "unknown error") + ". Please help me fix it.");
-                    }}
-                    className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-500 transition-colors"
-                  >
-                    Try to Fix
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {(publishStatus === "idle" || publishStatus === "success") && (
-            <DialogFooter className="mt-4">
-              <button
-                onClick={() => setPublishModalOpen(false)}
-                className="rounded-md bg-secondary border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
-              >
-                {publishStatus === "success" ? "Done" : "Cancel"}
-              </button>
-            </DialogFooter>
-          )}
-        </DialogContent>
-      </Dialog>
 
       {/* ─── Delete Confirmation Dialog ────────────────────────── */}
       <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>

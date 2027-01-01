@@ -1,24 +1,18 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { use } from "react";
-import { ProjectSettings } from "@/modules/settings/components/project-settings";
-
+// Project Settings now lives inside the editor (More → Settings), Lovable-style.
+// This route only exists to keep old links working: /projects/:id/settings?tab=users
+// → /editor/:id?view=settings&tab=users. The embedded ProjectSettings still reads
+// the ?tab= section on mount.
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default function ProjectSettingsPage({ params }: PageProps) {
-  const { id } = use(params);
-
-  return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight">Project Settings</h1>
-        <p className="mt-1 text-muted-foreground">
-          Manage your project configuration, integrations, and environments.
-        </p>
-      </div>
-      <ProjectSettings projectId={id} />
-    </div>
-  );
+export default async function ProjectSettingsPage({ params, searchParams }: PageProps) {
+  const { id } = await params;
+  const { tab } = await searchParams;
+  const section = Array.isArray(tab) ? tab[0] : tab;
+  const suffix = section ? `&tab=${encodeURIComponent(section)}` : "";
+  redirect(`/editor/${id}?view=settings${suffix}`);
 }

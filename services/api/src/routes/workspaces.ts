@@ -10,6 +10,7 @@ import { getEffectivePlanLimits } from "./admin-plan-limits.js";
 import { sendTemplatedEmail } from "../lib/email.js";
 import { ensureBuiltinConnectorsForWorkspace } from "../mcp/builtin-connectors.js";
 import { applyPlatformAiDefault } from "./auth/platform-ai-bootstrap.js";
+import { orgModeEnabled } from "../lib/org-mode.js";
 
 const workspaces = workspaceQueries(sql);
 const users = userQueries(sql);
@@ -89,6 +90,16 @@ const createSchema = z.object({
 
 workspaceRoutes.post("/", async (c) => {
   const userId = c.get("userId");
+
+  // Single-organization mode: members must not create their own workspaces
+  // (personal projects live outside the org). Platform admins still can.
+  if (orgModeEnabled()) {
+    const user = userId ? await users.findById(userId) : undefined;
+    if (!user?.is_platform_admin) {
+      return c.json({ error: "Workspaces can only be created by platform administrators in organization mode" }, 403);
+    }
+  }
+
   const body = await c.req.json();
   const parsed = createSchema.safeParse(body);
 

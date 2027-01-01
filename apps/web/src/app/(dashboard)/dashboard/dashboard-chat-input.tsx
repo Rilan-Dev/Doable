@@ -20,11 +20,13 @@ import {
   Server,
   Code2,
   ChevronDown,
+  Lock,
   type LucideIcon,
 } from "lucide-react";
 import type { Attachment } from "@/hooks/use-attachments";
 import { useTypingPlaceholder } from "./dashboard-hooks";
 import { apiFetch } from "@/lib/api";
+import { fetchOrgModePermissions } from "@/lib/org-mode";
 
 // Static meta for icon/color mapping — the actual enabled set is fetched from API
 const FRAMEWORK_META: Record<string, { icon: LucideIcon; color: string }> = {
@@ -95,6 +97,33 @@ export function ChatInput({
 
   const placeholder = useTypingPlaceholder();
   const hasContent = value.trim() || attachments.length > 0;
+
+  // Single-organization installs: plain members cannot create projects —
+  // the composer is replaced by a notice (the api 403s the attempt anyway).
+  const [orgMemberLocked, setOrgMemberLocked] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    fetchOrgModePermissions().then((perms) => {
+      if (!cancelled) setOrgMemberLocked(perms.orgMode && !perms.canCreateProjects);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (orgMemberLocked) {
+    return (
+      <div className="w-full max-w-2xl mx-auto">
+        <div className="glass-composer rounded-2xl border border-border bg-card shadow-lg p-5 text-center">
+          <Lock className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
+          <p className="text-sm font-medium text-foreground">Projects are created by your workspace admins</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            This workspace is a shared organization — ask an admin to create a project, and it will appear here for the whole team.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-2xl mx-auto">

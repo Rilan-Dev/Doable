@@ -12,6 +12,7 @@ import { getProjectPath } from "../../ai/project-files.js";
 import { getThumbnailPath } from "../../thumbnails/capture.js";
 import { stopDevServer, getDevServerInternalUrl } from "../../projects/dev-server.js";
 import { projects, workspacesQ, requireProjectAccess, isRoleAtLeast, validateProjectIdParam } from "./helpers.js";
+import { orgModeEnabled, orgExportAllowed } from "../../lib/org-mode.js";
 import { copyProjectTree } from "../../projects/copy-project.js";
 import { signProjectJwt } from "../../auth/project-jwt.js";
 import { PROJECT_JWT_SECRET } from "../../lib/secrets.js";
@@ -111,7 +112,9 @@ projectItemRoutes.get("/:id", async (c) => {
 
   const starred = await stars.isStarred(userId, id);
 
-  return c.json({ data: { ...access.project, starred } });
+  // accessor_role lets the editor tailor org-mode-restricted actions
+  // (download / duplicate / GitHub push) to the viewer's workspace role.
+  return c.json({ data: { ...access.project, starred, accessor_role: access.role } });
 });
 
 // ─── Update Project ─────────────────────────────────────────
@@ -358,7 +361,13 @@ projectItemRoutes.post("/:id/duplicate", async (c) => {
   if (!access) {
     return c.json({ error: "Project not found" }, 404);
   }
-  if (!isRoleAtLeast(access.role, "member")) {
+  if (orgModeEnabled()) {
+    // Org mode: duplicating a project takes a copy out of the shared
+    // workspace — workspace admins only.
+    if (!(await orgExportAllowed(userId, id))) {
+      return c.json({ error: "Only workspace admins can duplicate projects in organization mode" }, 403);
+    }
+  } else if (!isRoleAtLeast(access.role, "member")) {
     return c.json({ error: "Viewers cannot duplicate projects" }, 403);
   }
   const original = access.project;
@@ -395,6 +404,12 @@ projectItemRoutes.post("/:id/duplicate", async (c) => {
 projectItemRoutes.post("/:id/remix", async (c) => {
   const id = c.req.param("id");
   const userId = c.get("userId");
+
+  // Org mode: remixing copies an org project into a personal workspace —
+  // that is "taking the project out". Workspace admins only.
+  if (orgModeEnabled() && !(await orgExportAllowed(userId, id))) {
+    return c.json({ error: "Only workspace admins can remix projects in organization mode" }, 403);
+  }
 
   // "Public remixing" (project settings → Sharing): anyone signed in with the
   // link may copy the project, without being a collaborator.

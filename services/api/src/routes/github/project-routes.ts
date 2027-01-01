@@ -8,6 +8,7 @@ import { type AuthEnv } from "../../middleware/auth.js";
 import { authMiddlewareWithRls as authMiddleware } from "../../middleware/rls.js";
 import { getProjectPath } from "../../ai/project-files.js";
 import { requireProjectAccess } from "../projects/helpers.js";
+import { orgExportAllowed } from "../../lib/org-mode.js";
 
 const db = githubQueries(sql);
 
@@ -40,6 +41,12 @@ githubProjectRoutes.use("/:projectId/github/*", async (c, next) => {
 githubProjectRoutes.post("/:projectId/github/connect", async (c) => {
   const projectId = c.req.param("projectId");
   const userId = c.get("userId");
+
+  // Org mode: pushing a project's code to a personal GitHub repo takes the
+  // project out of the shared workspace — workspace admins only.
+  if (!(await orgExportAllowed(userId ?? "", projectId))) {
+    return c.json({ error: "Only workspace admins can push projects to GitHub in organization mode" }, 403);
+  }
 
   const body = await c.req.json<{
     token?: string;
@@ -104,6 +111,11 @@ githubProjectRoutes.post("/:projectId/github/connect", async (c) => {
 githubProjectRoutes.post("/:projectId/github/push", async (c) => {
   const projectId = c.req.param("projectId");
   const userId = c.get("userId");
+
+  // Org mode: GitHub push exports the source — workspace admins only.
+  if (!(await orgExportAllowed(userId ?? "", projectId))) {
+    return c.json({ error: "Only workspace admins can push projects to GitHub in organization mode" }, 403);
+  }
 
   const body = await c.req.json<{
     message: string;

@@ -19,6 +19,7 @@ import {
   isRunning,
 } from "../../projects/dev-server.js";
 import { buildZipBuffer } from "../../lib/zip.js";
+import { orgExportAllowed } from "../../lib/org-mode.js";
 
 export const devServerFileRoutes = new Hono<AuthEnv>({ strict: false });
 
@@ -72,6 +73,13 @@ devServerFileRoutes.post("/projects/:id/dev-server/restart", async (c) => {
 
 devServerFileRoutes.post("/projects/:id/download", async (c) => {
   const projectId = c.req.param("id");
+  const userId = c.get("userId");
+
+  // Org mode: downloading the source ZIP takes the project out of the
+  // shared workspace — workspace admins only.
+  if (!(await orgExportAllowed(userId ?? "", projectId))) {
+    return c.json({ error: "Only workspace admins can download projects in organization mode" }, 403);
+  }
 
   if (!isProjectScaffolded(projectId)) {
     return c.json({ error: "Project not scaffolded" }, 400);
