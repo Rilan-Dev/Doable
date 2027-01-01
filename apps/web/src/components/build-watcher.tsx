@@ -16,7 +16,9 @@ export function BuildWatcher() {
 
     const check = async (): Promise<void> => {
       try {
-        const res = await fetch("/api/version", { cache: "no-store" });
+        // /version (NOT /api/version — caddy strips /api/* to the Hono api,
+        // so an /api/version page route would be unreachable).
+        const res = await fetch("/version", { cache: "no-store" });
         if (!res.ok) return;
         const data = (await res.json()) as { boot?: string };
         if (!data.boot) return;
