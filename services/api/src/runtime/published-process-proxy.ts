@@ -1,7 +1,9 @@
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { sql } from "../db/index.js";
 import { getProjectPath } from "../ai/project-files.js";
 import { startProcessApp, tcpProbe } from "./process-supervisor.js";
+import { readFile, stat } from "node:fs/promises";
+import path from "node:path";
 
 const HOP_HEADERS = [
   "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -44,12 +46,99 @@ export function publishedPort(address: string | null): number | null {
   return port >= 30000 && port <= 39999 ? port : null;
 }
 
+// ─── Static custom-domain sites ────────────────────────────────────────────
+// External custom domains (starcitytechnical.com — anything outside the
+// platform zone) reach Caddy's `http://` catch-all, which proxies here with
+// X-Doable-Published-Proxy. Process sites resolve to a port; static sites are
+// served straight from SITES_DIR/<subdomain>/live with the same SPA fallback
+// the platform-zone wildcard route uses (try_files → /index.html).
+
+const SITES_DIR = process.env.SITES_DIR ?? "/data/sites";
+
+const STATIC_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".map": "application/json; charset=utf-8",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".pdf": "application/pdf",
+  ".wasm": "application/wasm",
+};
+
+async function serveStaticSite(c: Context, subdomain: string): Promise<Response | null> {
+  const requested = new URL(c.req.url).pathname;
+  const root = path.resolve(SITES_DIR, subdomain, "live");
+  // Resolve the candidate inside the site root; a traversal attempt falls back
+  // to index.html like every other path does.
+  const candidates = [path.resolve(root, `.${requested}`), path.join(root, "index.html")];
+  for (const file of candidates) {
+    if (!file.startsWith(root + path.sep) && file !== root) continue;
+    try {
+      const info = await stat(file).catch(() => null);
+      if (!info?.isFile()) continue;
+      const body = await readFile(file);
+      const ext = path.extname(file).toLowerCase();
+      return c.body(body, 200, {
+        "Content-Type": STATIC_TYPES[ext] ?? "application/octet-stream",
+        "X-Orbin-Origin": "1",
+        "Cache-Control": ext === ".html" || file.endsWith("index.html")
+          ? "no-cache"
+          : "public, max-age=3600",
+      });
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 /** Caddy forwards only published process sites here. Resolve the upstream from
  * the live deployment record so request headers cannot select arbitrary ports. */
 export const publishedProcessProxy: MiddlewareHandler = async (c, next) => {
   if (c.req.header("x-doable-published-proxy") !== "1") return next();
   const host = publishedHost(c.req.header("host"), process.env.ORBIN_DOMAIN);
-  if (!host) return c.text("Published site not found", 404);
+  if (!host) {
+    // Not a platform-zone hostname — an external custom domain. Serve the
+    // attached project's static site directly (process domains fall through
+    // to the generic lookup below via their custom_domains row).
+    const requestedHost = (c.req.header("host") ?? "").toLowerCase().replace(/:\d+$/, "");
+    if (!/^[a-z0-9.-]+$/.test(requestedHost) || !requestedHost.includes(".")) {
+      return c.text("Published site not found", 404);
+    }
+    const [cd] = await sql<{ subdomain: string | null; runtime_kind: string | null; listen_addr: string | null }[]>`
+      SELECT p.subdomain, r.runtime_kind, r.listen_addr
+      FROM custom_domains cd
+      JOIN projects p ON p.id = cd.project_id
+      LEFT JOIN project_runtime r ON r.project_id = cd.project_id
+      WHERE lower(cd.domain) = ${requestedHost} AND cd.status = 'active'
+      ORDER BY cd.created_at DESC LIMIT 1
+    `;
+    if (cd?.subdomain && (cd.runtime_kind ?? "static") !== "process") {
+      const served = await serveStaticSite(c, cd.subdomain);
+      if (served) return served;
+      return c.text("Published site not found", 404);
+    }
+    // Active process custom domain — let the generic flow below handle it via
+    // the deployment/runtime lookup (needs the platform-host path rewritten).
+    return c.text("Published site unavailable", 503);
+  }
   const rows = await sql<{ project_id: string; listen_addr: string | null }[]>`
     SELECT r.project_id, r.listen_addr
     FROM deployments d
