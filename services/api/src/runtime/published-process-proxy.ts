@@ -122,22 +122,24 @@ export const publishedProcessProxy: MiddlewareHandler = async (c, next) => {
     if (!/^[a-z0-9.-]+$/.test(requestedHost) || !requestedHost.includes(".")) {
       return c.text("Published site not found", 404);
     }
-    const [cd] = await sql<{ subdomain: string | null; runtime_kind: string | null; listen_addr: string | null }[]>`
-      SELECT p.subdomain, r.runtime_kind, r.listen_addr
+    const [cd] = await sql<{ subdomain: string | null }[]>`
+      SELECT p.subdomain
       FROM custom_domains cd
       JOIN projects p ON p.id = cd.project_id
-      LEFT JOIN project_runtime r ON r.project_id = cd.project_id
       WHERE lower(cd.domain) = ${requestedHost} AND cd.status = 'active'
       ORDER BY cd.created_at DESC LIMIT 1
     `;
-    if (cd?.subdomain && (cd.runtime_kind ?? "static") !== "process") {
+    if (cd?.subdomain) {
+      // Static-first: published deployments land in SITES_DIR/<subdomain>/live
+      // (process projects also have a runtime row for their dev server, so
+      // runtime_kind alone must not gate this — the presence of the built
+      // files is what decides). Process-kind sites keep their marker file in
+      // the same dir and no static output, so they fall through to 404.
       const served = await serveStaticSite(c, cd.subdomain);
       if (served) return served;
       return c.text("Published site not found", 404);
     }
-    // Active process custom domain — let the generic flow below handle it via
-    // the deployment/runtime lookup (needs the platform-host path rewritten).
-    return c.text("Published site unavailable", 503);
+    return c.text("Published site not found", 404);
   }
   const rows = await sql<{ project_id: string; listen_addr: string | null }[]>`
     SELECT r.project_id, r.listen_addr
