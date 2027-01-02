@@ -109,44 +109,33 @@ async function serveStaticSite(c: Context, subdomain: string): Promise<Response 
   return null;
 }
 
-/** Caddy forwards only published process sites here. Resolve the upstream from
- * the live deployment record so request headers cannot select arbitrary ports. */
+/** A published process site leaves a marker file in its sites dir — the same
+ * signal Caddy's wildcard route uses to decide between proxying here and
+ * serving static files. */
+async function isProcessSite(subdomain: string): Promise<boolean> {
+  const live = path.join(SITES_DIR, subdomain, "live");
+  for (const marker of [".orbin-process", ".doable-process"]) {
+    if (await stat(path.join(live, marker)).then((s) => s.isFile()).catch(() => false)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Caddy forwards published sites here (platform-zone process hostnames from
+ * the wildcard route, and every external custom domain via the `http://`
+ * catch-all). Resolve the upstream from the live deployment/runtime records so
+ * request headers cannot select arbitrary ports. */
 export const publishedProcessProxy: MiddlewareHandler = async (c, next) => {
   if (c.req.header("x-doable-published-proxy") !== "1") return next();
-  const host = publishedHost(c.req.header("host"), process.env.ORBIN_DOMAIN);
-  if (!host) {
-    // Not a platform-zone hostname — an external custom domain. Serve the
-    // attached project's static site directly (process domains fall through
-    // to the generic lookup below via their custom_domains row).
-    const requestedHost = (c.req.header("host") ?? "").toLowerCase().replace(/:\d+$/, "");
-    if (!/^[a-z0-9.-]+$/.test(requestedHost) || !requestedHost.includes(".")) {
-      return c.text("Published site not found", 404);
-    }
-    const [cd] = await sql<{ subdomain: string | null }[]>`
-      SELECT p.subdomain
-      FROM custom_domains cd
-      JOIN projects p ON p.id = cd.project_id
-      WHERE lower(cd.domain) = ${requestedHost}
-        AND cd.status IN ('pending', 'verifying', 'ssl_pending', 'active')
-      ORDER BY cd.created_at DESC LIMIT 1
-    `;
-    // Pending domains must serve too — verification probes the domain and
-    // only turns the row active once the site answers with the marker, so
-    // gating on 'active' would deadlock the Verify button (external domains
-    // have no wildcard/alias route to serve them before activation).
-    if (cd?.subdomain) {
-      // Static-first: published deployments land in SITES_DIR/<subdomain>/live
-      // (process projects also have a runtime row for their dev server, so
-      // runtime_kind alone must not gate this — the presence of the built
-      // files is what decides). Process-kind sites keep their marker file in
-      // the same dir and no static output, so they fall through to 404.
-      const served = await serveStaticSite(c, cd.subdomain);
-      if (served) return served;
-      return c.text("Published site not found", 404);
-    }
-    return c.text("Published site not found", 404);
-  }
-  const rows = await sql<{ project_id: string; listen_addr: string | null }[]>`
+  const platformHost = publishedHost(c.req.header("host"), process.env.ORBIN_DOMAIN);
+  let host: string;
+  let projectId: string | undefined;
+  let port: number | null;
+
+  if (platformHost) {
+    host = platformHost;
+    const rows = await sql<{ project_id: string; listen_addr: string | null }[]>`
     SELECT r.project_id, r.listen_addr
     FROM deployments d
     JOIN project_runtime r ON r.project_id = d.project_id
@@ -154,8 +143,8 @@ export const publishedProcessProxy: MiddlewareHandler = async (c, next) => {
       AND d.status = 'live' AND r.runtime_kind = 'process'
     ORDER BY d.created_at DESC LIMIT 1
   `;
-  let projectId: string | undefined = rows[0]?.project_id;
-  let port = publishedPort(rows[0]?.listen_addr ?? null);
+  projectId = rows[0]?.project_id;
+  port = publishedPort(rows[0]?.listen_addr ?? null);
   if (!port) {
     // Custom-domain fallback: an active custom domain maps this hostname to
     // the project even though no deployment row carries that exact URL.
@@ -170,6 +159,39 @@ export const publishedProcessProxy: MiddlewareHandler = async (c, next) => {
     projectId = cd?.project_id;
   }
   if (!port) return c.text("Published site unavailable", 503);
+
+  } else {
+    // ── External custom domain (outside the platform zone) ──
+    // These arrive via Caddy's `http://` catch-all. Pending domains must serve
+    // too — verification probes the domain and only turns the row active once
+    // the site answers, so gating on 'active' would deadlock the Verify button.
+    const requestedHost = (c.req.header("host") ?? "").toLowerCase().replace(/:\d+$/, "");
+    if (!/^[a-z0-9.-]+$/.test(requestedHost) || !requestedHost.includes(".")) {
+      return c.text("Published site not found", 404);
+    }
+    const [cd] = await sql<{ subdomain: string | null; project_id: string | null; listen_addr: string | null }[]>`
+      SELECT p.subdomain, r.project_id, r.listen_addr
+      FROM custom_domains cd
+      JOIN projects p ON p.id = cd.project_id
+      LEFT JOIN project_runtime r ON r.project_id = cd.project_id
+      WHERE lower(cd.domain) = ${requestedHost}
+        AND cd.status IN ('pending', 'verifying', 'ssl_pending', 'active')
+      ORDER BY cd.created_at DESC LIMIT 1
+    `;
+    if (!cd?.subdomain) return c.text("Published site not found", 404);
+    host = requestedHost;
+    if (!(await isProcessSite(cd.subdomain))) {
+      // Static deployment — serve the built files directly with the same SPA
+      // fallback the platform-zone wildcard route uses.
+      const served = await serveStaticSite(c, cd.subdomain);
+      if (served) return served;
+      return c.text("Published site not found", 404);
+    }
+    // Process deployment — resolve the supervised port like the platform flow.
+    projectId = cd.project_id ?? undefined;
+    port = publishedPort(cd.listen_addr ?? null);
+    if (!port) return c.text("Published site unavailable", 503);
+  }
   try {
     await ensurePublishedProcess(projectId!, port);
   } catch (err) {
