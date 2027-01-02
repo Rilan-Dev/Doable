@@ -4,6 +4,7 @@ import { securityQueries } from "@orbin/db/queries/security.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { getProjectPath } from "../projects/file-manager.js";
 import { runFullScan } from "../security/scanner.js";
+import { auditDependencies } from "../security/dependencies.js";
 import { validateProjectIdParam } from "./projects/helpers.js";
 
 const security = securityQueries(sql);
@@ -80,6 +81,22 @@ securityRoutes.post("/:id/security/scan", async (c) => {
       },
       500
     );
+  }
+});
+
+// ─── GET /projects/:id/security/dependencies ─ Lovable-style dependency audit ───
+// Reads package.json and checks every direct dependency against the OSV.dev
+// vulnerability database. Only critical/high count as vulnerable; lower
+// severities stay in the list with a low-risk marker (client-side).
+securityRoutes.get("/:id/security/dependencies", async (c) => {
+  const projectId = c.req.param("id");
+  const projectDir = getProjectPath(projectId);
+  try {
+    const audit = await auditDependencies(projectDir);
+    return c.json({ data: audit });
+  } catch (err) {
+    console.error("[Security] Dependency audit failed:", err);
+    return c.json({ error: "Dependency audit failed" }, 500);
   }
 });
 

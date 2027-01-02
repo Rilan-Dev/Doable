@@ -45,7 +45,6 @@ import {
   ExternalLink,
   Globe,
   MousePointerClick,
-  MessageSquare,
   Code2,
   UserPlus,
   Sparkles,
@@ -71,7 +70,6 @@ import {
   BookmarkCheck,
   PanelLeftClose,
   PanelLeftOpen,
-  Paintbrush,
   CloudUpload,
   Github,
   Crown,
@@ -5389,12 +5387,14 @@ function EditorPageInner() {
           </button>
           <div className="mx-0.5 h-4 w-px flex-shrink-0 bg-border" aria-hidden />
 
-          {/* Preview | Code segmented control */}
+          {/* Preview | Code segmented control — Preview is active in the
+              default chat+preview layout too (activeTab "chat" shows the
+              preview pane). */}
           {([
-            { key: "preview" as ActiveTab, icon: Globe, label: "Preview" },
-            { key: "code" as ActiveTab, icon: Code2, label: "Code" },
-          ]).map(({ key, icon: Icon, label }) => {
-            const isActive = activeTab === key;
+            { key: "preview" as ActiveTab, icon: Globe, label: "Preview", alsoActive: activeTab === "chat" },
+            { key: "code" as ActiveTab, icon: Code2, label: "Code", alsoActive: false },
+          ]).map(({ key, icon: Icon, label, alsoActive }) => {
+            const isActive = activeTab === key || alsoActive;
             return (
               <button
                 key={key}
@@ -5413,6 +5413,86 @@ function EditorPageInner() {
             );
           })}
 
+          {/* More menu (triple-dots) — sits with the views; holds project
+              actions (every view/tool lives under Project Settings). */}
+          <div className="relative flex items-center" ref={moreMenuRef}>
+            <button
+              onClick={() => setShowMoreMenu((v) => !v)}
+              aria-label="More options"
+              aria-expanded={showMoreMenu}
+              className={`flex items-center justify-center rounded-md p-1.5 text-[13px] font-medium transition-all ${
+                showMoreMenu
+                  ? "bg-brand-500/15 text-brand-700 dark:text-brand-400"
+                  : "text-muted-foreground hover:text-foreground hover:bg-accent"
+              }`}
+              title="More options"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+
+            {showMoreMenu && (
+              <div role="menu" className="absolute left-1/2 top-full z-50 mt-1 w-56 -translate-x-1/2 rounded-lg border border-border bg-muted py-1 shadow-xl">
+                <button
+                  role="menuitem"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                  onClick={() => { setActiveTab("settings"); setShowMoreMenu(false); }}
+                >
+                  <Settings className="h-4 w-4 flex-shrink-0" />
+                  <span>Project Settings</span>
+                </button>
+                {/* Separator */}
+                <div className="my-1 border-t border-border" />
+                {!orgRestricted && (
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                    onClick={() => { handleDownloadZip(); setShowMoreMenu(false); }}
+                  >
+                    <Download className="h-4 w-4 flex-shrink-0" />
+                    <span>Download project</span>
+                  </button>
+                )}
+                {!orgRestricted && (
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                    onClick={() => { handleDuplicateProject(); setShowMoreMenu(false); }}
+                  >
+                    <CopyPlus className="h-4 w-4 flex-shrink-0" />
+                    <span>{isDuplicating ? "Duplicating..." : "Duplicate project"}</span>
+                  </button>
+                )}
+                <button
+                  role="menuitem"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                  onClick={() => { handleCopyProjectLink(); setShowMoreMenu(false); }}
+                >
+                  <Link className="h-4 w-4 flex-shrink-0" />
+                  <span>Copy project link</span>
+                </button>
+                <button
+                  role="menuitem"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
+                  onClick={() => { setShortcutsDialogOpen(true); setShowMoreMenu(false); }}
+                >
+                  <Keyboard className="h-4 w-4 flex-shrink-0" />
+                  <span>Keyboard shortcuts</span>
+                </button>
+                {/* Separator */}
+                <div className="my-1 border-t border-border" />
+                {!orgRestricted && (
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-red-400 hover:bg-red-950/50 hover:text-red-300 transition-colors"
+                    onClick={() => { setDeleteConfirmOpen(true); setShowMoreMenu(false); }}
+                  >
+                    <Trash2 className="h-4 w-4 flex-shrink-0" />
+                    <span>Delete project</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
           </div>
         </div>
 
@@ -5535,92 +5615,10 @@ function EditorPageInner() {
           </button>
         </div>
 
-        {/* Right: More + Share + GitHub + Upgrade + Publish */}
+        {/* Right: Share + GitHub + Upgrade + Publish */}
         <div className="flex items-center gap-1 md:gap-1.5">
           {/* Collaboration presence avatars */}
           <CollabHeaderItems />
-
-          {/* More (triple-dots) — Lovable-style project menu. Every editor
-              view/tool lives under Project Settings; the navbar keeps only
-              project-level actions. */}
-          <div className="relative" ref={moreMenuRef}>
-            <button
-              onClick={() => setShowMoreMenu((v) => !v)}
-              aria-label="More options"
-              aria-expanded={showMoreMenu}
-              className={`flex h-7 w-7 items-center justify-center rounded-md transition-all ${
-                showMoreMenu
-                  ? "bg-accent text-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-              title="More options"
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </button>
-
-            {showMoreMenu && (
-              <div role="menu" className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-border bg-muted shadow-xl py-1 z-50">
-                <button
-                  role="menuitem"
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                  onClick={() => { setActiveTab("settings"); setShowMoreMenu(false); }}
-                >
-                  <Settings className="h-4 w-4 flex-shrink-0" />
-                  <span>Project Settings</span>
-                </button>
-                {/* Separator */}
-                <div className="my-1 border-t border-border" />
-                {!orgRestricted && (
-                  <button
-                    role="menuitem"
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                    onClick={() => { handleDownloadZip(); setShowMoreMenu(false); }}
-                  >
-                    <Download className="h-4 w-4 flex-shrink-0" />
-                    <span>Download project</span>
-                  </button>
-                )}
-                {!orgRestricted && (
-                  <button
-                    role="menuitem"
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                    onClick={() => { handleDuplicateProject(); setShowMoreMenu(false); }}
-                  >
-                    <CopyPlus className="h-4 w-4 flex-shrink-0" />
-                    <span>{isDuplicating ? "Duplicating..." : "Duplicate project"}</span>
-                  </button>
-                )}
-                <button
-                  role="menuitem"
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                  onClick={() => { handleCopyProjectLink(); setShowMoreMenu(false); }}
-                >
-                  <Link className="h-4 w-4 flex-shrink-0" />
-                  <span>Copy project link</span>
-                </button>
-                <button
-                  role="menuitem"
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-foreground hover:bg-accent transition-colors"
-                  onClick={() => { setShortcutsDialogOpen(true); setShowMoreMenu(false); }}
-                >
-                  <Keyboard className="h-4 w-4 flex-shrink-0" />
-                  <span>Keyboard shortcuts</span>
-                </button>
-                {/* Separator */}
-                <div className="my-1 border-t border-border" />
-                {!orgRestricted && (
-                  <button
-                    role="menuitem"
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-sm text-red-400 hover:bg-red-950/50 hover:text-red-300 transition-colors"
-                    onClick={() => { setDeleteConfirmOpen(true); setShowMoreMenu(false); }}
-                  >
-                    <Trash2 className="h-4 w-4 flex-shrink-0" />
-                    <span>Delete project</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
 
           {/* Share: pill with muted bg, h-7 */}
           <button
@@ -6591,20 +6589,6 @@ function EditorPageInner() {
                           </button>
                         </div>
                         
-                        {/* Design View Toggle */}
-                        <button
-                          onClick={() => setActiveTab("design")}
-                          className={`shrink-0 flex items-center gap-1.5 rounded-full border h-7 w-7 @[26rem]:w-auto @[26rem]:px-2 justify-center text-[10px] sm:text-[11px] font-medium transition-all ${
-                            isDesignMode
-                              ? "border-brand-500/50 bg-brand-500/10 text-brand-700 dark:text-brand-300"
-                              : "border-border bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
-                          }`}
-                          title="Design View"
-                        >
-                          <Paintbrush className="h-3 w-3" />
-                          <span className="hidden @[26rem]:inline">Design View</span>
-                        </button>
-                        
                         {/* Model selector — hidden unless admin enables it */}
                         {(effectiveAiConfig?.show_model_selector ?? false) && (
                           <div className="shrink-0 text-[10px] sm:text-[11px]">
@@ -6668,18 +6652,6 @@ function EditorPageInner() {
                 </div>
               </div>
 
-              {/* ── "Back to Chat" link when on non-chat tabs ── */}
-              {activeTab !== "chat" && (
-                <div className="flex justify-center pb-2">
-                  <button
-                    onClick={() => setActiveTab("chat")}
-                    className="flex items-center gap-1.5 text-[12px] text-brand-400 hover:text-brand-300 transition-colors"
-                  >
-                    <MessageSquare className="h-3 w-3" />
-                    Back to Chat
-                  </button>
-                </div>
-              )}
             </div>
             </>
             )}

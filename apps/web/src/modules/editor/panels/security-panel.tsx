@@ -30,7 +30,9 @@ import {
 
 interface Props {
   projectId: string;
-  onClose: () => void;
+  /** Optional — omitted when the panel is embedded (e.g. Project Settings
+   *  Security → Findings tab), which hides the close button. */
+  onClose?: () => void;
 }
 
 // ─── Component ──────────────────────────────────────────────
@@ -191,12 +193,14 @@ export function SecurityPanel({ projectId, onClose }: Props) {
             <Play className="h-3 w-3" />
             {isScanning ? "Scanning..." : "Run scan"}
           </button>
-          <button
-            onClick={onClose}
-            className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          {onClose && (
+            <button
+              onClick={onClose}
+              className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

@@ -20,7 +20,7 @@ import { ContextFilesTab } from "./project-settings-context";
 import { DomainTab } from "./project-settings-domain";
 import { SeoTab } from "./project-settings-seo";
 import { EnvironmentsTab, DangerTab } from "./project-settings-tabs";
-import { SecurityTab } from "./project-settings-security";
+import { SecurityPage } from "./security-page";
 import { DatabaseTab } from "@/modules/settings/database/database-tab";
 import { OrbinAiTab } from "./project-settings-orbin-ai";
 import { AnalyticsPanel } from "@/modules/editor/panels/analytics-panel";
@@ -231,7 +231,7 @@ export function ProjectSettings({ projectId, onSendMessage, onOpenDesignMode }: 
             </div>
           )}
           {activeTab === "security" && (
-            <SecurityTab projectId={projectId} addToast={addToast} />
+            <SecurityPage projectId={projectId} addToast={addToast} />
           )}
           {activeTab === "usage" && workspaceId && <UsageTab workspaceId={workspaceId} />}
           {activeTab === "developer" && (
