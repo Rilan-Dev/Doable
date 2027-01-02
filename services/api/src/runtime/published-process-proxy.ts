@@ -126,9 +126,14 @@ export const publishedProcessProxy: MiddlewareHandler = async (c, next) => {
       SELECT p.subdomain
       FROM custom_domains cd
       JOIN projects p ON p.id = cd.project_id
-      WHERE lower(cd.domain) = ${requestedHost} AND cd.status = 'active'
+      WHERE lower(cd.domain) = ${requestedHost}
+        AND cd.status IN ('pending', 'verifying', 'ssl_pending', 'active')
       ORDER BY cd.created_at DESC LIMIT 1
     `;
+    // Pending domains must serve too — verification probes the domain and
+    // only turns the row active once the site answers with the marker, so
+    // gating on 'active' would deadlock the Verify button (external domains
+    // have no wildcard/alias route to serve them before activation).
     if (cd?.subdomain) {
       // Static-first: published deployments land in SITES_DIR/<subdomain>/live
       // (process projects also have a runtime row for their dev server, so
